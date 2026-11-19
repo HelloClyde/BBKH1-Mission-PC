@@ -5,6 +5,8 @@ import sys
 import tempfile
 import unittest
 import wave
+import hashlib
+import json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from PIL import Image
@@ -184,6 +186,78 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(Image.MAX_IMAGE_PIXELS, 1)
         finally:
             Image.MAX_IMAGE_PIXELS = previous
+
+    def create_profile(self):
+        directory = self.root / "profile"
+        directory.mkdir()
+        Image.new("RGBA", (3, 4), (255, 0, 255, 255)).save(directory / "frame.png")
+        manifest = json.loads((self.assets / "manifest.json").read_text())
+        fingerprint = hashlib.sha256((self.assets / "manifest.json").read_bytes())
+        for entry in manifest["entries"]:
+            if entry["type"] == 1:
+                fingerprint.update(hashlib.sha256((self.assets / entry["editable"]).read_bytes()).digest())
+        profile = dict(format="h1-mission-texture-profile", version=1, complete=True,
+                       source_sha256=fingerprint.hexdigest(), render=[2560, 1440],
+                       resources=[dict(id=1, columns=2, rows=1, width=3, height=4,
+                                       tiles=["frame.png", {"solid": [1, 2, 3, 4]}])])
+        path = directory / "profile.json"
+        path.write_text(json.dumps(profile), encoding="utf-8")
+        return path, profile
+
+    def test_per_frame_profile_streams_png_and_solid_tiles(self):
+        from mission_assets.textures import TEXTURE_HEADER
+        path, _ = self.create_profile()
+        report = archive.pack(self.assets, self.output, profile_path=path)
+        self.assertTrue(report["original_data_matches"])
+        data = (self.output / "textures/00001.h1tx").read_bytes()
+        self.assertEqual(TEXTURE_HEADER.unpack_from(data), (b"H1TX", 1, 2, 2, 3, 4, 2, 1))
+        self.assertEqual(data[32:80], bytes([255, 0, 255, 255]) * 12)
+        self.assertEqual(data[80:], bytes([3, 2, 1, 4]) * 12)
+        self.assertEqual(archive.verify(self.assets, self.output)["native_texture_resource_ids"], [1])
+        archive.pack(self.assets, self.output)
+        self.assertFalse((self.output / "textures/00001.h1tx").exists())
+
+    def test_profile_rejects_source_drift_and_path_escape(self):
+        path, profile = self.create_profile()
+        profile["source_sha256"] = "invalid"
+        path.write_text(json.dumps(profile))
+        with self.assertRaisesRegex(ValueError, "different source"):
+            archive.pack(self.assets, self.output, profile_path=path)
+        fingerprint = hashlib.sha256((self.assets / "manifest.json").read_bytes())
+        fingerprint.update(hashlib.sha256((self.assets / "images/00001.png").read_bytes()).digest())
+        profile["source_sha256"] = fingerprint.hexdigest()
+        profile["resources"][0]["tiles"][0] = "../outside.png"
+        path.write_text(json.dumps(profile))
+        with self.assertRaisesRegex(ValueError, "escapes"):
+            archive.pack(self.assets, self.output, profile_path=path)
+
+    def test_large_2k_profile_streams_without_materializing_atlas(self):
+        from mission_assets.textures import write_profile_texture
+        class CounterOutput:
+            def __init__(self): self.bytes = 0
+            def write(self, value): self.bytes += len(value)
+        output = CounterOutput()
+        metadata = dict(width=5100, height=2400, tile_width=300, tile_height=300)
+        resource = dict(columns=17, rows=8, width=1600, height=1588,
+                        tiles=[{"solid": [0, 0, 0, 0]}] * 136)
+        write_profile_texture(output, resource, metadata, self.root)
+        self.assertEqual(output.bytes, 32 + 1600 * 1588 * 4 * 136)
+
+    def test_profile_edit_keeps_shared_frames_independent(self):
+        from mission_assets.textures import edit_profile_frame
+        path, profile = self.create_profile()
+        profile["resources"][0]["tiles"][1] = "frame.png"
+        path.write_text(json.dumps(profile))
+        original = (path.parent / "frame.png").read_bytes()
+        edited = edit_profile_frame(path, 1, 0)
+        Image.new("RGBA", (3, 4), (10, 20, 30, 255)).save(edited)
+        self.assertEqual((path.parent / "frame.png").read_bytes(), original)
+        modified = json.loads(path.read_text())
+        self.assertNotEqual(modified["resources"][0]["tiles"][0], modified["resources"][0]["tiles"][1])
+        archive.pack(self.assets, self.output, profile_path=path)
+        data = (self.output / "textures/00001.h1tx").read_bytes()
+        self.assertEqual(data[32:80], bytes([30, 20, 10, 255]) * 12)
+        self.assertEqual(data[80:], bytes([255, 0, 255, 255]) * 12)
 
 
 if __name__ == "__main__":

@@ -66,7 +66,8 @@ static uint32_t bitmap_blend(uint32_t foreground, uint32_t background, unsigned 
 static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, int texture_width,
                                int texture_height, int tile_x, int tile_y, int tile_width,
                                int tile_height, int x, int y, int width, int height, int source_x,
-                               int source_y, int transparent, unsigned opacity_percent)
+                               int source_y, int transparent, int color_key,
+                               unsigned opacity_percent)
 {
     int left = source_x > tile_x ? source_x : tile_x;
     int top = source_y > tile_y ? source_y : tile_y;
@@ -103,7 +104,7 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
             if (sample_x >= texture_width)
                 sample_x = texture_width - 1;
             uint32_t color = pixels[sample_y * texture_width + sample_x];
-            if (transparent && (color & 0xffffff) == 0xff00ff)
+            if (transparent && color_key && (color & 0xffffff) == 0xff00ff)
                 continue;
             unsigned alpha = (transparent ? color >> 24 : 255) * opacity_percent / 100;
             uint32_t *target = &runtime->active_pixels[output_y * stride + output_x];
@@ -159,7 +160,8 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
             }
             bitmap_raster_tile(runtime, pixels, actual_width, actual_height, column * tile_width,
                                row * tile_height, tile_width, tile_height, x, y, width, height,
-                               source_x, source_y, transparent, opacity_percent);
+                               source_x, source_y, transparent, replacement == NULL,
+                               opacity_percent);
             free(decoded);
         }
     }

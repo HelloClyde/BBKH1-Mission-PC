@@ -14,7 +14,7 @@ import zlib
 from PIL import Image
 
 from .images import decode_image, encode_image, pixel_digest
-from .textures import write_texture
+from .textures import write_texture, load_profile, write_profile_texture
 
 INDEX_RECORD = struct.Struct("<III")
 SAMPLE_RATE = 11025  # game_clock_initialize writes 0x2b11 to the SDL audio descriptor.
@@ -225,12 +225,17 @@ def resource_payload(root, entry, resize_images=False, texture_writer=None):
     return editable.read_bytes()
 
 
-def pack(source_directory, destination, resize_images=False):
+def pack(source_directory, destination, resize_images=False, profile_path=None):
     """Recalculate every size/offset and write a runtime data directory; preserve existing saves."""
     root, destination = Path(source_directory).resolve(), Path(destination).resolve()
     if destination.is_relative_to(root):
         raise ValueError("Pack output must be outside the editable asset tree")
     manifest = load_manifest(root)
+    profile_root, profile_resources = None, {}
+    if profile_path:
+        if resize_images:
+            raise ValueError("A native-resolution profile cannot be combined with --resize-images")
+        profile_root, profile_resources, _ = load_profile(profile_path, root, manifest)
     slots = manifest["archive"]["index_slots"]
     if not isinstance(slots, int) or not 1 <= slots <= 65535:
         raise ValueError("Invalid index slot count")
@@ -262,6 +267,13 @@ def pack(source_directory, destination, resize_images=False):
             metadata = write_texture(texture_file, image, entry["image"])
         texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
 
+    def stage_profile(entry, resource):
+        with tempfile.NamedTemporaryFile(dir=destination, delete=False) as texture_file:
+            path = Path(texture_file.name)
+            temporary_paths.append(path)
+            metadata = write_profile_texture(texture_file, resource, entry["image"], profile_root)
+        texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
+
     try:
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as data_file:
             data_path = Path(data_file.name)
@@ -271,7 +283,13 @@ def pack(source_directory, destination, resize_images=False):
                     entry = entries[resource_id]
                     if entry["key"] != ((entry["type"] << 16) | resource_id):
                         raise ValueError(f"Invalid resource key: ID {resource_id}")
-                    payload = resource_payload(root, entry, resize_images, stage_texture)
+                    if resource_id in profile_resources:
+                        stage_profile(entry, profile_resources[resource_id])
+                        payload = zlib.decompress(asset_path(root, entry["original"]).read_bytes())
+                        if sha256(payload) != entry["source_sha256"]:
+                            raise ValueError(f"Original image checksum mismatch: ID {resource_id}")
+                    else:
+                        payload = resource_payload(root, entry, resize_images, stage_texture)
                     if sha256(payload) != entry["source_sha256"]:
                         changed.append(resource_id)
                     INDEX_RECORD.pack_into(index, (resource_id - 1) * INDEX_RECORD.size,

@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <windows.h>
+#include <winioctl.h>
+#include <io.h>
 
 SdlGameRuntime g_sdl_runtime;
 #define CHECK(test)                                                                                \
@@ -72,6 +75,7 @@ int main(void)
         first[index] = index % 2 ? 0xffabcdef : 0xff123456;
         second[index] = index % 2 ? 0xffef1256 : 0xff34cd78;
     }
+    second[15] = 0xffff00ff; /* An RGBA replacement can contain opaque magenta. */
     fwrite(first, 4, 16, texture);
     fwrite(second, 4, 16, texture);
     fclose(texture);
@@ -139,6 +143,26 @@ int main(void)
     CHECK(SDL_PushEvent(&click) == 1);
     CHECK(native_gui.event_poll((uint32_t)(uintptr_t)game_event) == 0);
     CHECK(game_event[0] == 0);
+
+    /* A 2K version of the largest logical animation exceeds the old 256 MP cap. */
+    texture = fopen("resolution-probe-textures/00008.h1tx", "wb");
+    CHECK(texture);
+    HANDLE sparse = (HANDLE)_get_osfhandle(_fileno(texture));
+    DWORD returned;
+    CHECK(DeviceIoControl(sparse, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &returned, NULL));
+    uint32_t large_header[] = {1, 300, 300, 1600, 1588, 17, 8};
+    fwrite("H1TX", 1, 4, texture);
+    fwrite(large_header, 4, 7, texture);
+    long large_length = 32 + 1600L * 1588 * 4 * 17 * 8;
+    CHECK(!fseek(texture, large_length - 1, SEEK_SET));
+    CHECK(fputc(0, texture) != EOF);
+    fclose(texture);
+    uint32_t source_marker = 0;
+    sdl_texture_source_register(8, (uint32_t)(uintptr_t)&source_marker);
+    sdl_texture_bind_decoded(runtime, (uint32_t)(uintptr_t)&source_marker, 0x1234);
+    runtime->display.texture_cache_bytes = 16 * 1024 * 1024;
+    const TextureTile *large_tile = sdl_texture_tile(runtime, 0x1234, 0, 300, 300);
+    CHECK(large_tile && large_tile->width == 1600 && large_tile->height == 1588);
     native_gui.image_release((uint32_t)(uintptr_t)descriptor);
     h1_pc_close(runtime->host);
     sdl_textures_shutdown(runtime);
@@ -146,6 +170,7 @@ int main(void)
         free(runtime->canvas_pixels[slot]);
     free(runtime->legacy_pixels);
     remove("resolution-probe-textures/00007.h1tx");
+    remove("resolution-probe-textures/00008.h1tx");
     _rmdir("resolution-probe-textures");
     puts("PASS dynamic canvas, native detail, atlas clipping, LRU eviction, RGB888, legacy "
          "readback, resize/input mapping");

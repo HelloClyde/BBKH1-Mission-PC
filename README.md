@@ -29,6 +29,8 @@ cd build
 
 恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。
 
+ComfyUI 超分、透明通道保护、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。已完成 SeedVR2 7B 实图试验和标题集成预览；全量高清素材尚未替换。高清输出使用独立 profile，原素材可继续独立构建。
+
 如需从另一份本地原始输入重新准备资源，可选执行：
 
 ```powershell
@@ -63,7 +65,7 @@ python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
 
 `h1-mission-pc/native/` 是默认后端：`app/main.c` 直接进入 `game_entry()`；`game/` 按业务模块提供带注释的 C 函数，`runtime/` 提供数学与文本算法，`platform/` 负责 SDL，`compat/` 保留原数据布局。模块头文件声明跨模块接口，私有函数使用 `static`。`tools/` 是构建和离线恢复工具，`legacy/` 保存旧版作为行为对照。
 
-默认后端验证包含标题、角色创建、开场、光明城移动、保存退出、重启读档、游戏设置、地名与姓名颜色、SDL 平台、双参数文本格式化以及 612 组单/双精度算术。具体候选指纹和结果见 [原生 C 验证记录](docs/native-c.md)。素材工具另有 12 项测试、整包逐字节还原和 PNG 替换后的实际游戏验证，见 [素材工具说明](docs/assets.md)。全部剧情、战斗、物品和地图尚未逐项验收；CC2500 联机未移植，Linux/macOS 未验收。旧版的指令差分结果仅属于 `legacy/`。
+默认后端验证包含标题、角色创建、开场、光明城移动、保存退出、重启读档、游戏设置、地名与姓名颜色、SDL 平台、双参数文本格式化以及 612 组单/双精度算术。具体候选指纹和结果见 [原生 C 验证记录](docs/native-c.md)。素材工具另有 16 项测试、整包逐字节还原和 PNG 替换后的实际游戏验证，见 [素材工具说明](docs/assets.md)；ComfyUI 预处理和 SeedVR2 配置另有 3 项离线测试及真实模型作业记录。全部剧情、战斗、物品和地图尚未逐项验收；CC2500 联机未移植，Linux/macOS 未验收。旧版的指令差分结果仅属于 `legacy/`。
 
 ## 许可与感谢
 

@@ -5,12 +5,14 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import json
 
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser()
 resources=p.add_mutually_exclusive_group()
 resources.add_argument('--data',type=Path,help='Use an existing runtime data directory')
 resources.add_argument('--assets',type=Path,help='Editable assets; defaults to repository assets/mission')
+p.add_argument('--profile',type=Path,help='Optional ComfyUI/native-resolution per-frame profile')
 p.add_argument('--build',type=Path,default=ROOT.parent/'build/h1-mission-pc')
 p.add_argument('--cmake',default=shutil.which('cmake'))
 p.add_argument('--cc',default=shutil.which('gcc'))
@@ -18,6 +20,7 @@ p.add_argument('--sdl2-dir')
 p.add_argument('--ninja',default=shutil.which('ninja'))
 p.add_argument('--jobs',default='8')
 a=p.parse_args()
+if a.data and a.profile:p.error('--profile requires --assets, not --data')
 if not a.cmake:raise SystemExit('CMake is required; pass --cmake with its executable path')
 args=[a.cmake,'-S',str(ROOT),'-B',str(a.build),'-G','Ninja','-DCMAKE_BUILD_TYPE=Release']
 args.append('-DCMAKE_C_FLAGS=-m32')
@@ -37,8 +40,17 @@ if a.data:
         if source.resolve()!=(target/name).resolve():shutil.copy2(source,target/name)
 else:
     asset_source=a.assets or ROOT.parent/'assets/mission'
-    subprocess.run([sys.executable,str(ROOT/'tools/asset_tool.py'),'pack',
-                    '--assets',str(asset_source),'--out',str(target)],check=True)
+    pack_command=[sys.executable,str(ROOT/'tools/asset_tool.py'),'pack',
+                  '--assets',str(asset_source),'--out',str(target)]
+    if a.profile:pack_command+=['--profile',str(a.profile)]
+    subprocess.run(pack_command,check=True)
 display_config=a.build/'mission-pc.ini'
-if not display_config.exists():shutil.copy2(ROOT/'mission-pc.ini',display_config)
+if not display_config.exists():
+    if a.profile:
+        profile=json.loads(a.profile.read_text(encoding='utf-8'))
+        render_width,render_height=profile['render']
+        display_config.write_text('[display]\nwindow_width=1280\nwindow_height=720\n'
+            f'render_width={render_width}\nrender_height={render_height}\nfilter=linear\n'
+            '[assets]\ntexture_directory=data/textures\ncache_mb=512\n',encoding='utf-8')
+    else:shutil.copy2(ROOT/'mission-pc.ini',display_config)
 print(f'Ready: {a.build}')

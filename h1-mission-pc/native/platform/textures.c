@@ -110,7 +110,7 @@ static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resou
         header->logical_height && header->width && header->height && header->columns &&
         header->rows && header->columns <= 65535 && header->rows <= 65535 &&
         header->width <= 16384 && header->height <= 16384 &&
-        (uint64_t)header->width * header->height * header->columns * header->rows <= 256000000u;
+        (uint64_t)header->width * header->height * header->columns * header->rows <= 512000000u;
     uint64_t expected = sizeof(*header) + (uint64_t)header->width * header->height *
                                               header->columns * header->rows * 4;
     if (valid && !fseek(file, 0, SEEK_END))

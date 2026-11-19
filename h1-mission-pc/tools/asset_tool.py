@@ -16,20 +16,28 @@ def main():
     build = commands.add_parser("pack", help="Build runtime DataLib files from editable assets")
     build.add_argument("--assets", type=Path, required=True)
     build.add_argument("--out", type=Path, required=True)
+    build.add_argument("--profile", type=Path, help="Completed ComfyUI/native-resolution per-frame profile")
     build.add_argument("--resize-images", action="store_true",
                        help="Explicitly downsample edited HD masters to original logical sizes")
     check = commands.add_parser("verify", help="Verify an unmodified byte-identical rebuild")
     check.add_argument("--assets", type=Path, required=True)
     check.add_argument("--data", type=Path, required=True)
+    edit = commands.add_parser("edit-frame", help="Create an independent editable PNG for one generated resource/frame")
+    edit.add_argument("--profile", type=Path, required=True)
+    edit.add_argument("--id", type=int, required=True, dest="resource_id")
+    edit.add_argument("--frame", type=int, required=True)
     args = parser.parse_args()
     try:
         from mission_assets import archive
         if args.command == "unpack":
             report = archive.unpack(args.data, args.out)
         elif args.command == "pack":
-            report = archive.pack(args.assets, args.out, args.resize_images)
-        else:
+            report = archive.pack(args.assets, args.out, args.resize_images, args.profile)
+        elif args.command == "verify":
             report = archive.verify(args.assets, args.data)
+        else:
+            from mission_assets.textures import edit_profile_frame
+            report = {"editable_png": str(edit_profile_frame(args.profile, args.resource_id, args.frame))}
         print(json.dumps(report, ensure_ascii=False, indent=2))
     except (ValueError, OSError, ImportError, wave.Error, zlib.error) as error:
         parser.exit(1, f"Asset error: {error}\n")

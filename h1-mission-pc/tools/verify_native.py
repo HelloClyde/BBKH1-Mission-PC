@@ -45,11 +45,25 @@ def main():
         try:os.link(args.build/'data'/name,stage/'data'/name)
         except OSError:shutil.copy2(args.build/'data'/name,stage/'data'/name)
     shutil.copy2(args.build/'data/LyxzConfigInf.txt',stage/'data/LyxzConfigInf.txt')
+    # Use the actual native replacements in an isolated run; hard links avoid a
+    # second 2K texture set while all mutable saves stay in this fresh directory.
+    textures=args.build/'data/textures'
+    texture_count=0
+    if (textures/'manifest.json').exists():
+        texture_manifest=json.loads((textures/'manifest.json').read_text(encoding='utf-8'))
+        target=stage/'data/textures';target.mkdir()
+        shutil.copy2(textures/'manifest.json',target/'manifest.json')
+        for item in texture_manifest['textures']:
+            name=f"{item['id']:05d}.h1tx"
+            try:os.link(textures/name,target/name)
+            except OSError:shutil.copy2(textures/name,target/name)
+            texture_count+=1
     env=os.environ.copy()
     env.update(SDL_VIDEODRIVER='windows' if args.desktop else 'dummy',
                SDL_AUDIODRIVER='wasapi' if args.desktop else 'dummy')
     report={'backend':'native C functions','executable_sha256':hashlib.sha256((stage/'h1_mission.exe').read_bytes()).hexdigest(),
-            'video':env['SDL_VIDEODRIVER'],'audio':env['SDL_AUDIODRIVER'],'scenarios':[]}
+            'video':env['SDL_VIDEODRIVER'],'audio':env['SDL_AUDIODRIVER'],
+            'native_texture_count':texture_count,'scenarios':[]}
     for name,duration,script in [('title',600,None),('character',900,'new-game'),
                                  ('save',7400,'save'),('load',2800,'load'),('settings',1400,'settings')]:
         cmd=[str(stage/'h1_mission.exe'),str(duration),name+'.bmp']
