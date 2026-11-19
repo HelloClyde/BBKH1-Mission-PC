@@ -42,6 +42,8 @@ def main():
     parser.add_argument("--height", type=int, default=800)
     parser.add_argument("--steps", type=int, default=25)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--cache-device", choices=["auto", "cpu", "gpu", "off"], default="auto",
+                        help="Prefix-cache location; CPU reduces VRAM use without reducing cache precision")
     parser.add_argument("--prompt", type=Path, help="Optional UTF-8 prompt for a different asset family")
     parser.add_argument("--reference-file", type=Path,
                         help="Optional uncut restored RGB reference; source alpha remains comparison-only")
@@ -81,7 +83,8 @@ def main():
         print("Waiting for the shared ComfyUI queue", flush=True)
         time.sleep(30)
     print(f"Native Qwen Image 2.1 RGBA: ID {args.id} frame {args.frame}, {args.width}x{args.height}", flush=True)
-    png, record = client.generate(reference, prompt, (args.width, args.height), args.seed, args.steps)
+    png, record = client.generate(reference, prompt, (args.width, args.height), args.seed, args.steps,
+                                  args.cache_device)
     destination = output / (basename + "-qwen21.png")
     destination.write_bytes(png)  # Exact server PNG; no mask replacement or alpha cleanup.
     try:

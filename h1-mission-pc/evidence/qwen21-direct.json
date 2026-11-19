@@ -1,0 +1,201 @@
+{
+  "completed_direct_trial": {
+    "prompt_id": "66d870a5-f562-4b41-baa8-fe7e43e15e9f",
+    "seconds": 10.688,
+    "workflow": {
+      "1": {
+        "class_type": "UNETLoader",
+        "inputs": {
+          "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+          "weight_dtype": "default"
+        }
+      },
+      "2": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "h1_mission_qwen21/b20883a80c1148f69aa0c09ef5dc6c55.png"
+        }
+      },
+      "3": {
+        "class_type": "JoinImageWithAlpha",
+        "inputs": {
+          "image": [
+            "2",
+            0
+          ],
+          "alpha": [
+            "2",
+            1
+          ]
+        }
+      },
+      "4": {
+        "class_type": "ImageScale",
+        "inputs": {
+          "image": [
+            "3",
+            0
+          ],
+          "upscale_method": "lanczos",
+          "width": 800,
+          "height": 800,
+          "crop": "disabled"
+        }
+      },
+      "6": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+          "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+          "type": "qwen_image",
+          "device": "default"
+        }
+      },
+      "7": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+        }
+      },
+      "8": {
+        "class_type": "TextEncodeQwenImage21",
+        "inputs": {
+          "clip": [
+            "6",
+            0
+          ],
+          "vae": [
+            "7",
+            0
+          ],
+          "prompt": "This is an RGBA image with transparency. 请将参考图中这一帧等距俯视角RPG人物精细化，作为同一游戏角色的高清替换素材。保持原来的姿势、视角、身体比例、盔甲配色、武器位置，以及人物在完整透明画布中的占比和双脚落点。补足盔甲与武器细节，让新的RGB轮廓与新的透明度自然一致，边缘细腻干净，人物以外保留真正透明区域，武器和身体间的空隙也应透明。保持游戏预渲染精灵的美术风格，不增加背景、地面、投影、描边或文字。The image has alpha channel and the background is transparent.",
+          "negative_prompt": "",
+          "resolution": 0,
+          "images.image_1": [
+            "4",
+            0
+          ]
+        }
+      },
+      "9": {
+        "class_type": "QwenImage21Cache",
+        "inputs": {
+          "model": [
+            "1",
+            0
+          ],
+          "device": "auto",
+          "dtype": "default"
+        }
+      },
+      "10": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": [
+            "9",
+            0
+          ],
+          "positive": [
+            "8",
+            0
+          ],
+          "negative": [
+            "8",
+            1
+          ],
+          "latent_image": [
+            "8",
+            2
+          ],
+          "seed": 42,
+          "steps": 25,
+          "cfg": 1.0,
+          "sampler_name": "euler",
+          "scheduler": "simple",
+          "denoise": 1.0
+        }
+      },
+      "11": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "10",
+            0
+          ],
+          "vae": [
+            "7",
+            0
+          ]
+        }
+      },
+      "5": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": [
+            "11",
+            0
+          ],
+          "filename_prefix": "h1_mission_qwen21/b20883a80c1148f69aa0c09ef5dc6c55"
+        }
+      }
+    },
+    "server_file": {
+      "filename": "b20883a80c1148f69aa0c09ef5dc6c55_00001_.png",
+      "subfolder": "h1_mission_qwen21",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 800,
+        "height": 800
+      }
+    },
+    "output_mask_reapplied": false,
+    "png_sha256": "e848fed89ef2a86e366a57a7a638a03f0185d968567d0cf336ea43fdcf06a0bf",
+    "native_rgba": true,
+    "alpha_min": 0,
+    "alpha_max": 255,
+    "resource_id": 3001,
+    "frame": 0,
+    "output_size": [
+      800,
+      800
+    ],
+    "fully_transparent_pixels": 235762,
+    "fully_opaque_pixels": 25593,
+    "partial_alpha_pixels": 378645,
+    "alpha_differs_from_resized_source": true,
+    "alpha_difference_pixels": 392154
+  },
+  "completed_direct_trial_uses_seedvr": false,
+  "raw_png": "assets/experiments/qwen21/03001-frame-00000-direct-qwen-800.png",
+  "raw_png_sha256": "e848fed89ef2a86e366a57a7a638a03f0185d968567d0cf336ea43fdcf06a0bf",
+  "native_2k_supplement": {
+    "status": "auto_cache_attempt_interrupted_service_recovered_without_restart",
+    "width": 2048,
+    "height": 2048,
+    "steps": 40,
+    "seed": 42,
+    "cache_device": "auto",
+    "reference": "original 150x150 game tile",
+    "uses_seedvr": false,
+    "client_error": "completion websocket closed before job finished",
+    "server_stack": "torch.cuda.synchronize during sampler model cleanup",
+    "gpu_memory_observed_mib": 23869,
+    "gpu_memory_total_mib": 24564,
+    "query_and_interrupt_requests": "read timeout",
+    "restart_approval": "not required; recovery observed before any restart",
+    "output_available": false
+  },
+  "prepared_retry_setting": {
+    "cache_device": "cpu",
+    "tested_with_model": true,
+    "prompt_id": "c3591f29-3472-4b86-9f69-5a18ae7c91c5",
+    "seconds": 123.094,
+    "png_sha256": "36b63593d6b4746c274f76d81da799d7969d3c75577ea29d98d5c2fe59c89303",
+    "output_size": [
+      2048,
+      2048
+    ],
+    "quality": "rejected by user",
+    "route_status": "cancelled; no further pure-Qwen 2K trials"
+  }
+}

@@ -2,6 +2,7 @@
 
 此目录不属于默认打包输入 `assets/mission/`，不会自动替换运行素材。
 
+- `03001-frame-00000-direct-qwen-800.png`：原始 150×150 图格直接输入 Qwen Image 2.1，生成 800×800 / 25 步原生 RGBA；没有经过 SeedVR。补测原生 2048×2048 / 40 步已完成，但用户否定画面，已停止纯 Qwen 2K 路线。
 - `03001-uncut-seedvr-rgb.png`：SeedVR2 的原始 RGB 输出，没有套旧 mask。
 - `03001-frame-00000-native-rgba.png`：以上 RGB 经 Qwen Image 2.1 生成的原生 RGBA，800×800；保持服务器 PNG 字节未改动，仍待边缘噪声和动画连续性验收。
 - `00065-uncut-seedvr-rgb.png`：未裁切光效 RGB。

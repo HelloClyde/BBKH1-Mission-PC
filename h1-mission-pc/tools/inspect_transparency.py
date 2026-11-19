@@ -28,6 +28,7 @@ def main():
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--against", type=Path, help="Previous SeedVR copied-alpha result")
+    parser.add_argument("--against-label", default="SeedVR2 + old alpha")
     parser.add_argument("--background", type=Path, required=True, help="Existing game screenshot for a labeled composite")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--label", default="Qwen Image 2.1 native RGBA")
@@ -74,7 +75,7 @@ def main():
     images = [(source, "Original + Lanczos")]
     if args.against:
         with Image.open(args.against) as opened:
-            images.append((opened.convert("RGBA").resize(image.size, Image.Resampling.LANCZOS), "SeedVR2 + old alpha"))
+            images.append((opened.convert("RGBA").resize(image.size, Image.Resampling.LANCZOS), args.against_label))
     images.append((image, args.label))
     comparison = Image.new("RGB", (512 * len(images), 682), (40, 40, 40))
     draw = ImageDraw.Draw(comparison)

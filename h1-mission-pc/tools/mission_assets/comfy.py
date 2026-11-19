@@ -52,6 +52,7 @@ class ComfyClient:
         self.model = model
         self.session = requests.Session()
         self.input_directory = Path(input_directory).resolve() if input_directory else None
+        self.websocket_heartbeat = 30
 
     def get(self, path):
         response = self.session.get(self.url + path, timeout=30)
@@ -73,7 +74,8 @@ class ComfyClient:
         websocket_url = self.url.replace("http://", "ws://").replace("https://", "wss://")
         timeout = aiohttp.ClientTimeout(total=3600)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.ws_connect(websocket_url + "/ws?clientId=" + client_id, heartbeat=30) as socket:
+            async with session.ws_connect(websocket_url + "/ws?clientId=" + client_id,
+                                          heartbeat=self.websocket_heartbeat) as socket:
                 async with session.post(self.url + "/prompt", json={"prompt": graph, "client_id": client_id}) as response:
                     result = await response.json()
                     if response.status != 200:
@@ -91,7 +93,8 @@ class ComfyClient:
                         raise RuntimeError(f"Comfy job {prompt_id} failed: {data}")
                     if kind == "execution_success" or (kind == "executing" and data.get("node") is None):
                         return prompt_id
-        raise RuntimeError("Comfy completion socket closed before the job finished")
+        raise RuntimeError(f"Comfy completion socket closed before job {prompt_id} finished; "
+                           "check its history before submitting again")
 
     def upscale(self, images, size, output_prefix="h1_mission_2k"):
         """Upload an APNG batch so each animation frame receives independent model inference."""

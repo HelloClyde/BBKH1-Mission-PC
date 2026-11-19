@@ -26,7 +26,7 @@ def inspect_native_rgba(png, size):
         return dict(native_rgba=True, alpha_min=low, alpha_max=high)
 
 
-def workflow(reference_name, prompt, size, prefix, seed=42, steps=25):
+def workflow(reference_name, prompt, size, prefix, seed=42, steps=25, cache_device="auto"):
     """Encode RGBA only as a reference, then sample a fresh four-channel image latent."""
     if any(value < 32 or value % 32 for value in size):
         raise ValueError("Qwen reference dimensions must be positive multiples of 32")
@@ -38,7 +38,7 @@ def workflow(reference_name, prompt, size, prefix, seed=42, steps=25):
         "6": {"class_type": "CLIPLoader", "inputs": {"clip_name": TEXT_ENCODER, "type": "qwen_image", "device": "default"}},
         "7": {"class_type": "VAELoader", "inputs": {"vae_name": VAE}},
         "8": {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": ["6", 0], "vae": ["7", 0], "prompt": prompt, "negative_prompt": "", "resolution": 0, "images.image_1": ["4", 0]}},
-        "9": {"class_type": "QwenImage21Cache", "inputs": {"model": ["1", 0], "device": "auto", "dtype": "default"}},
+        "9": {"class_type": "QwenImage21Cache", "inputs": {"model": ["1", 0], "device": cache_device, "dtype": "default"}},
         "10": {"class_type": "KSampler", "inputs": {"model": ["9", 0], "positive": ["8", 0], "negative": ["8", 1], "latent_image": ["8", 2], "seed": seed, "steps": steps, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
         "11": {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["7", 0]}},
         "5": {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": prefix}},
@@ -50,8 +50,9 @@ class Qwen21Client(ComfyClient):
 
     def __init__(self, url="http://127.0.0.1:8188", input_directory=None):
         super().__init__(url, MODEL, input_directory)
+        self.websocket_heartbeat = 180  # Large reference/VAE stages can block the server briefly.
 
-    def generate(self, reference, prompt, size, seed=42, steps=25):
+    def generate(self, reference, prompt, size, seed=42, steps=25, cache_device="auto"):
         """Return the unmodified server PNG for validation at the caller."""
         buffer = io.BytesIO()
         reference.save(buffer, format="PNG")
@@ -69,7 +70,7 @@ class Qwen21Client(ComfyClient):
                 data={"subfolder": folder, "type": "input"}, timeout=120)
             response.raise_for_status()
         graph = workflow(folder + "/" + filename, prompt, size,
-                         folder + "/" + request_id, seed, steps)
+                         folder + "/" + request_id, seed, steps, cache_device)
         started = time.monotonic()
         prompt_id = asyncio.run(self._execute(graph))
         history = None

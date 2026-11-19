@@ -11,6 +11,13 @@ SeedVR2 只恢复 RGB，旧方案把原 Alpha 用 Lanczos 放大后套回。RGB 
 | 原始人物首格直接重绘 | 800×800 | 25 / 10.688 | 确有新 Alpha，RGB 仍偏软 |
 | SeedVR 未裁切 RGB → Qwen RGBA | 800×800 | 40 / 55.859 | 人物轮廓更连贯，保留更多纹理；仍是候选样本 |
 | SeedVR 未裁切光效 RGB → Qwen RGBA | 2560×1440 | 25 / 76.891 | 光束与光晕形态变化较大，**质量不通过** |
+| 原始人物直接生成原生 2K（CPU cache 重试） | 2048×2048 | 40 / 123.094 | 已生成，用户否定画面，停止此路线 |
+
+纯 Qwen 的 800×800 样本确实已执行：参考图直接取原始 150×150 图格，没有 SeedVR 节点或中间生成图。以下最右列为这次直接生成的结果，中间 SeedVR 仅作对照。它比混合路径偏软；不能把这次小尺寸试验等同于原生 2K 的质量结论。
+
+![原图、SeedVR对照、纯Qwen直接生成800版本](screenshots/qwen21-direct-comparison.png)
+
+[纯 Qwen 原生 RGBA PNG](../assets/experiments/qwen21/03001-frame-00000-direct-qwen-800.png)。2048×2048 / 40 步的 auto cache 首次任务曾卡在 CUDA 同步，随后服务在没有重启的情况下恢复。CPU cache 重试完成，但用户否定纯 Qwen 原生 2K 的画面并要求停止，后续不再测试此路线。当前生产路线为 SeedVR 恢复 RGB，再由 Qwen 联合生成 RGB 与 Alpha；CPU prefix cache 保持默认无损精度。
 
 第二、第三次输入参考的 Alpha 全为 255，即完全不透明 RGB；原游戏遮罩没有进入这两次生成图。模型实际输出 Alpha 范围为 0～255，轮廓与旧 Alpha 不同。采样使用 seed 42、Euler/simple、CFG 1，原版 2.1 INT8 ConvRot、Qwen3-VL 8B INT8 ConvRot、配套 BF16 VAE，ComfyUI 0.43.0 / RTX 4090。
 
