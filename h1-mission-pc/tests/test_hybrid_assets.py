@@ -15,6 +15,31 @@ from mission_assets.hybrid import finish_native, finalize, placement, seed_phase
 
 
 class HybridAssetTests(unittest.TestCase):
+    def test_native_digit_resource_is_not_submitted_for_ai_restoration(self):
+        from mission_assets.hybrid_plan import plan_assets
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets, output = root / "assets", root / "output"
+            assets.mkdir()
+            Image.new("RGBA", (8, 240), "white").save(assets / "digits.png")
+            manifest = dict(
+                entries=[
+                    dict(
+                        id=17,
+                        type=1,
+                        editable="digits.png",
+                        image=dict(width=8, height=240, tile_width=8, tile_height=240),
+                    )
+                ]
+            )
+            (assets / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            plan = plan_assets(assets, output)
+            self.assertEqual(plan["frames"], {})
+            self.assertEqual(plan["resources"], [])
+            self.assertEqual(plan["counts"]["runtime_c_digit_resources"], 1)
+            self.assertFalse((output / "source").exists())
+
     def test_singleton_mapping_precedes_both_model_specific_encoders(self):
         for engine in ("seedvr", "qwen"):
             graph = independent_workflow(engine, "stills.png", (320, 544), "test")

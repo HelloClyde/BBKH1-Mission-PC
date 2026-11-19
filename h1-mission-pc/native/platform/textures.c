@@ -1,5 +1,6 @@
 #include "platform/textures.h"
 #include "platform/runtime.h"
+#include "platform/ui_digits.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -98,6 +99,17 @@ static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resou
     if (resource->checked)
         return resource->available ? resource : NULL;
     resource->checked = 1;
+    /* 数字始终由 C 矢量轮廓生成，优先于旧原图和已存在的 AI 替换纹理。 */
+    if (resource_id == 17) {
+        resource->header = (TextureHeader){"H1TX", 1, 8, 240,
+            (8u * display_width(runtime) + 479) / 480,
+            (240u * display_height(runtime) + 271) / 272, 1, 1};
+        resource->available = 1;
+        if (runtime->trace_log)
+            fprintf(runtime->trace_log, "UI_DIGITS C-vector logical=8x240 physical=%ux%u\n",
+                    resource->header.width, resource->header.height);
+        return resource;
+    }
     char path[320];
     texture_path(runtime, resource_id, path);
     FILE *file = fopen(path, "rb");
@@ -198,14 +210,20 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         runtime_fail(runtime, resource_id, "HD tile pixel allocation");
         return NULL;
     }
-    char path[320];
-    texture_path(runtime, resource_id, path);
-    FILE *file = fopen(path, "rb");
-    int loaded = file &&
+    int loaded;
+    if (resource_id == 17) {
+        ui_digits_render(tile->pixels, header->width, header->height);
+        loaded = 1;
+    } else {
+        char path[320];
+        texture_path(runtime, resource_id, path);
+        FILE *file = fopen(path, "rb");
+        loaded = file &&
                  !fseek(file, (long)(sizeof(*header) + (uint64_t)tile_index * bytes), SEEK_SET) &&
                  fread(tile->pixels, 1, bytes, file) == bytes;
-    if (file)
-        fclose(file);
+        if (file)
+            fclose(file);
+    }
     if (!loaded) {
         free(tile->pixels);
         free(tile);

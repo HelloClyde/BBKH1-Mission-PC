@@ -7,7 +7,8 @@ find_package(SDL2 2.0.18 CONFIG REQUIRED)
 add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
-    platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c)
+    platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
+    platform/ui_digits.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_link_libraries(mission_platform PUBLIC h1_sdl_runtime)
@@ -26,6 +27,13 @@ target_link_options(h1_mission PRIVATE -Wl,--large-address-aware)
 add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_if_different $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:h1_mission>)
 if(BUILD_TESTING)
+    add_executable(h1_mission_ui_digits_probe ../tests/native_ui_digits.c)
+    target_link_libraries(h1_mission_ui_digits_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_ui_digits_probe PRIVATE SDL_MAIN_HANDLED)
+    add_dependencies(h1_mission_ui_digits_probe h1_mission)
+    add_test(NAME mission_ui_digits COMMAND h1_mission_ui_digits_probe)
+    set_tests_properties(mission_ui_digits PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        TIMEOUT 30)
     add_executable(h1_native_arithmetic ../tests/native_arithmetic.c compat/initial_data.c)
     target_link_libraries(h1_native_arithmetic PRIVATE mission_runtime)
     target_include_directories(h1_native_arithmetic PRIVATE .)

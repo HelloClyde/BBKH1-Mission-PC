@@ -30,6 +30,8 @@ cd build
 
 恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。
 
+界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
+
 ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。动画正在改用 [视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md)，解决逐帧生成时发型和材质漂移；已接入 105 套运行时角色图集。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。整套高清素材尚未交付，高清输出使用独立 profile，原素材可继续独立构建。
 
 如需从另一份本地原始输入重新准备资源，可选执行：
