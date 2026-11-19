@@ -1,0 +1,79 @@
+"""Exercise the default native C binary through SDL, in isolated test data."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def colors(path,x,y,w,h):
+    data=path.read_bytes()
+    assert data[:2]==b'BM' and struct.unpack_from('<H',data,28)[0]==24
+    start=struct.unpack_from('<I',data,10)[0]
+    width,height=struct.unpack_from('<ii',data,18)
+    stride=(width*3+3)&~3
+    found=Counter()
+    for row in range(y,y+h):
+        for col in range(x,x+w):
+            pos=start+(height-1-row)*stride+col*3
+            b,g,r=data[pos:pos+3];found[r,g,b]+=1
+    return found
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--build',type=Path,required=True)
+    parser.add_argument('--run-dir',type=Path,required=True)
+    parser.add_argument('--desktop',action='store_true')
+    args=parser.parse_args()
+    stage=args.run_dir.resolve();stage.mkdir(parents=True,exist_ok=True)
+    if (stage/'data').exists():raise SystemExit('Use a fresh run directory to protect existing saves')
+    (stage/'data').mkdir()
+    for name in ('h1_mission.exe','SDL2.dll'):shutil.copy2(args.build/name,stage/name)
+    for name in ('DataLib.dat','DataLibIndex.dat','HZK_LIB.BIN','ascii.bin','cjk16.bin'):
+        try:os.link(args.build/'data'/name,stage/'data'/name)
+        except OSError:shutil.copy2(args.build/'data'/name,stage/'data'/name)
+    shutil.copy2(args.build/'data/LyxzConfigInf.txt',stage/'data/LyxzConfigInf.txt')
+    env=os.environ.copy()
+    env.update(SDL_VIDEODRIVER='windows' if args.desktop else 'dummy',
+               SDL_AUDIODRIVER='wasapi' if args.desktop else 'dummy')
+    report={'backend':'native C functions','executable_sha256':hashlib.sha256((stage/'h1_mission.exe').read_bytes()).hexdigest(),
+            'video':env['SDL_VIDEODRIVER'],'audio':env['SDL_AUDIODRIVER'],'scenarios':[]}
+    for name,duration,script in [('title',600,None),('character',900,'new-game'),
+                                 ('save',7400,'save'),('load',2800,'load'),('settings',1400,'settings')]:
+        cmd=[str(stage/'h1_mission.exe'),str(duration),name+'.bmp']
+        if script:cmd.append(str(ROOT/'tests'/(script+'.txt')))
+        result=subprocess.run(cmd,cwd=stage,env=env,capture_output=True,text=True,timeout=40)
+        (stage/(name+'.log')).write_text(result.stdout+result.stderr,encoding='utf-8')
+        trace=(stage/'native-trace.log').read_text()
+        (stage/(name+'-trace.log')).write_text(trace,encoding='utf-8')
+        assert result.returncode==0,result.stderr
+        assert 'failed=0' in result.stderr,result.stderr
+        nonzero=int(re.search(r'nonzero=(\d+)',result.stderr)[1]);assert nonzero>0
+        entry={'name':name,'exit_code':result.returncode,'nonzero_pcm_samples':nonzero}
+        if name=='save':
+            saved=(stage/'data/lyxz1.lysav').read_bytes()
+            assert saved[:11]==b'VERSION-2.0' and len(saved)==16798
+            camera=re.search(r'WORLD save camera=(\d+,\d+)',trace)[1]
+            report['save']={'bytes':len(saved),'sha256':hashlib.sha256(saved).hexdigest(),'camera':camera}
+        if name=='load':
+            restored=re.search(r'failed=0 camera=(\d+,\d+)',result.stderr)[1]
+            assert restored==camera,(restored,camera)
+            entry['camera']=restored
+            toast=colors(stage/'load.bmp',222,42,36,12)
+            assert toast[252,249,21]>30 and toast[0,0,0]>30
+            report['toast_gold_pixels']=toast[252,249,21]
+        if name=='character':
+            field=colors(stage/'character.bmp',50,70,145,26)
+            assert field[252,249,21]>30
+            report['character_gold_pixels']=field[252,249,21]
+        report['scenarios'].append(entry)
+    (stage/'native-acceptance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    print(json.dumps(report,indent=2))
+
+if __name__=='__main__':main()

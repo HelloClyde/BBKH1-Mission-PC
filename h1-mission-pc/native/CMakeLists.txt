@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.21)
+project(h1_mission_native_c LANGUAGES C)
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "The recovered data ABI currently requires a 32-bit native compiler; use -m32")
+endif()
+find_package(SDL2 2.0.18 CONFIG REQUIRED)
+add_subdirectory(../../h1-sdl-runtime h1-runtime)
+file(GLOB GAME_C CONFIGURE_DEPENDS recovered/*.c)
+add_executable(h1_mission main.c memory.c services.c graphics.c audio.c ${GAME_C})
+target_include_directories(h1_mission PRIVATE . recovered)
+target_link_libraries(h1_mission PRIVATE h1_sdl_runtime)
+target_compile_features(h1_mission PRIVATE c_std_11)
+target_compile_definitions(h1_mission PRIVATE SDL_MAIN_HANDLED)
+target_compile_options(h1_mission PRIVATE -std=gnu11 -O1 -fwrapv -fno-strict-aliasing
+    -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-pointer-sign)
+target_link_options(h1_mission PRIVATE -Wl,--large-address-aware)
+add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
+    copy_if_different $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:h1_mission>)
+if(BUILD_TESTING)
+    set(ARITHMETIC_C)
+    foreach(address 67fa0 681dc 6823c 682b0 684a0 68980 68ce0 68d48
+            68dc0 69150 699c0 69b30 69d80 6a020)
+        list(APPEND ARITHMETIC_C recovered/game_83c${address}.c)
+    endforeach()
+    add_executable(h1_native_arithmetic ../tests/native_arithmetic.c
+        recovered/initial_data.c ${ARITHMETIC_C})
+    target_include_directories(h1_native_arithmetic PRIVATE recovered)
+    target_compile_options(h1_native_arithmetic PRIVATE -std=gnu11 -O1 -fwrapv -fno-strict-aliasing)
+    target_link_options(h1_native_arithmetic PRIVATE -Wl,--large-address-aware)
+    add_test(NAME mission_native_arithmetic COMMAND h1_native_arithmetic)
+    add_executable(h1_mission_graphics_probe ../tests/native_graphics.c
+        memory.c services.c graphics.c audio.c)
+    target_include_directories(h1_mission_graphics_probe PRIVATE .)
+    target_link_libraries(h1_mission_graphics_probe PRIVATE h1_sdl_runtime)
+    target_compile_definitions(h1_mission_graphics_probe PRIVATE SDL_MAIN_HANDLED)
+    add_dependencies(h1_mission_graphics_probe h1_mission)
+    add_test(NAME mission_graphics_colors COMMAND h1_mission_graphics_probe)
+    set_tests_properties(mission_graphics_colors PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+endif()

@@ -4,15 +4,15 @@
 
 | 内容 | 来源与权利说明 |
 | --- | --- |
-| `h1-mission-pc/src/`、`tools/`、`tests/` | 本移植项目编写的平台兼容、翻译和验证代码，MIT 范围见 LICENSE |
+| `h1-mission-pc/native/` 平台层、`legacy/src/`、原创工具与测试 | 本移植项目编写的平台兼容、翻译和验证代码，MIT 范围见 LICENSE |
 | `h1-sdl-runtime/` | 本项目编写的 SDL2 平台层及原创示例，MIT 范围见 LICENSE |
-| `h1-mission-pc/generated/*.c` | 由本地 H1《使命》二进制机械翻译而来，保留原程序地址与指令对应关系；不声明为独立原创游戏源码，不套用 MIT |
-| 原版 BDA、初始化镜像、DataLib、字库、声音及美术 | 原权利方所有；未在仓库收录。原作者、独立素材许可、程序派生代码的公开再分发授权尚未明确 |
+| `native/recovered/`、`tools/recovery-overrides/`、`legacy/generated/` | 由本地 H1《使命》程序恢复的 C、初始化数据常量，以及旧版机械翻译代码；不声明为独立原创游戏源码，不套用 MIT |
+| 原版 BDA、独立二进制镜像、DataLib、字库、声音及美术 | 原权利方所有；未在仓库收录。原作者、独立素材许可、程序派生代码的公开再分发授权尚未明确 |
 | `docs/screenshots/` | 本项目实际运行采集；画面内的原游戏美术和文字权利仍归原权利方，不属于平台源码的 MIT 许可 |
 | SDL2 | SDL 团队维护；zlib 许可正文见 `third_party/licenses/SDL2-LICENSE.txt` |
 | H1 SDK 文档 | 研究参考，不链接 SDK，不复制整个 SDK 工作区，不将其许可套用于原游戏 |
 
-没有将原 BDA、完整固件、NAND、工具链、原应用转储或个人存档提交到 Git。`generated/mission.bin` 是从原 BDA 提取的运行时初始化镜像，本地重建后被 `.gitignore` 排除。
+没有将原 BDA、完整固件、NAND、工具链、原应用转储或个人存档提交到 Git。旧版 `legacy/generated/mission.bin` 从原 BDA 提取，被 Git 排除。默认原生后端不使用它；所需初始数据已作为原程序派生 C 常量保存，仍不适用 MIT。
 
 已验证的本地输入指纹：
 

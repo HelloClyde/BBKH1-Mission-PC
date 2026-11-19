@@ -1,3 +1,5 @@
+> 历史记录：以下仅适用于 legacy 静态 MIPS 翻译后端。默认原生 C 后端见 [native-c.md](native-c.md)。
+
 # 独立仓库验证
 
 目标：将已经验证的 PC 版本整理为独立的私有源码快照。项目是 PC/SDL 构建，没有 BDA 产物或 SDK 子模块。
