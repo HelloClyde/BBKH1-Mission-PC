@@ -197,32 +197,34 @@ uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t
         runtime->foreground_color = 0xffffff;
         runtime->background_color = 0x111111;
         draw_gbk_text(runtime, 95, 95, title, 1);
-        memcpy(native_pointer(runtime, 0x80009000, 256), input_gbk, strlen(input_gbk) + 1);
-        draw_gbk_text(runtime, 100, 128, 0x80009000, 1);
+        draw_gbk_text(runtime, 100, 128, (uint32_t)(uintptr_t)input_gbk, 1);
         sdl_present_frame(runtime);
         sdl_pump_events(runtime);
         SDL_Event event;
         if (!SDL_WaitEventTimeout(&event, 16))
             continue;
-        if (event.type == SDL_QUIT) {
-            runtime->quit_requested = 1;
-            break;
-        }
-        if (event.type == SDL_KEYDOWN) {
-            if (event.key.keysym.scancode == SDL_SCANCODE_ESCAPE)
+        H1PcEvent host_event;
+        if (h1_pc_handle_event(runtime->host, &event, &host_event)) {
+            if (host_event.type == H1_PC_EVENT_QUIT) {
+                runtime->quit_requested = 1;
                 break;
-            if (event.key.keysym.scancode == SDL_SCANCODE_RETURN) {
+            }
+            if (host_event.type == H1_PC_EVENT_KEY_DOWN && host_event.key == H1_PC_KEY_ESCAPE)
+                break;
+            if (host_event.type == H1_PC_EVENT_KEY_DOWN &&
+                (host_event.key == H1_PC_KEY_ENTER || host_event.key == H1_PC_KEY_CONFIRM)) {
                 result = 1;
                 break;
             }
-            if (event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE) {
-                size_t text_length = strlen(input_gbk), byte_index = 0, last_character = 0;
-                while (byte_index < text_length) {
-                    last_character = byte_index;
-                    byte_index += (uint8_t)input_gbk[byte_index] >= 128 ? 2 : 1;
-                }
-                input_gbk[last_character] = 0;
+        }
+        /* 编辑仍接收系统的退格连发，手柄 B 对应 Escape，不删除名字。 */
+        if (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE) {
+            size_t text_length = strlen(input_gbk), byte_index = 0, last_character = 0;
+            while (byte_index < text_length) {
+                last_character = byte_index;
+                byte_index += (uint8_t)input_gbk[byte_index] >= 128 ? 2 : 1;
             }
+            input_gbk[last_character] = 0;
         }
         if (event.type == SDL_TEXTINPUT) {
             char *converted_gbk = text_utf8_to_gbk(event.text.text);

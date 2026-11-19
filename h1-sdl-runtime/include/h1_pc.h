@@ -10,6 +10,7 @@
 
 typedef struct H1Pc H1Pc;
 typedef struct SDL_RWops H1PcFile;
+union SDL_Event;
 
 /* 键值与 H1 SDK 的事件矩阵编号一致。 */
 typedef enum {
@@ -90,6 +91,8 @@ int h1_pc_present(H1Pc *pc, int x1, int y1, int x2, int y2);
 
 /* 消费一条有效事件并更新状态。每帧调用直至返回 false。 */
 bool h1_pc_poll_event(H1Pc *pc, H1PcEvent *event);
+/* 供保留 SDL_TEXTINPUT 的模态界面处理单条原始事件；与常规轮询共享输入状态。 */
+bool h1_pc_handle_event(H1Pc *pc, const union SDL_Event *input, H1PcEvent *event);
 /* 按事件矩阵编号查询键的持续状态。 */
 bool h1_pc_key_down(const H1Pc *pc, H1PcKey key);
 /* 按 H1 V1.41 GUI+0x9D8 使用的原生键码查询，合并共享键码。 */

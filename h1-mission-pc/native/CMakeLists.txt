@@ -46,6 +46,15 @@ if(BUILD_TESTING)
     target_compile_definitions(h1_mission_resolution_probe PRIVATE SDL_MAIN_HANDLED)
     add_dependencies(h1_mission_resolution_probe h1_mission)
     add_test(NAME mission_resolution COMMAND h1_mission_resolution_probe)
+    add_executable(h1_mission_controller_probe ../tests/native_controller.c)
+    target_link_libraries(h1_mission_controller_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_controller_probe PRIVATE SDL_MAIN_HANDLED)
+    add_dependencies(h1_mission_controller_probe h1_mission)
+    add_test(NAME mission_controller COMMAND h1_mission_controller_probe)
+    set_tests_properties(mission_controller PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        TIMEOUT 15)
     set_tests_properties(mission_graphics_colors PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
