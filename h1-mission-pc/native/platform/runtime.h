@@ -4,10 +4,14 @@
 #include <stdio.h>
 #include <setjmp.h>
 #include "h1_pc.h"
+#include "platform/display.h"
 
 /** SDL 宿主拥有的资源；游戏逻辑通过命名接口访问，不保存模拟 CPU 状态。 */
 typedef struct SdlGameRuntime {
     H1Pc *host;
+    DisplaySettings display;
+    struct TextureState *textures;
+    uint32_t *legacy_pixels;
     FILE *open_files[64];
     FILE *trace_log;
     uint32_t service_call_counts[5][1024];

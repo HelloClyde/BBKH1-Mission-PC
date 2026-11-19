@@ -1,0 +1,240 @@
+#include "platform/textures.h"
+#include "platform/runtime.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define RESOURCE_LIMIT 15000u
+typedef struct TextureHeader {
+    char magic[4];
+    uint32_t version, logical_width, logical_height, width, height, columns, rows;
+} TextureHeader;
+_Static_assert(sizeof(TextureHeader) == 32, "H1TX header size");
+typedef struct TextureResource {
+    TextureHeader header;
+    int checked, available;
+} TextureResource;
+typedef struct ImageBinding {
+    uint32_t address, resource_id;
+    struct ImageBinding *next;
+} ImageBinding;
+typedef struct TextureState {
+    uint32_t sources[RESOURCE_LIMIT + 1];
+    TextureResource resources[RESOURCE_LIMIT + 1];
+    ImageBinding *bindings;
+    TextureTile *tiles;
+    size_t cached_bytes;
+} TextureState;
+
+/** 按需创建宿主专有的素材状态，原游戏记录不保存此指针。 */
+static TextureState *texture_state(SdlGameRuntime *runtime)
+{
+    if (!runtime->textures)
+        runtime->textures = calloc(1, sizeof(TextureState));
+    if (!runtime->textures)
+        runtime_fail(runtime, 0, "texture state allocation");
+    return runtime->textures;
+}
+
+/** 注册资源的当前原地址，同时移除已被同一堆地址覆盖的旧来源。 */
+void sdl_texture_source_register(uint32_t resource_id, uint32_t source_address)
+{
+    if (!resource_id || resource_id > RESOURCE_LIMIT)
+        return;
+    TextureState *state = texture_state(&g_sdl_runtime);
+    for (unsigned id = 1; id <= RESOURCE_LIMIT; ++id)
+        if (state->sources[id] == source_address)
+            state->sources[id] = 0;
+    state->sources[resource_id] = source_address;
+}
+
+/** 移除某个已释放或将被重新绑定的解码地址。 */
+void sdl_texture_unbind_decoded(SdlGameRuntime *runtime, uint32_t decoded_address)
+{
+    if (!runtime->textures)
+        return;
+    for (ImageBinding **link = &runtime->textures->bindings; *link;) {
+        if ((*link)->address == decoded_address) {
+            ImageBinding *removed = *link;
+            *link = removed->next;
+            free(removed);
+        } else
+            link = &(*link)->next;
+    }
+}
+
+/** 在原图复制完成后保留资源身份，原缓存随后可安全释放。 */
+void sdl_texture_bind_decoded(SdlGameRuntime *runtime, uint32_t source_address,
+                              uint32_t decoded_address)
+{
+    TextureState *state = texture_state(runtime);
+    sdl_texture_unbind_decoded(runtime, decoded_address);
+    for (unsigned id = 1; id <= RESOURCE_LIMIT; ++id) {
+        if (state->sources[id] != source_address)
+            continue;
+        ImageBinding *binding = malloc(sizeof(*binding));
+        if (!binding) {
+            runtime_fail(runtime, 0, "image binding allocation");
+            return;
+        }
+        *binding = (ImageBinding){decoded_address, id, state->bindings};
+        state->bindings = binding;
+        return;
+    }
+}
+
+/** 按配置目录和稳定资源 ID 构造生成纹理路径。 */
+static void texture_path(SdlGameRuntime *runtime, uint32_t resource_id, char path[320])
+{
+    const char *directory = runtime->display.texture_directory[0]
+                                ? runtime->display.texture_directory
+                                : "data/textures";
+    snprintf(path, 320, "%s/%05u.h1tx", directory, resource_id);
+}
+
+/** 检查一次替换图集的头部和长度，不为每个素材长期占用文件句柄。 */
+static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resource_id)
+{
+    TextureResource *resource = &texture_state(runtime)->resources[resource_id];
+    if (resource->checked)
+        return resource->available ? resource : NULL;
+    resource->checked = 1;
+    char path[320];
+    texture_path(runtime, resource_id, path);
+    FILE *file = fopen(path, "rb");
+    if (!file)
+        return NULL;
+    TextureHeader *header = &resource->header;
+    int valid =
+        fread(header, 1, sizeof(*header), file) == sizeof(*header) &&
+        !memcmp(header->magic, "H1TX", 4) && header->version == 1 && header->logical_width &&
+        header->logical_height && header->width && header->height && header->columns &&
+        header->rows && header->columns <= 65535 && header->rows <= 65535 &&
+        header->width <= 16384 && header->height <= 16384 &&
+        (uint64_t)header->width * header->height * header->columns * header->rows <= 256000000u;
+    uint64_t expected = sizeof(*header) + (uint64_t)header->width * header->height *
+                                              header->columns * header->rows * 4;
+    if (valid && !fseek(file, 0, SEEK_END))
+        valid = (uint64_t)ftell(file) == expected;
+    else
+        valid = 0;
+    fclose(file);
+    if (!valid) {
+        runtime_fail(runtime, resource_id, "invalid or truncated HD texture");
+        return NULL;
+    }
+    resource->available = 1;
+    if (runtime->trace_log)
+        fprintf(runtime->trace_log, "TEXTURE %u logical=%ux%u physical=%ux%u grid=%ux%u\n",
+                resource_id, header->logical_width, header->logical_height, header->width,
+                header->height, header->columns, header->rows);
+    return resource;
+}
+
+/** 丢弃最近最少使用的图格；缓存不保留整个高清动画图集。 */
+static void texture_evict_last(TextureState *state)
+{
+    TextureTile **link = &state->tiles;
+    while ((*link)->next)
+        link = &(*link)->next;
+    TextureTile *removed = *link;
+    state->cached_bytes -= (size_t)removed->width * removed->height * 4;
+    free(removed->pixels);
+    free(removed);
+    *link = NULL;
+}
+
+/** 取得原图格对应的高清图格，并按字节预算维护 LRU。 */
+const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_address,
+                                    uint32_t tile_index, uint32_t logical_tile_width,
+                                    uint32_t logical_tile_height)
+{
+    TextureState *state = runtime->textures;
+    if (!state)
+        return NULL;
+    uint32_t resource_id = 0;
+    for (ImageBinding *binding = state->bindings; binding; binding = binding->next)
+        if (binding->address == decoded_address) {
+            resource_id = binding->resource_id;
+            break;
+        }
+    if (!resource_id)
+        return NULL;
+    TextureResource *resource = texture_resource(runtime, resource_id);
+    if (!resource)
+        return NULL;
+    TextureHeader *header = &resource->header;
+    if (header->logical_width != logical_tile_width ||
+        header->logical_height != logical_tile_height ||
+        tile_index >= (uint64_t)header->columns * header->rows) {
+        runtime_fail(runtime, resource_id, "HD texture logical grid mismatch");
+        return NULL;
+    }
+    for (TextureTile **link = &state->tiles; *link; link = &(*link)->next) {
+        TextureTile *tile = *link;
+        if (tile->resource_id == resource_id && tile->tile_index == tile_index) {
+            *link = tile->next;
+            tile->next = state->tiles;
+            state->tiles = tile;
+            return tile;
+        }
+    }
+    size_t bytes = (size_t)header->width * header->height * 4;
+    size_t budget = runtime->display.texture_cache_bytes ? runtime->display.texture_cache_bytes
+                                                         : 64u * 1024u * 1024u;
+    if (bytes > budget) {
+        runtime_fail(runtime, resource_id, "HD tile exceeds configured cache_mb");
+        return NULL;
+    }
+    while (state->tiles && state->cached_bytes + bytes > budget)
+        texture_evict_last(state);
+    TextureTile *tile = calloc(1, sizeof(*tile));
+    if (!tile) {
+        runtime_fail(runtime, resource_id, "HD tile allocation");
+        return NULL;
+    }
+    tile->pixels = malloc(bytes);
+    if (!tile->pixels) {
+        free(tile);
+        runtime_fail(runtime, resource_id, "HD tile pixel allocation");
+        return NULL;
+    }
+    char path[320];
+    texture_path(runtime, resource_id, path);
+    FILE *file = fopen(path, "rb");
+    int loaded = file &&
+                 !fseek(file, (long)(sizeof(*header) + (uint64_t)tile_index * bytes), SEEK_SET) &&
+                 fread(tile->pixels, 1, bytes, file) == bytes;
+    if (file)
+        fclose(file);
+    if (!loaded) {
+        free(tile->pixels);
+        free(tile);
+        runtime_fail(runtime, resource_id, "HD tile read");
+        return NULL;
+    }
+    tile->resource_id = resource_id;
+    tile->tile_index = tile_index;
+    tile->width = header->width;
+    tile->height = header->height;
+    tile->next = state->tiles;
+    state->tiles = tile;
+    state->cached_bytes += bytes;
+    return tile;
+}
+
+/** 集中释放素材文件、图格缓存和地址绑定。 */
+void sdl_textures_shutdown(SdlGameRuntime *runtime)
+{
+    TextureState *state = runtime->textures;
+    if (!state)
+        return;
+    while (state->tiles)
+        texture_evict_last(state);
+    while (state->bindings) {
+        ImageBinding *binding = state->bindings;
+        state->bindings = binding->next;
+        free(binding);
+    }
+    free(state);
+    runtime->textures = NULL;
+}

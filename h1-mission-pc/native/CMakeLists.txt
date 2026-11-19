@@ -7,7 +7,7 @@ find_package(SDL2 2.0.18 CONFIG REQUIRED)
 add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
-    platform/audio.c platform/api_tables.c)
+    platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_link_libraries(mission_platform PUBLIC h1_sdl_runtime)
@@ -41,7 +41,15 @@ if(BUILD_TESTING)
     target_compile_definitions(h1_mission_graphics_probe PRIVATE SDL_MAIN_HANDLED)
     add_dependencies(h1_mission_graphics_probe h1_mission)
     add_test(NAME mission_graphics_colors COMMAND h1_mission_graphics_probe)
+    add_executable(h1_mission_resolution_probe ../tests/native_resolution.c)
+    target_link_libraries(h1_mission_resolution_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_resolution_probe PRIVATE SDL_MAIN_HANDLED)
+    add_dependencies(h1_mission_resolution_probe h1_mission)
+    add_test(NAME mission_resolution COMMAND h1_mission_resolution_probe)
     set_tests_properties(mission_graphics_colors PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+    set_tests_properties(mission_resolution PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 endif()

@@ -14,6 +14,7 @@ import zlib
 from PIL import Image
 
 from .images import decode_image, encode_image, pixel_digest
+from .textures import write_texture
 
 INDEX_RECORD = struct.Struct("<III")
 SAMPLE_RATE = 11025  # game_clock_initialize writes 0x2b11 to the SDL audio descriptor.
@@ -195,7 +196,7 @@ def load_editable_png(path, allow_hd):
         Image.MAX_IMAGE_PIXELS = previous_limit
 
 
-def resource_payload(root, entry, resize_images=False):
+def resource_payload(root, entry, resize_images=False, texture_writer=None):
     """Reuse original image encodings unless PNG pixels changed; import other files directly."""
     editable = asset_path(root, entry["editable"])
     if entry["type"] == 1:
@@ -204,11 +205,14 @@ def resource_payload(root, entry, resize_images=False):
             raise ValueError(f'Original image backup checksum mismatch: ID {entry["id"]}')
         if sha256(editable.read_bytes()) == entry["editable_sha256"]:
             return original
-        image = load_editable_png(editable, resize_images)
+        image = load_editable_png(editable, allow_hd=True)
         size = (entry["image"]["width"], entry["image"]["height"])
         if image.size != size and resize_images:
             # Explicit export option only: the editable HD master file is never overwritten.
             image = resize_logical_tiles(image, entry["image"])
+        elif image.size != size and texture_writer:
+            texture_writer(entry, image)
+            return original  # Original geometry and data remain the compatibility fallback.
         if image.size == size and pixel_digest(image) == entry["pixel_sha256"]:
             return original
         return encode_image(image, entry["image"])
@@ -238,16 +242,36 @@ def pack(source_directory, destination, resize_images=False):
         raise ValueError("Duplicate or out-of-range resource IDs in manifest")
     destination.mkdir(parents=True, exist_ok=True)
     index, offset, changed = bytearray(slots * INDEX_RECORD.size), 0, []
+    texture_directory = asset_path(destination, "textures")
+    previous_ids = []
+    texture_manifest = texture_directory / "manifest.json"
+    if texture_manifest.exists():
+        previous = json.loads(texture_manifest.read_text(encoding="utf-8"))
+        if previous.get("format") != "h1tx-set" or previous.get("version") != 1:
+            raise ValueError("Invalid generated texture manifest format")
+        previous_ids = [item["id"] for item in previous.get("textures", [])]
+        if any(not isinstance(value, int) or not 1 <= value <= slots for value in previous_ids):
+            raise ValueError("Invalid generated texture manifest")
     temporary_paths = []
+    texture_imports = []
+
+    def stage_texture(entry, image):
+        with tempfile.NamedTemporaryFile(dir=destination, delete=False) as texture_file:
+            path = Path(texture_file.name)
+            temporary_paths.append(path)
+            metadata = write_texture(texture_file, image, entry["image"])
+        texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
+
     try:
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as data_file:
-            temporary_paths.append(Path(data_file.name))
+            data_path = Path(data_file.name)
+            temporary_paths.append(data_path)
             for resource_id in range(1, slots + 1):
                 if resource_id in entries:
                     entry = entries[resource_id]
                     if entry["key"] != ((entry["type"] << 16) | resource_id):
                         raise ValueError(f"Invalid resource key: ID {resource_id}")
-                    payload = resource_payload(root, entry, resize_images)
+                    payload = resource_payload(root, entry, resize_images, stage_texture)
                     if sha256(payload) != entry["source_sha256"]:
                         changed.append(resource_id)
                     INDEX_RECORD.pack_into(index, (resource_id - 1) * INDEX_RECORD.size,
@@ -258,16 +282,27 @@ def pack(source_directory, destination, resize_images=False):
                     INDEX_RECORD.pack_into(index, (resource_id - 1) * INDEX_RECORD.size,
                                            empty[resource_id]["key"], offset, 0)
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as index_file:
-            temporary_paths.append(Path(index_file.name))
+            index_path = Path(index_file.name)
+            temporary_paths.append(index_path)
             index_file.write(index)
-        report = dict(resources=len(entries), changed_resource_ids=changed, data_bytes=offset,
-                      data_sha256=sha256(temporary_paths[0].read_bytes()), index_sha256=sha256(index),
+        hd_ids = [texture["id"] for texture in texture_imports]
+        report = dict(resources=len(entries), changed_resource_ids=sorted(set(changed + hd_ids)),
+                      legacy_changed_resource_ids=changed, native_texture_resource_ids=hd_ids, data_bytes=offset,
+                      data_sha256=sha256(data_path.read_bytes()), index_sha256=sha256(index),
                       original_data_matches=False, original_index_matches=False,
                       resized_images=resize_images)
         report["original_data_matches"] = report["data_sha256"] == manifest["archive"]["data_sha256"]
         report["original_index_matches"] = report["index_sha256"] == manifest["archive"]["index_sha256"]
-        os.replace(temporary_paths[0], destination / "DataLib.dat")
-        os.replace(temporary_paths[1], destination / "DataLibIndex.dat")
+        os.replace(data_path, destination / "DataLib.dat")
+        os.replace(index_path, destination / "DataLibIndex.dat")
+        texture_directory.mkdir(exist_ok=True)
+        published = []
+        for texture in texture_imports:
+            os.replace(texture["temporary"], texture_directory / f'{texture["id"]:05d}.h1tx')
+            published.append({key: value for key, value in texture.items() if key != "temporary"})
+        for resource_id in set(previous_ids) - set(hd_ids):
+            asset_path(destination, f"textures/{resource_id:05d}.h1tx").unlink(missing_ok=True)
+        write_json(texture_manifest, dict(format="h1tx-set", version=1, textures=published))
         for support in manifest["support_files"]:
             target = destination / support["runtime_name"]
             # Retain a developer's settings and saves on repeated builds.
@@ -291,4 +326,7 @@ def verify(source_directory, data_directory):
         raise ValueError("Rebuilt DataLib.dat differs from the original archive")
     if report["DataLibIndex.dat"] != manifest["archive"]["index_sha256"]:
         raise ValueError("Rebuilt DataLibIndex.dat differs from the original index")
-    return dict(result="byte-identical", sha256=report)
+    textures = data_directory / "textures/manifest.json"
+    overrides = json.loads(textures.read_text(encoding="utf-8")).get("textures", []) if textures.exists() else []
+    return dict(result="legacy-byte-identical-with-native-textures" if overrides else "byte-identical",
+                sha256=report, native_texture_resource_ids=[item["id"] for item in overrides])

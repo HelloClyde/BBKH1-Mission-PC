@@ -18,9 +18,12 @@ def colors(path,x,y,w,h):
     start=struct.unpack_from('<I',data,10)[0]
     width,height=struct.unpack_from('<ii',data,18)
     stride=(width*3+3)&~3
+    # Test regions are expressed in game units, screenshots use actual render pixels.
+    x1,y1=x*width//480,y*height//272
+    x2,y2=(x+w)*width//480,(y+h)*height//272
     found=Counter()
-    for row in range(y,y+h):
-        for col in range(x,x+w):
+    for row in range(y1,y2):
+        for col in range(x1,x2):
             pos=start+(height-1-row)*stride+col*3
             b,g,r=data[pos:pos+3];found[r,g,b]+=1
     return found
@@ -30,11 +33,14 @@ def main():
     parser.add_argument('--build',type=Path,required=True)
     parser.add_argument('--run-dir',type=Path,required=True)
     parser.add_argument('--desktop',action='store_true')
+    parser.add_argument('--config',type=Path,help='PC display config for the isolated run')
     args=parser.parse_args()
     stage=args.run_dir.resolve();stage.mkdir(parents=True,exist_ok=True)
     if (stage/'data').exists():raise SystemExit('Use a fresh run directory to protect existing saves')
     (stage/'data').mkdir()
     for name in ('h1_mission.exe','SDL2.dll'):shutil.copy2(args.build/name,stage/name)
+    display_config=args.config or args.build/'mission-pc.ini'
+    if display_config.exists():shutil.copy2(display_config,stage/'mission-pc.ini')
     for name in ('DataLib.dat','DataLibIndex.dat','HZK_LIB.BIN','ascii.bin','cjk16.bin'):
         try:os.link(args.build/'data'/name,stage/'data'/name)
         except OSError:shutil.copy2(args.build/'data'/name,stage/'data'/name)

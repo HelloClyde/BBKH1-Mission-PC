@@ -1,4 +1,5 @@
 #include "platform/runtime.h"
+#include "platform/bitmap.h"
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
@@ -15,16 +16,31 @@ static uint32_t color_bgr_to_rgb(uint32_t bgr_color)
 /** 裁剪后向当前画布写入一个像素。 */
 static void plot_pixel(SdlGameRuntime *runtime, int x, int y, uint32_t color)
 {
-    if (x >= 0 && x < 480 && y >= 0 && y < 272)
-        runtime->active_pixels[y * 480 + x] = color;
+    if (x < 0 || x >= H1_PC_WIDTH || y < 0 || y >= H1_PC_HEIGHT)
+        return;
+    int stride = display_width(runtime);
+    for (int row = display_y(runtime, y); row < display_y(runtime, y + 1); ++row)
+        for (int column = display_x(runtime, x); column < display_x(runtime, x + 1); ++column)
+            runtime->active_pixels[row * stride + column] = color;
 }
 /** 用指定颜色填充矩形，边界由像素写入函数裁剪。 */
 static void fill_rectangle(SdlGameRuntime *runtime, int x, int y, int width, int height,
                            uint32_t color)
 {
-    for (int row = 0; row < height; row++)
-        for (int column = 0; column < width; column++)
-            plot_pixel(runtime, x + column, y + row, color);
+    int left = display_x(runtime, x), top = display_y(runtime, y);
+    int right = display_x(runtime, x + width), bottom = display_y(runtime, y + height);
+    int stride = display_width(runtime), rows = display_height(runtime);
+    if (left < 0)
+        left = 0;
+    if (top < 0)
+        top = 0;
+    if (right > stride)
+        right = stride;
+    if (bottom > rows)
+        bottom = rows;
+    for (int row = top; row < bottom; ++row)
+        for (int column = left; column < right; ++column)
+            runtime->active_pixels[row * stride + column] = color;
 }
 /** 使用整数 Bresenham 算法绘制包含两端点的线段。 */
 static void draw_line(SdlGameRuntime *runtime, int x, int y, int x2, int y2, uint32_t color)
@@ -54,35 +70,47 @@ static void canvas_copy_region(SdlGameRuntime *runtime, uint32_t source_canvas, 
         runtime_fail(runtime, 0, "invalid source canvas");
         return;
     }
-    uint32_t *source_snapshot = malloc(480 * 272 * 4);
-    if (!source_snapshot)
+    size_t byte_count = display_canvas_bytes(runtime);
+    uint32_t *source_snapshot = malloc(byte_count);
+    if (!source_snapshot) {
+        runtime_fail(runtime, 0, "canvas copy allocation");
         return;
-    memcpy(source_snapshot, runtime->canvas_pixels[source_canvas], 480 * 272 * 4);
-    for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
-            if (source_x + x >= 0 && source_x + x < 480 && source_y + y >= 0 && source_y + y < 272)
-                plot_pixel(runtime, destination_x + x, destination_y + y,
-                           source_snapshot[(source_y + y) * 480 + source_x + x]);
+    }
+    memcpy(source_snapshot, runtime->canvas_pixels[source_canvas], byte_count);
+    int stride = display_width(runtime), rows = display_height(runtime);
+    int destination_left = display_x(runtime, destination_x);
+    int destination_top = display_y(runtime, destination_y);
+    int source_left = display_x(runtime, source_x), source_top = display_y(runtime, source_y);
+    int right = display_x(runtime, destination_x + width),
+        bottom = display_y(runtime, destination_y + height);
+    int first_x = destination_left < 0 ? 0 : destination_left;
+    int first_y = destination_top < 0 ? 0 : destination_top;
+    if (right > stride)
+        right = stride;
+    if (bottom > rows)
+        bottom = rows;
+    for (int row = first_y; row < bottom; ++row) {
+        int read_y = source_top + row - destination_top;
+        if (read_y < 0 || read_y >= rows)
+            continue;
+        for (int column = first_x; column < right; ++column) {
+            int read_x = source_left + column - destination_left;
+            if (read_x >= 0 && read_x < stride)
+                runtime->active_pixels[row * stride + column] =
+                    source_snapshot[read_y * stride + read_x];
+        }
+    }
     free(source_snapshot);
 }
-/** 将当前 RGB 画布转为 RGB565，通过 SDL 宿主呈现。 */
+/** 将完整实际分辨率的 RGB888 主画布交给 SDL，保留高清细节。 */
 void sdl_present_frame(SdlGameRuntime *runtime)
 {
-    uint16_t rgb565_pixels[480 * 272];
-    for (int pixel_index = 0; pixel_index < 480 * 272; pixel_index++) {
-        uint32_t color = runtime->active_pixels[pixel_index];
-        rgb565_pixels[pixel_index] =
-            (uint16_t)((color >> 8 & 0xf800) | (color >> 5 & 0x7e0) | (color >> 3 & 31));
-    }
-    h1_pc_blit(runtime->host, 0, 0, 480, 272, rgb565_pixels);
-    h1_pc_present(runtime->host, 0, 0, 0, 0);
+    if (runtime->host &&
+        h1_pc_present_rgb(runtime->host, runtime->canvas_pixels[0], display_width(runtime),
+                          display_height(runtime), runtime->display.linear_filter) < 0)
+        runtime_fail(runtime, 0, h1_pc_error());
 }
-/** 按小端读取原位图格式的 24 位颜色。 */
-static uint32_t native_read_u24(SdlGameRuntime *runtime, uint32_t address)
-{
-    return native_read_u8(runtime, address) | (uint32_t)native_read_u8(runtime, address + 1) << 8 |
-           (uint32_t)native_read_u8(runtime, address + 2) << 16;
-}
+
 /** 按 GBK 字节解析汉字与 ASCII，按前景色和背景色绘制字模。 */
 static void draw_gbk_text(SdlGameRuntime *runtime, int x, int y, uint32_t text_address,
                           int transparent)
@@ -142,19 +170,27 @@ uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t
     char input_gbk[256];
     if (capacity > 250)
         capacity = 250;
-    uint32_t *saved_pixels = malloc(480 * 272 * 4);
+    uint32_t *saved_pixels = malloc(display_canvas_bytes(runtime));
     if (!saved_pixels)
         return 0;
-    memcpy(saved_pixels, runtime->canvas_pixels[0], 480 * 272 * 4);
+    memcpy(saved_pixels, runtime->canvas_pixels[0], display_canvas_bytes(runtime));
     runtime->active_pixels = runtime->canvas_pixels[0];
     snprintf(input_gbk, sizeof(input_gbk), "%.*s", (int)capacity,
              (char *)native_pointer(runtime, destination, capacity + 1));
     SDL_StartTextInput();
     SDL_Rect input_rectangle = {100, 125, 280, 28};
+    SDL_Renderer *input_renderer = SDL_GetRenderer(SDL_GetWindowFromID(1));
+    int input_right, input_bottom;
+    SDL_RenderLogicalToWindow(input_renderer, display_x(runtime, 100), display_y(runtime, 125),
+                              &input_rectangle.x, &input_rectangle.y);
+    SDL_RenderLogicalToWindow(input_renderer, display_x(runtime, 380), display_y(runtime, 153),
+                              &input_right, &input_bottom);
+    input_rectangle.w = input_right - input_rectangle.x;
+    input_rectangle.h = input_bottom - input_rectangle.y;
     SDL_SetTextInputRect(&input_rectangle);
     uint32_t result = 0;
     while (!runtime->quit_requested) {
-        memcpy(runtime->active_pixels, saved_pixels, 480 * 272 * 4);
+        memcpy(runtime->active_pixels, saved_pixels, display_canvas_bytes(runtime));
         fill_rectangle(runtime, 75, 85, 330, 100, 0x3a260f);
         fill_rectangle(runtime, 92, 120, 296, 32, 0x111111);
         runtime->font_height = 16;
@@ -201,99 +237,12 @@ uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t
         memcpy(native_pointer(runtime, destination, capacity + 1), input_gbk,
                strlen(input_gbk) + 1);
     SDL_StopTextInput();
-    memcpy(runtime->canvas_pixels[0], saved_pixels, 480 * 272 * 4);
+    memcpy(runtime->canvas_pixels[0], saved_pixels, display_canvas_bytes(runtime));
     free(saved_pixels);
     sdl_present_frame(runtime);
     return result;
 }
-/** 解码平铺或 RLE 位图，裁剪源区域并应用透明色和百分比混合。 */
-static void draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int height, int source_x,
-                        int source_y, uint32_t image_address, int transparent,
-                        unsigned opacity_percent)
-{
-    unsigned tile_width = native_read_u16(runtime, image_address),
-             tile_height = native_read_u16(runtime, image_address + 2),
-             bits_per_pixel = native_read_u8(runtime, image_address + 4),
-             image_flags = native_read_u8(runtime, image_address + 5),
-             sheet_width = native_read_u16(runtime, image_address + 8);
-    if (!tile_width || !tile_height || tile_width > 4096 || tile_height > 4096)
-        return;
-    uint32_t encoded_address = image_address + 12;
-    if (image_flags & 4) {
-        unsigned tile_column = (unsigned)source_x / tile_width,
-                 tile_row = (unsigned)source_y / tile_height;
-        encoded_address =
-            image_address +
-            native_read_u32(runtime, image_address + 12 +
-                                         (tile_row * (sheet_width / tile_width) + tile_column) * 4);
-        source_x %= tile_width;
-        source_y %= tile_height;
-    }
-    uint32_t pixel_count = tile_width * tile_height, *pixels = malloc((size_t)pixel_count * 4);
-    if (!pixels)
-        return;
-    if (image_flags & 2) {
-        for (uint32_t pixel_index = 0; pixel_index < pixel_count;) {
-            unsigned run_header = native_read_u16(runtime, encoded_address);
-            encoded_address += 2;
-            unsigned run_length = run_header & 0x7fff;
-            if (!run_length) {
-                free(pixels);
-                runtime_fail(runtime, 0, "invalid bitmap RLE");
-                return;
-            }
-            if (run_length > pixel_count - pixel_index)
-                run_length =
-                    pixel_count - pixel_index; /* Encoder may include a trailing guard pixel. */
-            for (unsigned row_index = 0; row_index < run_length; row_index++) {
-                uint32_t color = bits_per_pixel == 24 ? native_read_u24(runtime, encoded_address)
-                                                      : native_read_u16(runtime, encoded_address);
-                if (bits_per_pixel == 16)
-                    color = ((color & 0xf800) << 8) | ((color & 0x7e0) << 5) | ((color & 31) << 3);
-                pixels[pixel_index++] = color;
-                if (run_header & 0x8000)
-                    encoded_address += bits_per_pixel / 8;
-            }
-            if (!(run_header & 0x8000))
-                encoded_address += bits_per_pixel / 8;
-        }
-    } else {
-        for (unsigned pixel_index = 0; pixel_index < pixel_count; pixel_index++) {
-            uint32_t color = bits_per_pixel == 24
-                                 ? native_read_u24(runtime, encoded_address + pixel_index * 3)
-                                 : native_read_u16(runtime, encoded_address + pixel_index * 2);
-            if (bits_per_pixel == 16)
-                color = ((color & 0xf800) << 8) | ((color & 0x7e0) << 5) | ((color & 31) << 3);
-            pixels[pixel_index] = color;
-        }
-    }
-    for (int row_index = 0; row_index < height; row_index++)
-        for (int pixel_index = 0; pixel_index < width; pixel_index++)
-            if (source_x + pixel_index >= 0 && source_y + row_index >= 0 &&
-                (unsigned)(source_x + pixel_index) < tile_width &&
-                (unsigned)(source_y + row_index) < tile_height) {
-                uint32_t color =
-                    pixels[(source_y + row_index) * tile_width + source_x + pixel_index];
-                if (!transparent || color != 0xff00ff) {
-                    if (opacity_percent < 100 && x + pixel_index >= 0 && x + pixel_index < 480 &&
-                        y + row_index >= 0 && y + row_index < 272) {
-                        uint32_t background_pixel =
-                                     runtime
-                                         ->active_pixels[(y + row_index) * 480 + x + pixel_index],
-                                 blended_pixel = 0;
-                        for (unsigned channel_shift = 0; channel_shift < 24; channel_shift += 8)
-                            blended_pixel |= ((((color >> channel_shift & 255) * opacity_percent +
-                                                (background_pixel >> channel_shift & 255) *
-                                                    (100 - opacity_percent)) /
-                                               100)
-                                              << channel_shift);
-                        color = blended_pixel;
-                    }
-                    plot_pixel(runtime, x + pixel_index, y + row_index, color);
-                }
-            }
-    free(pixels);
-}
+
 /** 在已选定的目标画布上执行一个 H1 图形接口操作。 */
 static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint32_t *result)
 {
@@ -307,11 +256,12 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
         *result = 0;
         for (unsigned canvas_slot = 1; canvas_slot < 64; canvas_slot++)
             if (!runtime->canvas_pixels[canvas_slot]) {
-                uint32_t allocation_address = native_allocate(runtime, 480 * 272 * 4);
+                uint32_t allocation_address =
+                    native_allocate(runtime, display_canvas_bytes(runtime));
                 if (allocation_address) {
-                    runtime->canvas_pixels[canvas_slot] =
-                        (uint32_t *)native_pointer(runtime, allocation_address, 480 * 272 * 4);
-                    memset(runtime->canvas_pixels[canvas_slot], 0, 480 * 272 * 4);
+                    runtime->canvas_pixels[canvas_slot] = (uint32_t *)native_pointer(
+                        runtime, allocation_address, display_canvas_bytes(runtime));
+                    memset(runtime->canvas_pixels[canvas_slot], 0, display_canvas_bytes(runtime));
                     runtime->canvas_foreground[canvas_slot] =
                         runtime->canvas_background[canvas_slot] = 0;
                     runtime->canvas_fonts[canvas_slot] = 12;
@@ -357,7 +307,7 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
             native_write_u16(runtime, first_argument + 6, 1920);
             native_write_u16(runtime, first_argument + 10, 32);
         }
-        *result = (uint32_t)(uintptr_t)runtime->active_pixels;
+        *result = (uint32_t)(uintptr_t)display_legacy_pixels(runtime);
         return 1;
     case 0x8bc:
         fill_rectangle(runtime, 0, 0, 480, 272, 0xffffff);
@@ -396,18 +346,21 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
                   color_bgr_to_rgb(service_argument(runtime, 4)));
         return 1;
     case 0x8c0:
-        for (int y = (int16_t)second_argument; y <= (int16_t)fourth_argument; y++)
-            for (int x = (int16_t)first_argument; x <= (int16_t)third_argument; x++)
-                if (x >= 0 && x < 480 && y >= 0 && y < 272)
-                    runtime->active_pixels[y * 480 + x] ^= 0xffffff;
+        for (int y = display_y(runtime, (int16_t)second_argument);
+             y < display_y(runtime, (int16_t)fourth_argument + 1); ++y)
+            for (int x = display_x(runtime, (int16_t)first_argument);
+                 x < display_x(runtime, (int16_t)third_argument + 1); ++x)
+                if (x >= 0 && x < display_width(runtime) && y >= 0 && y < display_height(runtime))
+                    runtime->active_pixels[y * display_width(runtime) + x] ^= 0xffffff;
         return 1;
     case 0x8c4:
     case 0x8c8:
-        draw_bitmap(runtime, (int16_t)first_argument, (int16_t)second_argument,
-                    (int16_t)third_argument, (int16_t)fourth_argument,
-                    (int16_t)service_argument(runtime, 4), (int16_t)service_argument(runtime, 5),
-                    service_argument(runtime, 6), service_argument(runtime, 10) == 1,
-                    offset == 0x8c8 ? service_argument(runtime, 11) : 100);
+        sdl_draw_bitmap(runtime, (int16_t)first_argument, (int16_t)second_argument,
+                        (int16_t)third_argument, (int16_t)fourth_argument,
+                        (int16_t)service_argument(runtime, 4),
+                        (int16_t)service_argument(runtime, 5), service_argument(runtime, 6),
+                        service_argument(runtime, 10) == 1,
+                        offset == 0x8c8 ? service_argument(runtime, 11) : 100);
         return 1;
     case 0x8d0:
         if (first_argument) {
@@ -422,8 +375,13 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
                    color_bgr_to_rgb(third_argument));
         return 1;
     case 0x8d8:
-        *result = color_bgr_to_rgb(runtime->active_pixels[((int16_t)second_argument % 272) * 480 +
-                                                          (int16_t)first_argument % 480]);
+        *result = 0;
+        if ((int16_t)first_argument >= 0 && (int16_t)first_argument < H1_PC_WIDTH &&
+            (int16_t)second_argument >= 0 && (int16_t)second_argument < H1_PC_HEIGHT)
+            *result = color_bgr_to_rgb(
+                runtime->active_pixels[display_y(runtime, (int16_t)second_argument) *
+                                           display_width(runtime) +
+                                       display_x(runtime, (int16_t)first_argument)]);
         return 1;
     case 0x90c:
         native_write_u16(runtime, first_argument, runtime->font_height / 2);

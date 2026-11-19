@@ -1,6 +1,7 @@
 #include "game/core/lifecycle.h"
 #include "compat/data_layout.h"
 #include "platform/runtime.h"
+#include "platform/textures.h"
 
 #include <SDL.h>
 #include <stdlib.h>
@@ -42,11 +43,12 @@ static void *initialize_game_data(void)
     return data_region;
 }
 
-/** 把逻辑画布导出为不带透明通道的 BMP，供截图及回归检查使用。 */
+/** 导出完整实际分辨率画布，截图不经过原逻辑分辨率的中间缩图。 */
 static void write_frame_capture(const SdlGameRuntime *runtime, const char *capture_path)
 {
-    SDL_Surface *capture = SDL_CreateRGBSurfaceWithFormatFrom(runtime->active_pixels, 480, 272, 32,
-                                                              480 * 4, SDL_PIXELFORMAT_RGB888);
+    int width = display_width(runtime), height = display_height(runtime);
+    SDL_Surface *capture = SDL_CreateRGBSurfaceWithFormatFrom(
+        runtime->canvas_pixels[0], width, height, 32, width * 4, SDL_PIXELFORMAT_RGB888);
     if (capture) {
         SDL_SaveBMP(capture, capture_path);
         SDL_FreeSurface(capture);
@@ -57,6 +59,8 @@ static void write_frame_capture(const SdlGameRuntime *runtime, const char *captu
 static void shutdown_runtime(SdlGameRuntime *runtime)
 {
     sdl_audio_shutdown(runtime);
+    sdl_textures_shutdown(runtime);
+    free(runtime->legacy_pixels);
     if (runtime->trace_log)
         fclose(runtime->trace_log);
     if (runtime->input_script)
@@ -74,12 +78,31 @@ int main(int argc, char **argv)
 {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     SetUnhandledExceptionFilter(report_unhandled_exception);
+    const char *config_path = "mission-pc.ini";
+    const char *positional[3] = {0};
+    unsigned positional_count = 0;
+    int explicit_config = 0;
+    for (int argument = 1; argument < argc; ++argument) {
+        if (!strcmp(argv[argument], "--config") && argument + 1 < argc) {
+            config_path = argv[++argument];
+            explicit_config = 1;
+        } else if (argv[argument][0] == '-' || positional_count == 3) {
+            fprintf(
+                stderr,
+                "Usage: h1_mission [duration-ms] [capture.bmp] [input-script] [--config FILE]\n");
+            return 1;
+        } else
+            positional[positional_count++] = argv[argument];
+    }
+    SdlGameRuntime *runtime = &g_sdl_runtime;
+    if (!display_settings_load(&runtime->display, config_path, explicit_config))
+        return 1;
     void *data_region = initialize_game_data();
     if (!data_region)
         return 1;
 
-    SdlGameRuntime *runtime = &g_sdl_runtime;
-    runtime->host = h1_pc_open("H1 Mission - Native C / SDL2", 2);
+    runtime->host = h1_pc_open_window("H1 Mission - Native C / SDL2", runtime->display.window_width,
+                                      runtime->display.window_height);
     if (!runtime->host) {
         fprintf(stderr, "%s\n", h1_pc_error());
         VirtualFree(data_region, 0, MEM_RELEASE);
@@ -87,15 +110,28 @@ int main(int argc, char **argv)
     }
     runtime->trace_log = fopen("native-trace.log", "w");
     runtime->volume_percent = 99;
-    runtime->active_pixels = runtime->canvas_pixels[0] = calloc(480 * 272, sizeof(uint32_t));
+    runtime->active_pixels = runtime->canvas_pixels[0] = calloc(1, display_canvas_bytes(runtime));
+    if (!runtime->active_pixels) {
+        fprintf(stderr, "Unable to allocate configured render resolution\n");
+        shutdown_runtime(runtime);
+        VirtualFree(data_region, 0, MEM_RELEASE);
+        return 1;
+    }
+    if (h1_pc_present_rgb(runtime->host, runtime->active_pixels, display_width(runtime),
+                          display_height(runtime), runtime->display.linear_filter) < 0) {
+        fprintf(stderr, "%s\n", h1_pc_error());
+        shutdown_runtime(runtime);
+        VirtualFree(data_region, 0, MEM_RELEASE);
+        return 1;
+    }
     for (unsigned canvas = 0; canvas < 64; ++canvas)
         runtime->canvas_fonts[canvas] = 12;
-    if (argc > 1)
-        runtime->execution_limit_ms = strtoull(argv[1], NULL, 10);
-    if (argc > 3) {
-        runtime->input_script = fopen(argv[3], "r");
+    if (positional[0])
+        runtime->execution_limit_ms = strtoull(positional[0], NULL, 10);
+    if (positional[2]) {
+        runtime->input_script = fopen(positional[2], "r");
         if (!runtime->input_script) {
-            perror(argv[3]);
+            perror(positional[2]);
             shutdown_runtime(runtime);
             VirtualFree(data_region, 0, MEM_RELEASE);
             return 1;
@@ -107,12 +143,15 @@ int main(int argc, char **argv)
     sdl_audio_shutdown(runtime);
     fprintf(stderr, "SDL video=%s audio=%s\n", SDL_GetCurrentVideoDriver(),
             SDL_GetCurrentAudioDriver());
+    fprintf(stderr, "Display: window=%dx%d render=%dx%d logical=%dx%d\n",
+            runtime->display.window_width, runtime->display.window_height, display_width(runtime),
+            display_height(runtime), H1_PC_WIDTH, H1_PC_HEIGHT);
     fprintf(stderr, "Native C exit: ms=%llu failed=%d camera=%u,%u audio=%llu nonzero=%llu\n",
             (unsigned long long)h1_pc_ticks_ms(runtime->host), runtime->runtime_failed, g_camera_x,
             g_camera_y, (unsigned long long)runtime->mixed_pcm_samples,
             (unsigned long long)runtime->nonzero_pcm_samples);
-    if (argc > 2)
-        write_frame_capture(runtime, argv[2]);
+    if (positional[1])
+        write_frame_capture(runtime, positional[1]);
     shutdown_runtime(runtime);
     VirtualFree(data_region, 0, MEM_RELEASE);
     return runtime->runtime_failed ? 1 : 0;

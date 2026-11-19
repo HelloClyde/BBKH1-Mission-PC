@@ -15,7 +15,7 @@
 | `game/resources/` | 资源索引、缓存、图片及数据记录 |
 | `game/persistence/` | 存档格式、读写与恢复 |
 | `game/audio/`、`game/network/` | 游戏声音控制与原交易流程；无线硬件通信仍未实现 |
-| `platform/` | SDL 图形、音频、输入、文件、内存以及带名称的 H1 接口表 |
+| `platform/` | SDL 图形、音频、输入、文件、内存及接口表；`display` 管理画布配置和坐标，`bitmap` 采样图格，`textures` 管理独立尺寸纹理与缓存 |
 | `runtime/` | 字符串、格式化、软浮点、数学和多精度算法 |
 | `compat/` | 原数据地址、标量位操作和初始常量，不含指令执行器 |
 

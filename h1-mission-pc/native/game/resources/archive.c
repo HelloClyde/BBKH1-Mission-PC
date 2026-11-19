@@ -4,6 +4,7 @@
 #include "game/resources/archive.h"
 #include "compat/data_layout.h"
 #include "runtime/strings.h"
+#include "platform/textures.h"
 
 /**
  * 打开资源索引文件，缺失时显示原游戏的提示信息。
@@ -152,6 +153,7 @@ uint32_t resource_archive_read(uint32_t resource_id, uint32_t file_offset, uint3
     }
     (*h1_gui->file_read)((&g_resource_buffers)[resource_id & 0xffff] + full_block_count * 0x1000,
                          byte_count + full_block_count * -0x1000 & 0xffff, 1, g_archive_data_file);
+    sdl_texture_source_register(resource_id & 0xffff, (&g_resource_buffers)[resource_id & 0xffff]);
     return 1;
 }
 

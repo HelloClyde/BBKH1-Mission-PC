@@ -39,4 +39,6 @@ else:
     asset_source=a.assets or ROOT.parent/'assets/mission'
     subprocess.run([sys.executable,str(ROOT/'tools/asset_tool.py'),'pack',
                     '--assets',str(asset_source),'--out',str(target)],check=True)
+display_config=a.build/'mission-pc.ini'
+if not display_config.exists():shutil.copy2(ROOT/'mission-pc.ini',display_config)
 print(f'Ready: {a.build}')

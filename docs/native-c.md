@@ -13,7 +13,7 @@
 验收命令：
 
 ```powershell
-cmake --build build --target h1_mission_graphics_probe h1_native_arithmetic h1_native_formatting h1_sdl_probe
+cmake --build build --target h1_mission_graphics_probe h1_native_arithmetic h1_native_formatting h1_mission_resolution_probe h1_sdl_probe
 ctest --test-dir build --output-on-failure
 python h1-mission-pc/tools/verify_native.py --build build --run-dir build/acceptance-native --desktop
 ```
@@ -23,3 +23,5 @@ python h1-mission-pc/tools/verify_native.py --build build --run-dir build/accept
 本次模块化候选的结果与指纹保存在 `h1-mission-pc/evidence/native-acceptance.json`、`native-checks.txt` 和 `native-build.json`。旧 `verification.md` 与 `docs/repository-validation.md` 属于旧静态翻译后端，不能作为新版验收证据。
 
 当前已知边界：固定的 Windows 32 位数据 ABI；兼容层仍有未确认的数据字段，部分恢复算法还保留较低层的位运算及临时值；全部剧情、战斗、物品、地图尚未逐项验证；无线联机未实现。没有创建 tag、Release 或声称 CI/H1 真机验证通过。
+
+当前显示前端采用可配置实际尺寸的 RGB888 画布和独立尺寸纹理。窗口、画布、原游戏坐标和纹理图格分别映射，详见 [显示与高清素材](display.md)。原存档和游戏内像素读取格式保持兼容；PC 截图输出配置的真实画布尺寸。

@@ -10,6 +10,16 @@ H1Pc *h1_pc_open(const char *title, int scale)
         SDL_SetError("Invalid H1 window scale");
         return NULL;
     }
+    return h1_pc_open_window(title, H1_PC_WIDTH * scale, H1_PC_HEIGHT * scale);
+}
+
+/* 窗口尺寸独立于游戏逻辑坐标；SDL 负责缩放、留边及鼠标逆映射。 */
+H1Pc *h1_pc_open_window(const char *title, int width, int height)
+{
+    if (width <= 0 || height <= 0 || width > 16384 || height > 16384) {
+        SDL_SetError("Invalid H1 window dimensions");
+        return NULL;
+    }
 
     SDL_SetMainReady();
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0) {
@@ -23,18 +33,16 @@ H1Pc *h1_pc_open(const char *title, int scale)
         return NULL;
     }
 
-    pc->window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, H1_PC_WIDTH * scale, H1_PC_HEIGHT * scale,
-        SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    pc->window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width,
+                                  height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (pc->window) {
         pc->renderer = SDL_CreateRenderer(pc->window, -1, 0);
     }
     if (pc->renderer) {
         pc->texture = SDL_CreateTexture(pc->renderer, SDL_PIXELFORMAT_RGB565,
-            SDL_TEXTUREACCESS_STREAMING, H1_PC_WIDTH, H1_PC_HEIGHT);
+                                        SDL_TEXTUREACCESS_STREAMING, H1_PC_WIDTH, H1_PC_HEIGHT);
     }
-    if (!pc->texture ||
-        SDL_RenderSetLogicalSize(pc->renderer, H1_PC_WIDTH, H1_PC_HEIGHT) < 0 ||
+    if (!pc->texture || SDL_RenderSetLogicalSize(pc->renderer, H1_PC_WIDTH, H1_PC_HEIGHT) < 0 ||
         SDL_SetTextureScaleMode(pc->texture, SDL_ScaleModeNearest) < 0 ||
         h1_pc_present(pc, 0, 0, 0, 0) < 0) {
         char error[512];
@@ -59,6 +67,7 @@ void h1_pc_close(H1Pc *pc)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
     if (pc->renderer) {
+        SDL_DestroyTexture(pc->rgb_texture);
         SDL_DestroyRenderer(pc->renderer);
     }
     if (pc->window) {

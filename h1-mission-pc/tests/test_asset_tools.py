@@ -130,14 +130,36 @@ class ArchiveTests(unittest.TestCase):
         archive.pack(self.assets, self.output)
         self.assertEqual((self.output / "LyxzConfigInf.txt").read_bytes(), b"my-settings")
         with Image.open(self.assets / "images/00001.png") as source:
-            source.resize((8, 4)).save(self.assets / "images/00001.png")
-        with self.assertRaisesRegex(ValueError, "size"):
+            source.resize((7, 4)).save(self.assets / "images/00001.png")
+        with self.assertRaisesRegex(ValueError, "grid"):
             archive.pack(self.assets, self.output)
         self.assertEqual((self.output / "DataLib.dat").read_bytes(), before)
+        Image.new("RGBA", (8, 4), (20, 30, 40, 255)).save(self.assets / "images/00001.png")
         result = archive.pack(self.assets, self.output, resize_images=True)
         self.assertTrue(result["resized_images"])
         with Image.open(self.assets / "images/00001.png") as image:
             self.assertEqual(image.size, (8, 4))  # HD editable master was not overwritten.
+
+    def test_native_resolution_texture_keeps_original_geometry(self):
+        from mission_assets.textures import TEXTURE_HEADER
+        path = self.assets / "images/00001.png"
+        original = path.read_bytes()
+        # Different physical x/y densities still retain the same 2-column logical grid.
+        image = Image.new("RGBA", (6, 4))
+        image.putdata([(x * 20, y * 30, x + y, 100 + x) for y in range(4) for x in range(6)])
+        image.save(path)
+        report = archive.pack(self.assets, self.output)
+        self.assertEqual(report["native_texture_resource_ids"], [1])
+        self.assertEqual(report["changed_resource_ids"], [1])
+        self.assertTrue(report["original_data_matches"])
+        data = (self.output / "textures/00001.h1tx").read_bytes()
+        self.assertEqual(TEXTURE_HEADER.unpack_from(data), (b"H1TX", 1, 2, 2, 3, 4, 2, 1))
+        self.assertEqual(data[32:32 + 3 * 4 * 4], image.crop((0, 0, 3, 4)).tobytes("raw", "BGRA"))
+        self.assertEqual(data[32 + 3 * 4 * 4:], image.crop((3, 0, 6, 4)).tobytes("raw", "BGRA"))
+        path.write_bytes(original)
+        report = archive.pack(self.assets, self.output)
+        self.assertEqual(report["native_texture_resource_ids"], [])
+        self.assertFalse((self.output / "textures/00001.h1tx").exists())
 
     def test_manifest_path_cannot_escape_asset_tree(self):
         with self.assertRaisesRegex(ValueError, "escapes"):

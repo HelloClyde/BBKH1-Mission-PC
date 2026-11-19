@@ -1,4 +1,5 @@
 #include "platform/runtime.h"
+#include "platform/textures.h"
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
@@ -233,9 +234,11 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             native_write_u32(runtime, first_argument + 8,
                              native_read_u8(runtime, second_argument + 5) && third_argument ? 1
                                                                                             : 0);
+            sdl_texture_bind_decoded(runtime, second_argument, allocation_address);
             return_value = 1;
         }
     } else if (table == 0 && offset == 0x990) {
+        sdl_texture_unbind_decoded(runtime, native_read_u32(runtime, first_argument));
         native_release(runtime, native_read_u32(runtime, first_argument));
         return_value = 1;
     } else if (table == 0 && (offset == 0x994 || offset == 0x9f4)) {
@@ -318,16 +321,17 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             SDL_PeepEvents(&pointer_event, 1, SDL_GETEVENT, SDL_MOUSEBUTTONDOWN,
                            SDL_MOUSEBUTTONUP) == 1 &&
             pointer_event.button.button == SDL_BUTTON_LEFT) {
-            float x, y;
-            SDL_Window *window = SDL_GetWindowFromID(pointer_event.button.windowID);
-            SDL_RenderWindowToLogical(SDL_GetRenderer(window), pointer_event.button.x,
-                                      pointer_event.button.y, &x, &y);
-            native_write_u32(runtime, first_argument,
-                             pointer_event.type == SDL_MOUSEBUTTONDOWN ? 1 : 2);
-            native_write_u32(runtime, first_argument + 4, 0);
-            native_write_u32(runtime, first_argument + 8,
-                             ((uint32_t)(uint16_t)(int)y << 16) | (uint16_t)(int)x);
-            return_value = 1;
+            /* SDL_RenderSetLogicalSize 已把事件缩放到实际画布；这里只做游戏坐标逆映射。 */
+            int game_x, game_y;
+            if (display_input_coordinates(runtime, pointer_event.button.x, pointer_event.button.y,
+                                          &game_x, &game_y)) {
+                native_write_u32(runtime, first_argument,
+                                 pointer_event.type == SDL_MOUSEBUTTONDOWN ? 1 : 2);
+                native_write_u32(runtime, first_argument + 4, 0);
+                native_write_u32(runtime, first_argument + 8,
+                                 ((uint32_t)(uint16_t)game_y << 16) | (uint16_t)game_x);
+                return_value = 1;
+            }
         }
         while (!return_value && h1_pc_poll_event(runtime->host, &host_event)) {
             if (host_event.type == H1_PC_EVENT_QUIT) {

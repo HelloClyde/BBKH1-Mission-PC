@@ -14,35 +14,68 @@ typedef struct SDL_RWops H1PcFile;
 /* 键值与 H1 SDK 的事件矩阵编号一致。 */
 typedef enum {
     H1_PC_KEY_NONE,
-    H1_PC_KEY_Q, H1_PC_KEY_W, H1_PC_KEY_E, H1_PC_KEY_R,
-    H1_PC_KEY_T, H1_PC_KEY_Y, H1_PC_KEY_U,
-    H1_PC_KEY_A, H1_PC_KEY_S, H1_PC_KEY_D, H1_PC_KEY_F,
-    H1_PC_KEY_G, H1_PC_KEY_H, H1_PC_KEY_J, H1_PC_KEY_PAGE_UP,
-    H1_PC_KEY_Z, H1_PC_KEY_X, H1_PC_KEY_C, H1_PC_KEY_V,
-    H1_PC_KEY_B, H1_PC_KEY_N, H1_PC_KEY_PAGE_DOWN, H1_PC_KEY_SPACE,
-    H1_PC_KEY_ESCAPE, H1_PC_KEY_ENTER, H1_PC_KEY_LEFT_ALT, H1_PC_KEY_DOWN,
-    H1_PC_KEY_RIGHT_ALT, H1_PC_KEY_I, H1_PC_KEY_O, H1_PC_KEY_P,
-    H1_PC_KEY_K, H1_PC_KEY_L, H1_PC_KEY_SYMBOL, H1_PC_KEY_RIGHT,
-    H1_PC_KEY_M, H1_PC_KEY_UP, H1_PC_KEY_DELETE, H1_PC_KEY_CONFIRM,
-    H1_PC_KEY_LEFT, H1_PC_KEY_BACK, H1_PC_KEY_SHIFT, H1_PC_KEY_FN,
-    H1_PC_KEY_POWER, H1_PC_KEY_COUNT
+    H1_PC_KEY_Q,
+    H1_PC_KEY_W,
+    H1_PC_KEY_E,
+    H1_PC_KEY_R,
+    H1_PC_KEY_T,
+    H1_PC_KEY_Y,
+    H1_PC_KEY_U,
+    H1_PC_KEY_A,
+    H1_PC_KEY_S,
+    H1_PC_KEY_D,
+    H1_PC_KEY_F,
+    H1_PC_KEY_G,
+    H1_PC_KEY_H,
+    H1_PC_KEY_J,
+    H1_PC_KEY_PAGE_UP,
+    H1_PC_KEY_Z,
+    H1_PC_KEY_X,
+    H1_PC_KEY_C,
+    H1_PC_KEY_V,
+    H1_PC_KEY_B,
+    H1_PC_KEY_N,
+    H1_PC_KEY_PAGE_DOWN,
+    H1_PC_KEY_SPACE,
+    H1_PC_KEY_ESCAPE,
+    H1_PC_KEY_ENTER,
+    H1_PC_KEY_LEFT_ALT,
+    H1_PC_KEY_DOWN,
+    H1_PC_KEY_RIGHT_ALT,
+    H1_PC_KEY_I,
+    H1_PC_KEY_O,
+    H1_PC_KEY_P,
+    H1_PC_KEY_K,
+    H1_PC_KEY_L,
+    H1_PC_KEY_SYMBOL,
+    H1_PC_KEY_RIGHT,
+    H1_PC_KEY_M,
+    H1_PC_KEY_UP,
+    H1_PC_KEY_DELETE,
+    H1_PC_KEY_CONFIRM,
+    H1_PC_KEY_LEFT,
+    H1_PC_KEY_BACK,
+    H1_PC_KEY_SHIFT,
+    H1_PC_KEY_FN,
+    H1_PC_KEY_POWER,
+    H1_PC_KEY_COUNT
 } H1PcKey;
 
-typedef enum {
-    H1_PC_EVENT_KEY_DOWN, H1_PC_EVENT_KEY_UP, H1_PC_EVENT_QUIT
-} H1PcEventType;
+typedef enum { H1_PC_EVENT_KEY_DOWN, H1_PC_EVENT_KEY_UP, H1_PC_EVENT_QUIT } H1PcEventType;
 
 typedef struct {
     H1PcEventType type;
     H1PcKey key;
 } H1PcEvent;
 
-typedef enum {
-    H1_PC_SEEK_SET, H1_PC_SEEK_CUR, H1_PC_SEEK_END
-} H1PcSeek;
+typedef enum { H1_PC_SEEK_SET, H1_PC_SEEK_CUR, H1_PC_SEEK_END } H1PcSeek;
 
 /* 在主线程打开一个 SDL 窗口，scale 是初始整数放大倍数。失败返回 NULL。 */
 H1Pc *h1_pc_open(const char *title, int scale);
+/* 指定初始窗口尺寸，供可配置显示前端使用。 */
+H1Pc *h1_pc_open_window(const char *title, int width, int height);
+/* 直接呈现实际分辨率 RGB888 画布；SDL 视口坐标随画布尺寸更新。 */
+int h1_pc_present_rgb(H1Pc *pc, const uint32_t *pixels, int width, int height, bool linear);
 /* 释放窗口、音频和状态，允许传入 NULL。 */
 void h1_pc_close(H1Pc *pc);
 /* 获取当前线程最近一次 SDL 错误的文本。 */
