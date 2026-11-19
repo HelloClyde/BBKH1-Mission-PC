@@ -7,6 +7,7 @@
 #include "game/resources/images.h"
 #include "runtime/strings.h"
 #include "game/world/rendering.h"
+#include <stdio.h>
 
 static uint32_t render_order_add_dependency(short back_object, short front_object);
 static uint32_t render_order_remove_dependency(short object_index, int edge_index);
@@ -276,32 +277,19 @@ static uint32_t render_order_insert_sorted(short object_index)
  */
 static uint32_t render_order_remove_sorted(short object_index)
 {
-    int shifted_value;
-    uint32_t render_order_index;
-    uint8_t *render_order_term;
-    uint32_t render_order_term_next;
-
-    render_order_term_next = (uint32_t)g_render_sorted_count;
-    render_order_index = 0;
-    if (render_order_term_next != 0) {
-        shifted_value = 0;
-        do {
-            if (*(short *)(shifted_value + g_render_sorted_objects) == object_index)
-                break;
-            render_order_index = render_order_index + 1 & 0xffff;
-            shifted_value = render_order_index << 1;
-        } while (render_order_index < render_order_term_next);
-    }
-    if (render_order_index < render_order_term_next) {
-        render_order_term = (uint8_t *)(g_render_sorted_objects + render_order_index * 2);
-        bytes_copy_forward(render_order_term, render_order_term + 2,
-                           (render_order_term_next - render_order_index) * 2 + -2);
-        render_order_term_next = (uint32_t)g_render_sorted_count;
-    }
-    render_order_term_next = render_order_term_next * 2 + g_render_sorted_objects;
-    *(uint16_t *)(render_order_term_next - 2) = 0xffff;
-    g_render_sorted_count = g_render_sorted_count - 1;
-    return render_order_term_next;
+    uint32_t count = g_render_sorted_count;
+    uint32_t index = 0;
+    while (index < count && g_render_sorted_objects[index] != object_index)
+        ++index;
+    if (index == count)
+        return (uint32_t)(g_render_sorted_objects + count);
+    /* 指针已是 short*；只在按字节复制时转换，禁止再次将元素索引乘以 2。 */
+    bytes_copy_forward((uint8_t *)(g_render_sorted_objects + index),
+                       (uint8_t *)(g_render_sorted_objects + index + 1),
+                       (count - index - 1) * sizeof(*g_render_sorted_objects));
+    g_render_sorted_count = count - 1;
+    g_render_sorted_objects[count - 1] = -1;
+    return (uint32_t)(g_render_sorted_objects + count);
 }
 
 /**
@@ -974,7 +962,7 @@ continue_render_order_next:
 
 /**
  * 寻找依赖已满足的下一个绘制对象。
- * @param cursor 脚本数据内的当前字节偏移，按命令参数推进。
+ * @param cursor 排序列表中的元素索引，不是字节偏移。
  * 修改状态：g_render_ready_count, g_render_pending_count。
  */
 static int render_order_next_object(short *cursor)
@@ -1010,7 +998,7 @@ static int render_order_next_object(short *cursor)
     if (render_order_term_next < (int)(uint32_t)g_render_sorted_count) {
         do {
             render_order_index = render_order_index + 1;
-            object_index = *(short *)(render_order_term_next * 2 + g_render_sorted_objects);
+            object_index = g_render_sorted_objects[render_order_term_next];
             tile_value = render_order_visit_object(object_index);
             render_order_term_next = render_order_index * 0x10000 >> 0x10;
             if (tile_value != 0) {
@@ -1021,6 +1009,15 @@ static int render_order_next_object(short *cursor)
                 object_index;
             g_render_pending_count = g_render_pending_count + 1;
         } while (render_order_term_next < (int)(uint32_t)g_render_sorted_count);
+    }
+    if (g_render_pending_count) {
+        static unsigned reports;
+        if (reports++ < 8) {
+            fprintf(stderr, "RENDER_PENDING camera=%d,%d pending=%u cursor=%d sorted=%d objects=%d\n",
+                    g_camera_x, g_camera_y, (unsigned)g_render_pending_count, *cursor,
+                    g_render_sorted_count, g_render_object_count);
+
+        }
     }
     return -1;
 }

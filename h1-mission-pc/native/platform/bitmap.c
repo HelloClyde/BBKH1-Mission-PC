@@ -127,6 +127,12 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
     unsigned flags = native_read_u8(runtime, image_address + 5);
     int sheet_width = flags & 4 ? native_read_u16(runtime, image_address + 8) : tile_width;
     int sheet_height = flags & 4 ? native_read_u16(runtime, image_address + 10) : tile_height;
+    if (runtime->trace_log && width > 0 && height > 0 && (source_x >= sheet_width || source_y >= sheet_height ||
+                              source_x + width <= 0 || source_y + height <= 0))
+        fprintf(runtime->trace_log,
+                "BITMAP_OUTSIDE resource=%u source=%d,%d size=%dx%d sheet=%dx%d at=%d,%d\n",
+                sdl_texture_resource_id(runtime, image_address), source_x, source_y,
+                width, height, sheet_width, sheet_height, x, y);
     if (tile_width <= 0 || tile_height <= 0 || tile_width > 4096 || tile_height > 4096 ||
         sheet_width <= 0 || sheet_height <= 0 || sheet_width % tile_width ||
         sheet_height % tile_height || (depth != 16 && depth != 24 && depth != 32) || width <= 0 ||

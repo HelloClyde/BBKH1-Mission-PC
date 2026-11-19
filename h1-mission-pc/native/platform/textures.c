@@ -42,6 +42,8 @@ void sdl_texture_source_register(uint32_t resource_id, uint32_t source_address)
     if (!resource_id || resource_id > RESOURCE_LIMIT)
         return;
     TextureState *state = texture_state(&g_sdl_runtime);
+    if (!state->sources[resource_id] && g_sdl_runtime.trace_log)
+        fprintf(g_sdl_runtime.trace_log, "IMAGE_RESOURCE %u\n", resource_id);
     for (unsigned id = 1; id <= RESOURCE_LIMIT; ++id)
         if (state->sources[id] == source_address)
             state->sources[id] = 0;
@@ -155,20 +157,25 @@ static void texture_evict_last(TextureState *state)
     *link = NULL;
 }
 
+/** 根据解码地址查找资源身份，不依赖该资源是否有高清替换文件。 */
+uint32_t sdl_texture_resource_id(SdlGameRuntime *runtime, uint32_t decoded_address)
+{
+    TextureState *state = runtime->textures;
+    if (!state)
+        return 0;
+    for (ImageBinding *binding = state->bindings; binding; binding = binding->next)
+        if (binding->address == decoded_address)
+            return binding->resource_id;
+    return 0;
+}
+
 /** 取得原图格对应的高清图格，并按字节预算维护 LRU。 */
 const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_address,
                                     uint32_t tile_index, uint32_t logical_tile_width,
                                     uint32_t logical_tile_height)
 {
     TextureState *state = runtime->textures;
-    if (!state)
-        return NULL;
-    uint32_t resource_id = 0;
-    for (ImageBinding *binding = state->bindings; binding; binding = binding->next)
-        if (binding->address == decoded_address) {
-            resource_id = binding->resource_id;
-            break;
-        }
+    uint32_t resource_id = sdl_texture_resource_id(runtime, decoded_address);
     if (!resource_id)
         return NULL;
     TextureResource *resource = texture_resource(runtime, resource_id);

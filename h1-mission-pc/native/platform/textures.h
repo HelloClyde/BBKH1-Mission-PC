@@ -2,6 +2,8 @@
 #define MISSION_TEXTURES_H
 #include <stdint.h>
 struct SdlGameRuntime;
+/** 查询解码对象对应的稳定资源 ID，供素材和绘图诊断复用。 */
+uint32_t sdl_texture_resource_id(struct SdlGameRuntime *runtime, uint32_t decoded_address);
 typedef struct TextureTile {
     uint32_t resource_id, tile_index;
     uint32_t width, height;

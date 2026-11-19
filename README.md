@@ -32,7 +32,9 @@ cd build
 
 界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
 
-ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。动画正在改用 [视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md)，解决逐帧生成时发型和材质漂移；已接入 105 套运行时角色图集。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。整套高清素材尚未交付，高清输出使用独立 profile，原素材可继续独立构建。
+当前 [2K 场景试玩包](docs/scene-playtest.md) 已接入 397 张菜单、地图和静态场景图集，可编辑母版保存在 `assets/mission-hd-scene/`；同时修复了绘制排序下标错误导致人物和建筑消失的问题。界面细线、柔光和少数抠图失败项保留原素材，不计作 AI 高清完成。
+
+ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。动画正在验证 [视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md)：目前仅有男女主角和一种敌人的 50 个单方向姿势试验，105 套角色图集是接入结构范围，尚未完成所有方向的高清重制。场景试玩包沿用原角色动画，避免只替换部分方向造成跳变。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照。整套高清素材尚未交付。
 
 如需从另一份本地原始输入重新准备资源，可选执行：
 

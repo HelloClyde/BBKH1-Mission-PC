@@ -27,6 +27,14 @@ target_link_options(h1_mission PRIVATE -Wl,--large-address-aware)
 add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_if_different $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:h1_mission>)
 if(BUILD_TESTING)
+    add_executable(h1_mission_render_order_probe ../tests/native_render_order.c)
+    target_include_directories(h1_mission_render_order_probe PRIVATE .)
+    target_link_libraries(h1_mission_render_order_probe PRIVATE mission_runtime)
+    target_compile_options(h1_mission_render_order_probe PRIVATE -std=gnu11 -O1 -fwrapv
+        -fno-strict-aliasing -ffunction-sections -fdata-sections -Wno-int-conversion
+        -Wno-incompatible-pointer-types -Wno-pointer-sign)
+    target_link_options(h1_mission_render_order_probe PRIVATE -Wl,--gc-sections -Wl,--large-address-aware)
+    add_test(NAME mission_render_order COMMAND h1_mission_render_order_probe)
     add_executable(h1_mission_ui_digits_probe ../tests/native_ui_digits.c)
     target_link_libraries(h1_mission_ui_digits_probe PRIVATE mission_platform)
     target_compile_definitions(h1_mission_ui_digits_probe PRIVATE SDL_MAIN_HANDLED)
