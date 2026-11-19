@@ -15,6 +15,22 @@ from mission_assets.hybrid import finish_native, finalize, placement, seed_phase
 
 
 class HybridAssetTests(unittest.TestCase):
+    def test_gpt_water_override_is_not_counted_as_native_qwen_acceptance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tiles").mkdir()
+            (root / "qa").mkdir()
+            Image.new("RGBA", (2, 2), "cyan").save(root / "tiles/water.png")
+            (root / "qa/water.json").write_text(json.dumps(dict(needs_review=False,
+                visual_review=dict(method="gpt-image-water-projection", note="fixture"))))
+            plan = dict(frames=dict(water=dict(engine="hybrid")), resources=[],
+                        counts=dict(hybrid_unique=1),
+                        identity=dict(render=[2560, 1440], source_sha256="fixture"))
+            profile = finalize(root, plan)
+            self.assertEqual(profile["counts"]["accepted_native_unique"], 0)
+            self.assertEqual(profile["counts"]["reviewed_material_override_unique"], 1)
+            self.assertIn("water", profile["provenance"]["reviewed_material_overrides"])
+
     def test_native_digit_resource_is_not_submitted_for_ai_restoration(self):
         from mission_assets.hybrid_plan import plan_assets
 

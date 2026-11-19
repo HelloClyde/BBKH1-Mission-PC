@@ -259,6 +259,35 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(data[32:80], bytes([30, 20, 10, 255]) * 12)
         self.assertEqual(data[80:], bytes([255, 0, 255, 255]) * 12)
 
+    def test_partial_profile_keeps_unedited_source_frame_colors_and_alpha(self):
+        path, profile = self.create_profile()
+        profile["resources"][0]["tiles"][1] = {"original_frame": 1}
+        path.write_text(json.dumps(profile), encoding="utf-8")
+        archive.pack(self.assets, self.output, profile_path=path)
+        data = (self.output / "textures/00001.h1tx").read_bytes()
+        self.assertEqual(data[32:80], bytes([255, 0, 255, 255]) * 12)
+        self.assertEqual(data[80:], bytes([10, 11, 12, 255]) * 12)
+
+    def test_original_fallback_can_be_isolated_for_later_editing(self):
+        from mission_assets.textures import edit_profile_frame
+        path, profile = self.create_profile()
+        profile["resources"][0]["tiles"][1] = {"original_frame": 1}
+        path.write_text(json.dumps(profile), encoding="utf-8")
+        edited = edit_profile_frame(path, 1, 1, assets=self.assets)
+        with Image.open(edited) as image:
+            self.assertEqual(image.size, (3, 4))
+            self.assertEqual(image.getpixel((0, 0)), (12, 11, 10, 255))
+        self.assertIsInstance(json.loads(path.read_text())["resources"][0]["tiles"][1], str)
+
+    def test_invalid_source_fallback_cannot_replace_an_existing_archive(self):
+        archive.pack(self.assets, self.output)
+        before = (self.output / "DataLib.dat").read_bytes()
+        path, profile = self.create_profile()
+        profile["resources"][0]["tiles"][1] = {"original_frame": 2}
+        path.write_text(json.dumps(profile), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Invalid original frame"):
+            archive.pack(self.assets, self.output, profile_path=path)
+        self.assertEqual((self.output / "DataLib.dat").read_bytes(), before)
 
 if __name__ == "__main__":
     unittest.main()

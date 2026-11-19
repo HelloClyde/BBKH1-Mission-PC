@@ -24,6 +24,8 @@ def main():
     check.add_argument("--data", type=Path, required=True)
     edit = commands.add_parser("edit-frame", help="Create an independent editable PNG for one generated resource/frame")
     edit.add_argument("--profile", type=Path, required=True)
+    edit.add_argument("--assets", type=Path,
+                      default=Path(__file__).resolve().parents[2] / "assets/mission")
     edit.add_argument("--id", type=int, required=True, dest="resource_id")
     edit.add_argument("--frame", type=int, required=True)
     args = parser.parse_args()
@@ -37,7 +39,8 @@ def main():
             report = archive.verify(args.assets, args.data)
         else:
             from mission_assets.textures import edit_profile_frame
-            report = {"editable_png": str(edit_profile_frame(args.profile, args.resource_id, args.frame))}
+            report = {"editable_png": str(edit_profile_frame(args.profile, args.resource_id, args.frame,
+                                                            assets=args.assets))}
         print(json.dumps(report, ensure_ascii=False, indent=2))
     except (ValueError, OSError, ImportError, wave.Error, zlib.error) as error:
         parser.exit(1, f"Asset error: {error}\n")

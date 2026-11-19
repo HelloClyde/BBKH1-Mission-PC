@@ -302,6 +302,7 @@ def finalize(output, plan):
     """Publish a complete profile only when every deduplicated image has an accepted tile."""
     missing = [key for key in plan["frames"] if not (output / "tiles" / (key + ".png")).exists()]
     method_overrides = {}
+    material_overrides = {}
     for key, frame in plan["frames"].items():
         if frame["engine"] == "hybrid":
             qa_path = output / "qa" / (key + ".json")
@@ -310,6 +311,8 @@ def finalize(output, plan):
                 missing.append(key)
             elif qa.get("visual_review", {}).get("method") == "original-rgba-joint-resampling":
                 method_overrides[key] = qa["visual_review"]
+            elif qa.get("visual_review", {}).get("method") == "gpt-image-water-projection":
+                material_overrides[key] = qa["visual_review"]
     missing = sorted(set(missing))
     if missing:
         progress(output, plan, "review-required", missing=len(missing), keys=missing)
@@ -319,9 +322,12 @@ def finalize(output, plan):
     counts = dict(
         plan["counts"],
         reviewed_original_fallback_unique=len(method_overrides),
-        accepted_native_unique=plan["counts"].get("hybrid_unique", 0) - len(method_overrides),
+        reviewed_material_override_unique=len(material_overrides),
+        accepted_native_unique=plan["counts"].get("hybrid_unique", 0) - len(method_overrides)
+                              - len(material_overrides),
     )
-    provenance = dict(plan["identity"], reviewed_original_fallbacks=method_overrides)
+    provenance = dict(plan["identity"], reviewed_original_fallbacks=method_overrides,
+                      reviewed_material_overrides=material_overrides)
     profile = dict(
         format="h1-mission-texture-profile",
         version=1,

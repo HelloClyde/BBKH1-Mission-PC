@@ -1,5 +1,7 @@
 # ComfyUI 素材超分与 2K 运行
 
+水面资源 407／图格 1 的旧 AI 结果被否定后，已补充 [GPT Image 连续水面与局部打包流程](../assets/materials/water/README.md)。它只替换 9 个同源水面槽，不将原图回退或局部预览算作全套高清完成。
+
 当前质量评估：RealESRGAN 候选因涂抹感停止；SeedVR2 改善了 RGB，但旧 Alpha 放大后套回无法贴合新轮廓。[Qwen Image 2.1 原生 RGBA](native-rgba.md) 改善了部分静图，逐帧人物发型和软光效不通过。动画现已接入 [视频 SeedVR 与 BiRefNet 新遮罩试验](temporal-assets.md)，按运行时角色与朝向组织共享动作上下文。**目前不是全量高清素材交付**。下方 SeedVR2 数据保留为历史对照。
 
 这套配置将 1,233 张原始 PNG 中的 22,375 个压缩图格槽适配到 **2560×1440** 的实际绘图画布。原始 `assets/mission/` 保留不变，高清成品使用独立的逐格 PNG 和 `profile.json`。窗口大小与绘图分辨率分别配置，示例见 [mission-2k.ini](../h1-mission-pc/config/mission-2k.ini)。

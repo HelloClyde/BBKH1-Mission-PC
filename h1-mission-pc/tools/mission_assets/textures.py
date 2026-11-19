@@ -8,6 +8,18 @@ from PIL import Image
 TEXTURE_HEADER = struct.Struct("<4s7I")
 
 
+def original_profile_frame(original_atlas, index, columns, rows, size):
+    """Extract an unchanged source slot at profile density without regenerating its content."""
+    if original_atlas is None or type(index) is not int or not 0 <= index < columns * rows:
+        raise ValueError("Invalid original frame in texture profile")
+    if original_atlas.width % columns or original_atlas.height % rows:
+        raise ValueError("Original atlas does not preserve the logical tile grid")
+    width, height = original_atlas.width // columns, original_atlas.height // rows
+    x, y = index % columns * width, index // columns * height
+    image = original_atlas.crop((x, y, x + width, y + height)).convert("RGBA")
+    return image.resize(size, Image.Resampling.NEAREST)
+
+
 def load_profile(path, assets, manifest):
     """Load an explicitly selected completed profile and verify its original source inputs."""
     root = Path(path).resolve().parent
@@ -28,7 +40,7 @@ def load_profile(path, assets, manifest):
     return root, resources, profile
 
 
-def write_profile_texture(output, resource, metadata, profile_root):
+def write_profile_texture(output, resource, metadata, profile_root, original_atlas=None):
     """Stream separate PNG frames instead of materializing a huge 2K animation atlas."""
     columns = metadata["width"] // metadata["tile_width"]
     rows = metadata["height"] // metadata["tile_height"]
@@ -51,6 +63,12 @@ def write_profile_texture(output, resource, metadata, profile_root):
             while remaining:
                 count = min(remaining, len(chunk) // 4)
                 output.write(chunk[:count * 4]); remaining -= count
+        elif isinstance(tile, dict) and "original_frame" in tile:
+            # Partial material edits retain all other frames from the fingerprinted source.
+            # This avoids exporting thousands of unchanged, upscaled PNG duplicates.
+            image = original_profile_frame(original_atlas, tile["original_frame"], columns, rows,
+                                           (width, height))
+            output.write(image.tobytes("raw", "BGRA"))
         elif isinstance(tile, str):
             path = (profile_root / tile).resolve()
             if not path.is_relative_to(profile_root.resolve()):
@@ -65,7 +83,7 @@ def write_profile_texture(output, resource, metadata, profile_root):
                 physical_tile_width=width, physical_tile_height=height, columns=columns, rows=rows)
 
 
-def edit_profile_frame(profile_path, resource_id, frame_index):
+def edit_profile_frame(profile_path, resource_id, frame_index, assets=None):
     """Give one resource/frame its own editable copy without modifying shared inference results."""
     profile_path = Path(profile_path).resolve()
     root = profile_path.parent
@@ -79,8 +97,24 @@ def edit_profile_frame(profile_path, resource_id, frame_index):
     destination = root / relative
     if not destination.exists():
         tile = resource["tiles"][frame_index]
-        if isinstance(tile, dict):
+        if isinstance(tile, dict) and "original_frame" in tile:
+            if assets is None:
+                raise ValueError("Pass --assets to edit an original-frame fallback")
+            assets = Path(assets).resolve()
+            manifest = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))
+            load_profile(profile_path, assets, manifest)
+            entry = next(entry for entry in manifest["entries"] if entry["id"] == resource_id)
+            path = (assets / entry["editable"]).resolve()
+            if not path.is_relative_to(assets):
+                raise ValueError("Original frame path escapes its asset directory")
+            with Image.open(path) as original_atlas:
+                image = original_profile_frame(original_atlas, tile["original_frame"],
+                                               resource["columns"], resource["rows"],
+                                               (resource["width"], resource["height"]))
+        elif isinstance(tile, dict) and "solid" in tile:
             image = Image.new("RGBA", (resource["width"], resource["height"]), tuple(tile["solid"]))
+        elif isinstance(tile, dict):
+            raise ValueError("Invalid profile tile entry")
         else:
             source = (root / tile).resolve()
             if not source.is_relative_to(root):

@@ -271,7 +271,12 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as texture_file:
             path = Path(texture_file.name)
             temporary_paths.append(path)
-            metadata = write_profile_texture(texture_file, resource, entry["image"], profile_root)
+            if any(isinstance(tile, dict) and "original_frame" in tile for tile in resource["tiles"]):
+                with Image.open(asset_path(root, entry["editable"])) as original_atlas:
+                    metadata = write_profile_texture(texture_file, resource, entry["image"], profile_root,
+                                                     original_atlas=original_atlas)
+            else:
+                metadata = write_profile_texture(texture_file, resource, entry["image"], profile_root)
         texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
 
     try:

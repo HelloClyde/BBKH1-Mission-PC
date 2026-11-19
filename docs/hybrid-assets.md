@@ -1,5 +1,7 @@
 # SeedVR 与原生透明素材批处理
 
+水面 407／图格 1 的旧结果也已被用户否定：它没有明显漏底，但材质存在块状拼贴，不能算水面质量通过。当前采用 [GPT Image 水面重绘及周期投影](../assets/materials/water/README.md)，旧模型图与统计保留为历史证据。
+
 **历史静帧试验，已撤回动画一致性通过的判断。** 用户指出同一男主的发型漂移后，复查确认单帧 SeedVR 本身也会把头发补成不同纹理，逐帧 Qwen 还会再生成细节。动画转向 [视频 SeedVR 与 BiRefNet 新遮罩试验](temporal-assets.md)，不再启动整套逐帧 Qwen 生产。纯 Qwen 原生 2K 路线继续停止。
 
 下方记录此前按透明度分流的静帧流程：不透明图格仅用 SeedVR2 7B；透明图格使用 **SeedVR 未套遮罩的 RGB → Qwen Image 2.1 原生 RGBA**。Qwen 输出侧直接连接配套 VAE 和 SaveImage，没有旧 mask 输入。这些作业保留用于比较与选择性精修。
