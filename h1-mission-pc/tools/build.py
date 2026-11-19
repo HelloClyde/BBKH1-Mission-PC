@@ -1,0 +1,32 @@
+"""Configure/build the native C game and stage its data next to the executable."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+ROOT=Path(__file__).resolve().parents[1]
+p=argparse.ArgumentParser()
+p.add_argument('--data',type=Path,required=True,help='Directory prepared with prepare_assets.py')
+p.add_argument('--build',type=Path,default=ROOT.parent/'build/h1-mission-pc')
+p.add_argument('--cmake',default=shutil.which('cmake'))
+p.add_argument('--cc',default=shutil.which('gcc'))
+p.add_argument('--sdl2-dir')
+p.add_argument('--jobs',default='8')
+a=p.parse_args()
+if not a.cmake:raise SystemExit('CMake is required; pass --cmake with its executable path')
+args=[a.cmake,'-S',str(ROOT),'-B',str(a.build),'-G','Ninja','-DCMAKE_BUILD_TYPE=Release']
+if a.cc:args.append('-DCMAKE_C_COMPILER='+a.cc)
+if a.sdl2_dir:args.append('-DSDL2_DIR='+a.sdl2_dir)
+if os.name=='nt':
+    if a.cc:os.environ['PATH']=str(Path(a.cc).parent)+os.pathsep+os.environ['PATH']
+    ninja=shutil.which('ninja')
+    if ninja:args.append('-DCMAKE_MAKE_PROGRAM='+ninja)
+subprocess.run(args,check=True)
+subprocess.run([a.cmake,'--build',str(a.build),'--target','h1_mission','-j',a.jobs],check=True)
+target=a.build/'data';target.mkdir(exist_ok=True)
+for name in ['DataLib.dat','DataLibIndex.dat','LyxzConfigInf.txt','HZK_LIB.BIN','ascii.bin','cjk16.bin']:
+    source=a.data/name
+    if source.resolve()!=(target/name).resolve():shutil.copy2(source,target/name)
+shutil.copy2(ROOT/'generated/mission.bin',a.build/'mission.bin')
+print(f'Ready: {a.build}')

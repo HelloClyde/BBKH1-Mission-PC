@@ -1,0 +1,94 @@
+#include "internal.h"
+
+#include <limits.h>
+#include <stdlib.h>
+
+/* 初始化主机子系统，建立已清屏的 RGB565 窗口。 */
+H1Pc *h1_pc_open(const char *title, int scale)
+{
+    if (scale <= 0 || scale > INT_MAX / H1_PC_WIDTH) {
+        SDL_SetError("Invalid H1 window scale");
+        return NULL;
+    }
+
+    SDL_SetMainReady();
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0) {
+        return NULL;
+    }
+
+    H1Pc *pc = calloc(1, sizeof(*pc));
+    if (!pc) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_TIMER);
+        SDL_OutOfMemory();
+        return NULL;
+    }
+
+    pc->window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED,
+        SDL_WINDOWPOS_CENTERED, H1_PC_WIDTH * scale, H1_PC_HEIGHT * scale,
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (pc->window) {
+        pc->renderer = SDL_CreateRenderer(pc->window, -1, 0);
+    }
+    if (pc->renderer) {
+        pc->texture = SDL_CreateTexture(pc->renderer, SDL_PIXELFORMAT_RGB565,
+            SDL_TEXTUREACCESS_STREAMING, H1_PC_WIDTH, H1_PC_HEIGHT);
+    }
+    if (!pc->texture ||
+        SDL_RenderSetLogicalSize(pc->renderer, H1_PC_WIDTH, H1_PC_HEIGHT) < 0 ||
+        SDL_SetTextureScaleMode(pc->texture, SDL_ScaleModeNearest) < 0 ||
+        h1_pc_present(pc, 0, 0, 0, 0) < 0) {
+        char error[512];
+        SDL_strlcpy(error, SDL_GetError(), sizeof(error));
+        h1_pc_close(pc);
+        SDL_SetError("%s", error);
+        return NULL;
+    }
+
+    pc->start_ms = SDL_GetTicks64();
+    return pc;
+}
+
+/* 按 SDL 对象的依赖顺序释放运行时。 */
+void h1_pc_close(H1Pc *pc)
+{
+    if (!pc) {
+        return;
+    }
+    if (pc->audio) {
+        SDL_CloseAudioDevice(pc->audio);
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    }
+    if (pc->renderer) {
+        SDL_DestroyRenderer(pc->renderer);
+    }
+    if (pc->window) {
+        SDL_DestroyWindow(pc->window);
+    }
+    free(pc);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_TIMER);
+}
+
+/* 返回 SDL 保存在当前线程上的诊断消息。 */
+const char *h1_pc_error(void)
+{
+    return SDL_GetError();
+}
+
+/* 用单调时钟计量运行时已打开的时间。 */
+uint64_t h1_pc_ticks_ms(const H1Pc *pc)
+{
+    return SDL_GetTicks64() - pc->start_ms;
+}
+
+/* 把毫秒向下取整为 80 Hz 的 32 位 tick。 */
+uint32_t h1_pc_ticks_80hz(const H1Pc *pc)
+{
+    uint64_t ms = h1_pc_ticks_ms(pc);
+    return (uint32_t)((ms / 1000) * 80 + (ms % 1000) * 80 / 1000);
+}
+
+/* 在游戏帧间交还主线程的执行时间。 */
+void h1_pc_delay(uint32_t ms)
+{
+    SDL_Delay(ms);
+}
