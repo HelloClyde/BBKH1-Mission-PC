@@ -153,6 +153,32 @@ class HybridAssetTests(unittest.TestCase):
                 self.assertFalse((root / "tiles" / (key + ".png")).exists())
                 self.assertTrue((root / "review" / (key + ".png")).exists())
 
+    def test_translucent_effect_cannot_silently_become_an_opaque_shape(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "source").mkdir()
+            source = Image.new("RGBA", (40, 40))
+            source.paste((240, 160, 50, 64), (8, 8, 32, 32))
+            source.save(root / "source/frame.png")
+            generated = Image.new("RGBA", (64, 64))
+            generated.paste((240, 160, 50, 255), (8, 8, 32, 32))
+            buffer = io.BytesIO()
+            generated.save(buffer, format="PNG")
+            frame = dict(
+                source_size=[40, 40],
+                size=[40, 40],
+                bbox=[8, 8, 32, 32],
+                engine="hybrid",
+                uses=[[5541, 0]],
+            )
+            qa = finish_native(root, "frame", frame, buffer.getvalue())
+            self.assertEqual(qa["iou"], 1.0)
+            self.assertTrue(qa["opacity_review_required"])
+            self.assertTrue(qa["needs_review"])
+            # A failed opacity check must hold the actual output, not silently paste old alpha.
+            with Image.open(root / "review/frame.png") as candidate:
+                self.assertEqual(candidate.getpixel((16, 16))[3], 255)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,11 +68,11 @@ def prompt_family(frame):
     resource_id = frame["uses"][0][0]
     if tuple(frame["source_size"]) == (64, 32) and resource_id < 1000:
         return "tile"
-    if resource_id < 100:
+    if resource_id < 100 or 9000 <= resource_id < 9100:
         return "ui"
     if 3000 <= resource_id < 4000:
         return "character"
-    if 5000 <= resource_id < 5600:
+    if 5000 <= resource_id < 5600 or 9700 <= resource_id < 10000:
         return "effect"
     return "object"
 
@@ -198,12 +198,22 @@ def finish_native(output, key, frame, png):
     tile.paste(crop, physical[:2])  # Rectangular placement, without a source alpha mask.
     generated_alpha = np.asarray(tile.getchannel("A")) > 16
     with Image.open(output / "source" / (key + ".png")) as source:
-        original_alpha = (
-            np.asarray(source.getchannel("A").resize(frame["size"], Image.Resampling.NEAREST)) > 16
+        original_alpha_values = np.asarray(
+            source.getchannel("A").resize(frame["size"], Image.Resampling.NEAREST)
         )
+        original_alpha = original_alpha_values > 16
     union = np.logical_or(generated_alpha, original_alpha).sum()
     iou = float(np.logical_and(generated_alpha, original_alpha).sum() / max(1, union))
     coverage = float(generated_alpha.sum() / max(1, original_alpha.sum()))
+    original_mean = (
+        float(original_alpha_values[original_alpha].mean()) if original_alpha.any() else 0.0
+    )
+    final_alpha_values = np.asarray(tile.getchannel("A"))
+    generated_mean = (
+        float(final_alpha_values[generated_alpha].mean()) if generated_alpha.any() else 0.0
+    )
+    opacity_ratio = generated_mean / max(1.0, original_mean)
+    opacity_review = not 2 / 3 <= opacity_ratio <= 1.5
     borders = (alpha[:8], alpha[-8:], alpha[:, :8], alpha[:, -8:])
     border_max = max(int(edge.max()) for edge in borders)
     left, top, right, bottom = frame["bbox"]
@@ -222,6 +232,7 @@ def finish_native(output, key, frame, png):
         or not 0.6 <= coverage <= 1.6
         or empty_margin_max > 32
         or text_review
+        or opacity_review
     )
     record = dict(
         iou=iou,
@@ -230,6 +241,10 @@ def finish_native(output, key, frame, png):
         empty_margin_alpha_max=empty_margin_max,
         text_review_required=text_review,
         native_alpha_valid=native_alpha_valid,
+        source_visible_alpha_mean=original_mean,
+        generated_visible_alpha_mean=generated_mean,
+        opacity_ratio=opacity_ratio,
+        opacity_review_required=opacity_review,
         output_mask_reapplied=False,
         alpha_cleanup_threshold=3,
         source_alpha_used_for="rectangular-region-and-comparison-only",
