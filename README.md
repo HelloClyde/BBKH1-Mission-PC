@@ -17,7 +17,8 @@ H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用
 ```powershell
 git clone https://github.com/HelloClyde/BBKH1-Mission-PC.git
 cd BBKH1-Mission-PC
-python h1-mission-pc/tools/build.py --data "C:/path/to/prepared-data" --build build `
+python -m pip install -r requirements-assets.txt
+python h1-mission-pc/tools/build.py --assets assets/mission --build build `
   --cc "C:/path/to/gcc.exe" --cmake "C:/path/to/cmake.exe" `
   --ninja "C:/path/to/ninja.exe" --sdl2-dir "C:/path/to/SDL2/i686-w64-mingw32/lib/cmake/SDL2"
 cmake --build build --target h1_mission_graphics_probe h1_native_arithmetic h1_native_formatting h1_sdl_probe
@@ -26,14 +27,16 @@ cd build
 ./h1_mission.exe
 ```
 
-恢复后的 C 和初始化常量已随源码保存，正常构建无需 BDA、Ghidra、Capstone、Unicorn 或 SDK，也无需执行旧指令翻译工具。运行所需的原游戏 DataLib、字体及配置不在 Git 中。资源未准备时：
+恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。
+
+如需从另一份本地原始输入重新准备资源，可选执行：
 
 ```powershell
 python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
   --font "C:/path/to/HZK_LIB.BIN" --kernel "C:/path/to/Y100knl.bin" --out local-data
 ```
 
-将构建命令的 `--data` 指向 `local-data`。固件仅用于提取字模，运行程序不加载固件。资源来源和指纹见 [DATA_NOTICE.md](DATA_NOTICE.md)。
+此时可将构建命令改为 `--data local-data`，或用 `asset_tool.py unpack` 导入新的素材目录。固件仅用于这条可选路径提取字模，运行程序不加载固件。资源来源和指纹见 [DATA_NOTICE.md](DATA_NOTICE.md)。
 
 ## 截图
 
@@ -50,8 +53,8 @@ python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
 | Windows x64 | 已验证的系统；运行的是原生 x86 程序 |
 | SDL2 32 位 | 窗口、输入、计时、声音；已验证 2.32.10，最低 2.0.18 |
 | MinGW GCC / CMake / Ninja | C11 构建，需支持 32 位指针和大地址模式 |
-| Python 3.10+ | 构建、资源准备和验证脚本，仅用标准库 |
-| 原游戏数据与字库 | 本地提供，不在仓库中 |
+| Python 3.10+ / Pillow 12.3.0 | 构建与素材解包/打包；Pillow 仅用于 PNG 工具，运行游戏不需要 |
+| `assets/mission/` | 随私有仓库保存的解包素材和字库；构建时生成运行资源包 |
 | `h1-sdl-runtime/` | 本仓库内固定的平台源码 |
 
 本项目不链接 H1 或 9588 BDA SDK。接口研究参考 [H1 BDA SDK](https://github.com/MrDefinition1999/bbk-h1-bda-sdk) 的 `77da3fc964831e373ab98a46644f2766b6c867b1`，不是构建依赖。
@@ -60,7 +63,7 @@ python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
 
 `h1-mission-pc/native/` 是默认后端：`app/main.c` 直接进入 `game_entry()`；`game/` 按业务模块提供带注释的 C 函数，`runtime/` 提供数学与文本算法，`platform/` 负责 SDL，`compat/` 保留原数据布局。模块头文件声明跨模块接口，私有函数使用 `static`。`tools/` 是构建和离线恢复工具，`legacy/` 保存旧版作为行为对照。
 
-默认后端验证包含标题、角色创建、开场、光明城移动、保存退出、重启读档、游戏设置、地名与姓名颜色、SDL 平台、双参数文本格式化以及 612 组单/双精度算术。具体候选指纹和结果见 [原生 C 验证记录](docs/native-c.md)。全部剧情、战斗、物品和地图尚未逐项验收；CC2500 联机未移植，Linux/macOS 未验收。旧版的指令差分结果仅属于 `legacy/`。
+默认后端验证包含标题、角色创建、开场、光明城移动、保存退出、重启读档、游戏设置、地名与姓名颜色、SDL 平台、双参数文本格式化以及 612 组单/双精度算术。具体候选指纹和结果见 [原生 C 验证记录](docs/native-c.md)。素材工具另有 11 项测试、整包逐字节还原和 PNG 替换后的实际游戏验证，见 [素材工具说明](docs/assets.md)。全部剧情、战斗、物品和地图尚未逐项验收；CC2500 联机未移植，Linux/macOS 未验收。旧版的指令差分结果仅属于 `legacy/`。
 
 ## 许可与感谢
 

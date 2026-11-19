@@ -4,10 +4,13 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser()
-p.add_argument('--data',type=Path,required=True,help='Directory prepared with prepare_assets.py')
+resources=p.add_mutually_exclusive_group()
+resources.add_argument('--data',type=Path,help='Use an existing runtime data directory')
+resources.add_argument('--assets',type=Path,help='Editable assets; defaults to repository assets/mission')
 p.add_argument('--build',type=Path,default=ROOT.parent/'build/h1-mission-pc')
 p.add_argument('--cmake',default=shutil.which('cmake'))
 p.add_argument('--cc',default=shutil.which('gcc'))
@@ -28,7 +31,12 @@ if os.name=='nt':
 subprocess.run(args,check=True)
 subprocess.run([a.cmake,'--build',str(a.build),'--target','h1_mission','-j',a.jobs],check=True)
 target=a.build/'data';target.mkdir(exist_ok=True)
-for name in ['DataLib.dat','DataLibIndex.dat','LyxzConfigInf.txt','HZK_LIB.BIN','ascii.bin','cjk16.bin']:
-    source=a.data/name
-    if source.resolve()!=(target/name).resolve():shutil.copy2(source,target/name)
+if a.data:
+    for name in ['DataLib.dat','DataLibIndex.dat','LyxzConfigInf.txt','HZK_LIB.BIN','ascii.bin','cjk16.bin']:
+        source=a.data/name
+        if source.resolve()!=(target/name).resolve():shutil.copy2(source,target/name)
+else:
+    asset_source=a.assets or ROOT.parent/'assets/mission'
+    subprocess.run([sys.executable,str(ROOT/'tools/asset_tool.py'),'pack',
+                    '--assets',str(asset_source),'--out',str(target)],check=True)
 print(f'Ready: {a.build}')
