@@ -66,7 +66,11 @@ def recover_stack_layout(s):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('recovery',type=Path);p.add_argument('--image',type=Path,required=True)
-    a=p.parse_args();out=ROOT/'native/recovered';out.mkdir(parents=True,exist_ok=True)
+    p.add_argument('--out',type=Path,required=True,help='Empty scratch output directory; never native/')
+    a=p.parse_args();out=a.out.resolve()
+    if out.is_relative_to((ROOT/'native').resolve()) or (out.exists() and any(out.iterdir())):
+        raise SystemExit('Use an empty scratch directory outside the maintained native source tree')
+    out.mkdir(parents=True,exist_ok=True)
     apis=api_tables((ROOT/'tools/TypeMissionApis.java').read_text())
     table_names={'gui':'H1GuiApi','sys':'H1SystemApi','files':'H1FileApi','resources':'H1ResourceApi'}
     api=['#ifndef NATIVE_APIS_H','#define NATIVE_APIS_H','#include <stdint.h>']

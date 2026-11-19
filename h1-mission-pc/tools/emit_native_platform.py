@@ -1,9 +1,14 @@
 """Adapt the SDL services to typed C calls, with no CPU/register interface."""
 from pathlib import Path
 import re
+import argparse
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'native'
-OUT.mkdir(exist_ok=True)
+parser=argparse.ArgumentParser(description='Historical flat platform snapshot; not the maintained module tree')
+parser.add_argument('--out',type=Path,required=True)
+OUT=parser.parse_args().out.resolve()
+if OUT.is_relative_to((ROOT/'native').resolve()) or (OUT.exists() and any(OUT.iterdir())):
+    raise SystemExit('Use an empty scratch directory outside the maintained native source tree')
+OUT.mkdir(parents=True,exist_ok=True)
 
 header='''#ifndef PLATFORM_H
 #define PLATFORM_H

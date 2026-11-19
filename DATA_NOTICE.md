@@ -4,9 +4,9 @@
 
 | 内容 | 来源与权利说明 |
 | --- | --- |
-| `h1-mission-pc/native/` 平台层、`legacy/src/`、原创工具与测试 | 本移植项目编写的平台兼容、翻译和验证代码，MIT 范围见 LICENSE |
+| `h1-mission-pc/native/app/`、`native/platform/`、`legacy/src/`、原创工具与测试 | 本移植项目编写的平台兼容、翻译和验证代码，MIT 范围见 LICENSE |
 | `h1-sdl-runtime/` | 本项目编写的 SDL2 平台层及原创示例，MIT 范围见 LICENSE |
-| `native/recovered/`、`tools/recovery-overrides/`、`legacy/generated/` | 由本地 H1《使命》程序恢复的 C、初始化数据常量，以及旧版机械翻译代码；不声明为独立原创游戏源码，不套用 MIT |
+| `native/game/`、`native/runtime/`、`native/compat/`、`tools/recovery-overrides/`、`legacy/generated/` | 由本地 H1《使命》程序恢复的 C、初始化数据常量，以及旧版机械翻译代码；不声明为独立原创游戏源码，不套用 MIT |
 | 原版 BDA、独立二进制镜像、DataLib、字库、声音及美术 | 原权利方所有；未在仓库收录。原作者、独立素材许可、程序派生代码的公开再分发授权尚未明确 |
 | `docs/screenshots/` | 本项目实际运行采集；画面内的原游戏美术和文字权利仍归原权利方，不属于平台源码的 MIT 许可 |
 | SDL2 | SDL 团队维护；zlib 许可正文见 `third_party/licenses/SDL2-LICENSE.txt` |

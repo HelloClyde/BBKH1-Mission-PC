@@ -2,7 +2,7 @@
 
 H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用 C 函数**：没有 MIPS 指令执行器、寄存器数组、PC 调度循环，也不加载 `mission.bin`。此前保留 CPU 状态的静态翻译版移到了 `h1-mission-pc/legacy/`，默认不编译。
 
-当前使用 Windows 原生 32 位程序保存原游戏的 32 位数据结构，可在 Windows x64 上运行。仍保留部分原数据地址、恢复出的变量名与函数名；这不是原作者手写源码或完整人工重构。结构、来源和边界见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
+当前使用 Windows 原生 32 位程序保存原游戏的 32 位数据结构，可在 Windows x64 上运行。源码按玩法、界面、资源、脚本和平台等职责划分为 55 个模块，602 个游戏及运行库函数已使用职责名称并添加注释。角色关键字段使用结构体，原数据布局兼容层仍保留。模块索引见 [源码结构](docs/source-layout.md)，来源和验证边界见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
 
 ## 快速开始
 
@@ -20,7 +20,7 @@ cd BBKH1-Mission-PC
 python h1-mission-pc/tools/build.py --data "C:/path/to/prepared-data" --build build `
   --cc "C:/path/to/gcc.exe" --cmake "C:/path/to/cmake.exe" `
   --ninja "C:/path/to/ninja.exe" --sdl2-dir "C:/path/to/SDL2/i686-w64-mingw32/lib/cmake/SDL2"
-cmake --build build --target h1_mission_graphics_probe h1_native_arithmetic h1_sdl_probe
+cmake --build build --target h1_mission_graphics_probe h1_native_arithmetic h1_native_formatting h1_sdl_probe
 ctest --test-dir build --output-on-failure
 cd build
 ./h1_mission.exe
@@ -58,9 +58,9 @@ python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
 
 ## 代码与验证
 
-`h1-mission-pc/native/` 是默认后端：`main.c` 直接进入 `game_entry()`，`recovered/` 保存恢复的 C 函数，图形、声音、文件与事件由 SDL 平台层提供。`tools/` 是构建和离线恢复工具，`legacy/` 保存旧版作为行为对照。
+`h1-mission-pc/native/` 是默认后端：`app/main.c` 直接进入 `game_entry()`；`game/` 按业务模块提供带注释的 C 函数，`runtime/` 提供数学与文本算法，`platform/` 负责 SDL，`compat/` 保留原数据布局。模块头文件声明跨模块接口，私有函数使用 `static`。`tools/` 是构建和离线恢复工具，`legacy/` 保存旧版作为行为对照。
 
-默认后端验证包含标题、角色创建、开场、光明城移动、保存退出、重启读档、游戏设置、地名与姓名颜色、SDL 平台以及 612 组单/双精度算术。具体候选指纹和结果见 [原生 C 验证记录](docs/native-c.md)。全部剧情、战斗、物品和地图尚未逐项验收；CC2500 联机未移植，Linux/macOS 未验收。旧版的指令差分结果仅属于 `legacy/`。
+默认后端验证包含标题、角色创建、开场、光明城移动、保存退出、重启读档、游戏设置、地名与姓名颜色、SDL 平台、双参数文本格式化以及 612 组单/双精度算术。具体候选指纹和结果见 [原生 C 验证记录](docs/native-c.md)。全部剧情、战斗、物品和地图尚未逐项验收；CC2500 联机未移植，Linux/macOS 未验收。旧版的指令差分结果仅属于 `legacy/`。
 
 ## 许可与感谢
 

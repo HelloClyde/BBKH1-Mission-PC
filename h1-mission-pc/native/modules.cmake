@@ -1,0 +1,61 @@
+# Explicit source inventory: the legacy/recovery directory is never globbed.
+set(MISSION_GAME_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/audio/playback.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/character/equipment_attributes.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/character/equipment_bonuses.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/character/progression.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/character/regeneration.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/character/stats.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/damage.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/enemies.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/player.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/core/configuration.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/core/events.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/core/lifecycle.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/core/session.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/items/crafting.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/items/equipment.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/items/generation.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/items/inventory.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/items/restocking.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/network/trade.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/persistence/savegame.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/resources/archive.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/resources/images.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/resources/records.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/script/execution.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/script/opcodes_flow.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/script/opcodes_world.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/skills/casting.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/skills/effects.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/skills/learning.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/character.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/character_creation.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/dialogs.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/hud.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/inventory.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/quests.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/save_slots.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/settings.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/story.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/system_menu.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/title.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/geometry.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/loot.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/map_loading.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/movement.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/npcs.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/pathfinding.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/player_target.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/render_order.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/rendering.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/initial_data.c
+)
+set(MISSION_RUNTIME_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/float32.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/float64.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/formatting.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/math_functions.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/multiprecision.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/strings.c
+)

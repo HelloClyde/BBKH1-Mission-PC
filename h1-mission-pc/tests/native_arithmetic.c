@@ -1,4 +1,6 @@
-#include "recovered.h"
+#include "runtime/float32.h"
+#include "runtime/float64.h"
+#include "compat/scalar_types.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,8 +16,8 @@ int main(void) {
     if(data!=(void *)0x83c00000u)return 1;
     memcpy((void *)0x83c6a2d0u,game_initial_data,game_initial_data_size);
     const double inputs[]={0.0,-0.0,1.0,-2.0,0.25,3.5,1024.0,1e-20,1e20};
-    uint (*f32[4])(uint,uint)={game_83c681dc,game_83c6823c,game_83c682b0,game_83c684a0};
-    ulonglong (*f64[4])(uint,uint,uint,uint)={game_83c68ce0,game_83c68d48,game_83c68dc0,game_83c69150};
+    uint (*f32[4])(uint,uint)={soft_f32_add,soft_f32_subtract,soft_f32_multiply,soft_f32_divide};
+    ulonglong (*f64[4])(uint,uint,uint,uint)={soft_f64_add,soft_f64_subtract,soft_f64_multiply,soft_f64_divide};
     unsigned checks=0;
     for(unsigned op=0;op<4;op++)for(unsigned i=0;i<9;i++)for(unsigned j=0;j<9;j++) {
         if(op==3 && inputs[j]==0)continue;
