@@ -1,6 +1,6 @@
 # ComfyUI 素材超分与 2K 运行
 
-当前质量评估：RealESRGAN 候选因涂抹感停止，未完成整套验收；已改用 SeedVR2 7B 做实图对比和标题集成预览。**目前不是全量高清素材交付**。SeedVR2 的样本、参数和运行证据见下一节。
+当前质量评估：RealESRGAN 候选因涂抹感停止；SeedVR2 改善了 RGB，但旧 Alpha 放大后套回无法贴合新轮廓。已实际试验 [Qwen Image 2.1 原生 RGBA](native-rgba.md)：人物候选更连贯，软光效样本质量不通过，仍有低 Alpha 残留待处理。**目前不是全量高清素材交付**。下方 SeedVR2 数据保留为历史对照。
 
 这套配置将 1,233 张原始 PNG 中的 22,375 个逻辑图格适配到 **2560×1440** 的实际绘图画布。原始 `assets/mission/` 保留不变，高清成品使用独立的逐格 PNG 和 `profile.json`。窗口大小与绘图分辨率分别配置，示例见 [mission-2k.ini](../h1-mission-pc/config/mission-2k.ini)。
 
@@ -15,7 +15,7 @@
 | `seedvr2_7b_int8_convrot.safetensors` | `5aa0d25fc9d35e449b659d0c9a5dcb22e2a4fa04032101b95a39da42b32c1be6` |
 | `seedvr2_ema_vae_fp16.safetensors` | `20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1` |
 
-已执行 6 个真实 ComfyUI 作业：标题、人物首格、透明特效；人物和特效分别对比最近颜色扩展与中性灰背景；补充标题选中按钮。中性背景明显减少人物边缘的虚构碎片，因此 SeedVR2 工具默认将透明部分置于中性灰上下文，最后恢复原 Alpha。六个结果的 Alpha 均与原图 Lanczos 放大结果逐像素一致。**SeedVR2 将 APNG 序列当作视频，因此批处理强制逐张推理，不把无关姿势混成一段视频。**
+已执行 6 个真实 ComfyUI 作业：标题、人物首格、透明特效；人物和特效分别对比最近颜色扩展与中性灰背景；补充标题选中按钮。中性背景减少了人物边缘的虚构碎片，但 SeedVR2 旧工具仍把原 Alpha 放大套回。六个结果的 Alpha 与原图 Lanczos 放大结果逐像素一致，**这只证明旧遮罩被照搬，不证明边缘与新 RGB 贴合**，不能作为透明重绘素材的边缘质量验收。**SeedVR2 将 APNG 序列当作视频，因此批处理强制逐张推理，不把无关姿势混成一段视频。**
 
 标题单图含首次模型加载耗时 9.828 秒，人物中性背景 1.688 秒，透明特效中性背景 4.734 秒，菜单按钮 1.984 秒；这些是本机实测样本，不代表整套素材耗时。人物盔甲、武器和标题笔画更清楚，但模型也补出了原小图无法确认的脸部、纹理和装饰细节。动画连续性和全量画面尚未验收。
 
@@ -28,7 +28,7 @@ python h1-mission-pc/tools/try_seedvr.py --out "D:/H1-SeedVR2/samples" `
 
 默认测试资源 1、3001、65 的首格。可重复传 `--id` 选择资源，或用 `--alpha-background nearest` 对比旧的边缘扩展策略。保存源 PNG、实际输出和 `trials.json` 作业证据。这是试验工具，不会声称已生成完整 profile。
 
-确认处理策略后，完整的断点续跑入口为：
+以下断点续跑入口用于复现实验及不透明素材，旧 Alpha 方案不作为透明重绘素材的正式生产入口：
 
 ```powershell
 python h1-mission-pc/tools/upscale_comfy.py --engine seedvr2 `

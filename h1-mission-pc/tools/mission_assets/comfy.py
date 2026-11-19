@@ -34,7 +34,7 @@ def padded_rgb(frame):
 
 
 def restore_alpha(rgb, source, size):
-    """Keep the source silhouette; model inference never invents or fills transparent regions."""
+    """Legacy copied-alpha baseline; it cannot fit a contour changed by RGB restoration."""
     output = rgb.convert("RGBA")
     if output.size != size:
         raise ValueError(f"Comfy output size mismatch: {output.size}, expected {size}")
