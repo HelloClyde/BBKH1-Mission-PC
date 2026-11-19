@@ -1,4 +1,4 @@
-"""Independent still-image batches for SeedVR and Qwen, with resumable prompt records."""
+"""Recorded Comfy image batches, with explicit independent-still and ordered-video modes."""
 
 import hashlib
 import io
@@ -24,14 +24,38 @@ def atomic_json(path, value):
 
 
 def independent_workflow(engine, reference, size, prefix, prompt="", steps=40):
-    """Split APNG frames into singleton lists before any temporal or reference encoder."""
-    if engine == "seedvr":
+    """Split independent stills; an explicit SeedVR video keeps its ordered time dimension."""
+    if engine in ("seedvr", "seedvr_video"):
         graph = SeedVRClient().workflow(dict(name=reference), size, "batch", prefix)
         graph["5"]["inputs"]["filename_prefix"] = prefix
+        if engine == "seedvr_video":
+            return graph
         upstream = ["2", 0]
     elif engine == "qwen":
         graph = qwen_workflow(reference, prompt, size, prefix, steps=steps, cache_device="cpu")
         upstream = ["3", 0]
+    elif engine == "birefnet":
+        return {
+            "1": {
+                "class_type": "LoadBackgroundRemovalModel",
+                "inputs": {"bg_removal_name": "birefnet.safetensors"},
+            },
+            "2": {"class_type": "LoadImage", "inputs": {"image": reference}},
+            "20": {"class_type": "RebatchImages", "inputs": {"images": ["2", 0], "batch_size": 1}},
+            "3": {
+                "class_type": "RemoveBackground",
+                "inputs": {"bg_removal_model": ["1", 0], "image": ["20", 0]},
+            },
+            "4": {"class_type": "InvertMask", "inputs": {"mask": ["3", 0]}},
+            "6": {
+                "class_type": "JoinImageWithAlpha",
+                "inputs": {"image": ["20", 0], "alpha": ["4", 0]},
+            },
+            "5": {
+                "class_type": "SaveImage",
+                "inputs": {"images": ["6", 0], "filename_prefix": prefix},
+            },
+        }
     else:
         raise ValueError(f"Unknown restoration engine: {engine}")
     graph["20"] = {"class_type": "RebatchImages", "inputs": {"images": upstream, "batch_size": 1}}
@@ -58,14 +82,18 @@ class IndependentBatchClient:
         record_path = Path(record_path)
         if not images or len({image.size for image in images}) != 1:
             raise ValueError("A batch must contain equally sized independent stills")
-        unique, indices, seen = [], [], {}
-        for image in images:
-            content = hashlib.sha256(image.mode.encode() + image.tobytes()).digest()
-            if content not in seen:
-                seen[content] = len(unique)
-                unique.append(image)
-            indices.append(seen[content])
-        images = unique
+        temporal = engine == "seedvr_video"
+        if temporal:
+            indices = list(range(len(images)))
+        else:
+            unique, indices, seen = [], [], {}
+            for image in images:
+                content = hashlib.sha256(image.mode.encode() + image.tobytes()).digest()
+                if content not in seen:
+                    seen[content] = len(unique)
+                    unique.append(image)
+                indices.append(seen[content])
+            images = unique
         buffer = io.BytesIO()
         images[0].save(
             buffer,
@@ -75,6 +103,8 @@ class IndependentBatchClient:
             duration=100,
             loop=0,
             compress_level=2,
+            # Full SOURCE frames with BACKGROUND disposal preserve identical video frames.
+            **({"disposal": 1, "blend": 0} if temporal else {}),
         )
         payload = buffer.getvalue()
         with Image.open(io.BytesIO(payload)) as encoded:
@@ -85,9 +115,9 @@ class IndependentBatchClient:
             input_sha256=hashlib.sha256(payload).hexdigest(),
             size=list(size),
             frames=len(images),
-            steps=steps,
+            steps=1 if temporal else None if engine == "birefnet" else steps,
             prompt=prompt,
-            graph_version=1,
+            graph_version=2 if engine in ("seedvr_video", "birefnet") else 1,
             output_order=indices,
         )
         key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
@@ -146,7 +176,7 @@ class IndependentBatchClient:
                 break
             if time.time() - record["submitted"] > 7200:
                 raise TimeoutError(f"Still waiting for {prompt_id}; resume, do not resubmit")
-            time.sleep(5)
+            time.sleep(1)  # Avoid a five-second latency floor for short independent still batches.
         outputs = history["outputs"]["5"]["images"]
         if len(outputs) != len(images):
             raise ValueError(f"Expected {len(images)} stills, received {len(outputs)}")
@@ -156,15 +186,20 @@ class IndependentBatchClient:
             response.raise_for_status()
             png = response.content
             with Image.open(io.BytesIO(png)) as image:
-                if image.size != tuple(size) or (engine == "qwen" and image.mode != "RGBA"):
+                if image.size != tuple(size) or (
+                    engine in ("qwen", "birefnet") and image.mode != "RGBA"
+                ):
                     raise ValueError(f"Wrong output format: {image.mode} {image.size}")
             result.append(png)
         record.update(
             status="complete",
+            history_poll_seconds=1,
             seconds=round(time.time() - record["submitted"], 3),
             server_files=outputs,
             output_sha256=[hashlib.sha256(p).hexdigest() for p in result],
             output_mask_reapplied=False,
+            source_mask_reapplied=False,
+            new_mask_generated=engine == "birefnet",
         )
         atomic_json(record_path, record)
         return [result[index] for index in indices], record

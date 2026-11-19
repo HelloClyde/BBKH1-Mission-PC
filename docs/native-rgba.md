@@ -1,5 +1,7 @@
 # Qwen Image 2.1 原生透明素材试验
 
+本文保留历史静帧结果。逐帧 SeedVR/Qwen 在男主发型上出现漂移，动画改为评估 [视频 SeedVR 与 BiRefNet](temporal-assets.md)；下方单张人物画面的改善不代表动画一致性通过。整套逐帧 Qwen 生成没有启动。
+
 SeedVR2 只恢复 RGB，旧方案把原 Alpha 用 Lanczos 放大后套回。RGB 的轮廓已经变化时，旧遮罩可能裁掉新细节、留下漏底和边缘杂片。此前“Alpha 与原图放大结果一致”只验证了复制行为，不是边缘质量通过。
 
 本次使用 [Qwen Image 2.1 官方原生 RGBA 能力](https://github.com/QwenLM/Qwen-Image-2.1) 做了三次真实 ComfyUI 试验。输出由新采样的潜变量经 **2.1 配套四通道 VAE → SaveImage** 直接生成，保留服务器返回的原始 PNG 字节。输出后不套旧 mask，不执行抠背景，也不做 Alpha 阈值清理。
@@ -17,7 +19,7 @@ SeedVR2 只恢复 RGB，旧方案把原 Alpha 用 Lanczos 放大后套回。RGB 
 
 ![原图、SeedVR对照、纯Qwen直接生成800版本](screenshots/qwen21-direct-comparison.png)
 
-[纯 Qwen 原生 RGBA PNG](../assets/experiments/qwen21/03001-frame-00000-direct-qwen-800.png)。2048×2048 / 40 步的 auto cache 首次任务曾卡在 CUDA 同步，随后服务在没有重启的情况下恢复。CPU cache 重试完成，但用户否定纯 Qwen 原生 2K 的画面并要求停止，后续不再测试此路线。当前生产路线为 SeedVR 恢复 RGB，再由 Qwen 联合生成 RGB 与 Alpha；CPU prefix cache 保持默认无损精度。
+[纯 Qwen 原生 RGBA PNG](../assets/experiments/qwen21/03001-frame-00000-direct-qwen-800.png)。2048×2048 / 40 步的 auto cache 首次任务曾卡在 CUDA 同步，随后服务在没有重启的情况下恢复。CPU cache 重试完成，但用户否定纯 Qwen 原生 2K 的画面并要求停止，后续不再测试此路线。后续 SeedVR → Qwen 静帧作业使用 CPU prefix cache，保持默认无损精度；该路线的动画一致性也未通过。
 
 第二、第三次输入参考的 Alpha 全为 255，即完全不透明 RGB；原游戏遮罩没有进入这两次生成图。模型实际输出 Alpha 范围为 0～255，轮廓与旧 Alpha 不同。采样使用 seed 42、Euler/simple、CFG 1，原版 2.1 INT8 ConvRot、Qwen3-VL 8B INT8 ConvRot、配套 BF16 VAE，ComfyUI 0.43.0 / RTX 4090。
 
