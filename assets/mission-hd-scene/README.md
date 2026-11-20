@@ -12,7 +12,8 @@
 | 450 | 实际地图邻接上下文，RealESRGAN 保形结构 + FLUX.2 有界亮度细节 + 原图配色 + 固定地形几何 alpha |
 | 35 | SeedVR 不透明 RGB |
 | 85 | 原形状素材重采样 |
-| 17 | 原 UI 去字后 SeedVR、新白底 RGB 透明区、原配色与高清固定字 |
+| 16 | 原 UI 去字后 SeedVR、新白底 RGB 透明区、原配色与高清固定字 |
+| 1 | 物品 HUD11：完整原图含原字直接 SeedVR，新留白 RGB 外轮廓；无贴字或额外校色 |
 | 2 | 两页传送书：完整原图含原字直接 SeedVR、新灰底 RGB 透明边缘；不去字、不贴字 |
 | 1 | 原结尾的 14 行文字按原内容及行区域重新排字 |
 | 1 | 原三层倒角物品框的代码抗锯齿重绘，中心透明 |
@@ -50,5 +51,7 @@ python h1-mission-pc/tools/asset_tool.py pack --assets assets/mission `
 树木家族随后补齐为 32 项，原先两项保留，新增 30 张母版。`tree-family-jobs/` 保存 29 个主要 RGB 作业及两张组合的额外细节来源，共 31 个本轮接受使用的独立 RGB 作业；1004 仅复用同几何结果再校色。新整图／分块遮罩和全部配色输入同时保留。两张树石组合保守融合细节，其增益小于其他直接 Tile 树木，不能据此声称每张图都有同等清晰度改善。流程、缓存复现与原地图检查边界见 [树木家族说明](../../docs/tree-family.md)，当前记录为 `tree-family-completion.json`；旧两树记录保留为历史。
 
 17 张 UI 的原图 SeedVR 重做、精确文字与实际 Windows 验收见 [UI 修正说明](../../docs/seedvr-ui.md)。旧 `ui-art-jobs/` 不代表当前运行效果。
+
+其中物品 HUD11 随后按原版细字和铭牌恢复，当前素材由 `hud-item-direct-jobs/00011/` 的完整原图直接 SeedVR 提供，详见 [物品 HUD 修正](../../docs/hud-item-panel.md)。其余 16 张保留。`seedvr-ui-completion.json` 中该项已更新，旧去字作业仅作历史对照。
 
 传送书45/46当前保留原卷角与原字，完整原图直接SeedVR，详见 [直接超分说明](../../docs/book-ui.md)。`book-jobs/`仅保留上一轮去字后贴字的历史；当前输入在`book-direct-jobs/`。

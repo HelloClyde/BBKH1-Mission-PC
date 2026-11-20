@@ -1,5 +1,7 @@
 # 树木家族 Tile 补齐
 
+本页为 ca8daca 树木批次记录；后续仅修改的物品 HUD11 见 [面板修正](hud-item-panel.md)，树木母版保持。
+
 此前只将 1007、1036 两种树接入已确认的 Tile 结果。其余树仍使用先前的 SeedVR 或保持帧，因此换地图、换树种时仍会看到模糊树冠。本轮按原始资源清点了 32 项树木及木本植物，包含阔叶树、花树、秋叶、枯枝、雪树和棕榈。它们的图集 ID、分类和处理策略固定在 `workflows/mission-restoration-policy.json`；最终完成、检查及安装范围以 `tree-family-completion.json` 和验证记录为准。
 
 ## 当前默认策略

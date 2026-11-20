@@ -1,4 +1,4 @@
-"""Restore the rejected FLUX UI directly from original artwork with the recorded SeedVR chain."""
+"""Restore original HUD11 directly; explicit other IDs retain the earlier UI restoration mode."""
 import argparse
 import hashlib
 import io
@@ -11,6 +11,8 @@ from scipy.ndimage import distance_transform_edt
 from mission_assets.comfy_batch import IndependentBatchClient,atomic_json
 from mission_assets.hybrid_plan import atomic_png
 from mission_assets.ui_restore import label_regions,ui_matte,match_ui_palette,draw_labels
+from mission_assets.hud_restore import direct_ui_input,padded_ui_cutout
+from mission_assets.restoration_policy import load_policy
 
 
 def prepare_seedvr_ui(original,labels):
@@ -45,7 +47,7 @@ def main():
     """Write independent override candidates and actual job records; do not overwrite the base."""
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ['assets','base','out','comfy-input']:parser.add_argument('--'+name,type=Path,required=True)
-    parser.add_argument('--resource',type=int,action='append',help='Defaults to all 17 previously FLUX-refined UI resources')
+    parser.add_argument('--resource',type=int,action='append',help='Default: authorized direct-original HUD11; other IDs require an explicit selection')
     args=parser.parse_args();base=args.base.resolve();out=args.out.resolve()
     if out==base or out.is_relative_to(base):parser.error('Use a separate candidate directory')
     repo=Path(__file__).resolve().parents[2]
@@ -54,16 +56,20 @@ def main():
     entries={r['id']:r for r in json.loads((args.assets/'manifest.json').read_text(encoding='utf-8'))['entries']}
     states=json.loads((base/'sources.json').read_text(encoding='utf-8'))
     definitions=json.loads((repo/'workflows/mission-ui-labels.json').read_text(encoding='utf-8'))
-    targets=args.resource or [6,9,11,42,10,12,14,18,20,22,26,37,38,40,52,59,62]
+    policy=load_policy();targets=args.resource or policy['direct_original_ui_resources']
     client=IndependentBatchClient(args.comfy_input);report={};selected=[]
     for rid in targets:
         resource=resources[rid];key=Path(resource['tiles'][0]).stem;labels=label_regions(definitions,rid)
         if any(style and style[0]=='traced' for text,box,*style in labels):raise ValueError('Use actual font labels')
         pixels=np.array(Image.open(args.assets/entries[rid]['editable']).convert('RGBA'))
         pixels[np.all(pixels[:,:,:3]==[255,0,255],axis=2)]=0
-        original=Image.fromarray(pixels);clean,rgb=prepare_seedvr_ui(original,labels)
+        original=Image.fromarray(pixels);direct_original=(rid in policy['direct_original_ui_resources'])
+        if direct_original:
+            clean=original.copy();rgb=direct_ui_input(original,padding=0)
+        else:clean,rgb=prepare_seedvr_ui(original,labels)
         folder=out/'seedvr-ui-jobs'/f'{rid:05d}';folder.mkdir(parents=True,exist_ok=True)
-        atomic_png(original,folder/'original.png');atomic_png(clean,folder/'without-text.png')
+        atomic_png(original,folder/'original.png')
+        atomic_png(clean,folder/('prepared-original.png' if direct_original else 'without-text.png'))
         size=(resource['width'],resource['height'])
         # Context padding protects delicate outer metal edges and very thin strips.
         pad=16;px=round(pad*size[0]/original.width);py=round(pad*size[1]/original.height)
@@ -75,7 +81,16 @@ def main():
         with Image.open(io.BytesIO(outputs[0])) as restored:
             cropped=restored.convert('RGB').crop((px,py,px+size[0],py+size[1]))
         atomic_png(cropped,folder/'cropped-rgb.png')
-        result=draw_labels(match_ui_palette(ui_matte(cropped,original,size),clean),original,labels,repo/'assets/fonts/NotoSansCJKsc-Regular.otf')
+        if direct_original:
+            with Image.open(io.BytesIO(outputs[0])) as restored:
+                matte=padded_ui_cutout(restored.convert('RGB'))
+            atomic_png(matte,folder/'padded-rgba.png')
+            result=matte.crop((px,py,px+size[0],py+size[1]))
+            opaque=np.asarray(result.getchannel('A'))==255
+            if not np.array_equal(np.asarray(result)[:,:,:3][opaque],np.asarray(cropped)[opaque]):
+                raise ValueError('Direct HUD opaque RGB differs from actual SeedVR output')
+        else:
+            result=draw_labels(match_ui_palette(ui_matte(cropped,original,size),clean),original,labels,repo/'assets/fonts/NotoSansCJKsc-Regular.otf')
         path=out/'tiles'/(key+'.png');atomic_png(result,path)
         actual=np.asarray(result.getchannel('A'))>16
         reference=np.asarray(original.getchannel('A').resize(size,Image.Resampling.NEAREST))>16
@@ -88,6 +103,10 @@ def main():
             alpha_source='New white RGB connected regions; original interior layout used only as seeds',
             previous_method=states[key]['method'],output_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             crop_box=[px,py,px+size[0],py+size[1]],inference_size=list(model_size))
+        if direct_original:
+            report[key].update(method='Direct SeedVR original HUD including lettering + padded exterior RGB alpha',
+                text_removed=False,text_overlaid=False,palette_postprocess=False,opaque_rgb_identical_to_seedvr=True,
+                alpha_source='Exterior white components and edge coverage from full padded new RGB; no original alpha overlay')
         selected.append(resource);atomic_json(out/'seedvr-ui-completion.json',report)
         print(f'UI{rid} ready, matte IoU={iou:.4f}',flush=True)
     profile['resources']=selected;profile['counts']={'resources':len(selected),'unique_frames':len(report)}
