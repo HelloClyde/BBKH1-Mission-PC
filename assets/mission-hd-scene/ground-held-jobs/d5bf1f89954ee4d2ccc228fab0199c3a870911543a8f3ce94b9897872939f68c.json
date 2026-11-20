@@ -1,0 +1,242 @@
+{
+  "identity": {
+    "engine": "seedvr_video",
+    "input_sha256": "5c438c2abe2fde0b52be3a8773e2bb3f5890d6003b75a276d5a5d8e6c7f2860a",
+    "size": [
+      341,
+      169
+    ],
+    "frames": 5,
+    "steps": 1,
+    "prompt": "",
+    "graph_version": 2,
+    "output_order": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "seedvr2_7b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_mission_hybrid/ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb.png"
+      }
+    },
+    "3": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "2",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 341,
+        "height": 169,
+        "crop": "disabled"
+      }
+    },
+    "6": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    "7": {
+      "class_type": "SeedVR2Preprocess",
+      "inputs": {
+        "resized_images": [
+          "3",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "VAEEncodeTiled",
+      "inputs": {
+        "pixels": [
+          "7",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "9": {
+      "class_type": "SeedVR2Conditioning",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "vae_conditioning": [
+          "8",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "9",
+          0
+        ],
+        "negative": [
+          "9",
+          1
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 42,
+        "steps": 1,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "11": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "samples": [
+          "10",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "12": {
+      "class_type": "SeedVR2PostProcessing",
+      "inputs": {
+        "images": [
+          "11",
+          0
+        ],
+        "original_resized_images": [
+          "3",
+          0
+        ],
+        "color_correction_method": "lab"
+      }
+    },
+    "4": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "12",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 341,
+        "height": 169,
+        "crop": "disabled"
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "4",
+          0
+        ],
+        "filename_prefix": "h1_mission_hybrid/ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb"
+      }
+    }
+  },
+  "prompt_id": "414c04b8-daed-4b11-bd90-0d273d018920",
+  "submitted": 1795133884.1861484,
+  "status": "complete",
+  "history_poll_seconds": 1,
+  "seconds": 3.021,
+  "server_files": [
+    {
+      "filename": "ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb_00001_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 341,
+        "height": 169
+      }
+    },
+    {
+      "filename": "ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb_00002_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 341,
+        "height": 169
+      }
+    },
+    {
+      "filename": "ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb_00003_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 341,
+        "height": 169
+      }
+    },
+    {
+      "filename": "ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb_00004_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 341,
+        "height": 169
+      }
+    },
+    {
+      "filename": "ae765cb3e34d685116562fbf0395a4360a788e7781fe96a41a5267aa89831afb_00005_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 341,
+        "height": 169
+      }
+    }
+  ],
+  "output_sha256": [
+    "4765f728cd989e8f9947e0aad8fca86774f534163d6b4940c56484a698632d12",
+    "39bab3b7be2e924a6ede67fe7b83ccd90d70378a79267717dbdbf7fc74a6da67",
+    "2e560cc7ef62ddd05f40d4721682817a0b5ad328669d4654b1f28e1cb8e3b7f5",
+    "d6af45a3e3953c14a8d295b336907172590501b5bb196889141afa78ac1a0f2c",
+    "73c27ad7738d3d08f0d26397aa9e0187b29be63cb90a668df2eff1ecb10738fe"
+  ],
+  "output_mask_reapplied": false,
+  "source_mask_reapplied": false,
+  "new_mask_generated": false
+}

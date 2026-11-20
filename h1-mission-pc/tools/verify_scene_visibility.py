@@ -38,10 +38,15 @@ def main():
     (output / "load.txt").write_text(load, encoding="utf-8")
     (output / "east.txt").write_text(load + "\n3000 79 1\n9000 79 0\n", encoding="utf-8")
     shutil.copy2(tests / "visibility-walk.txt", output / "walk.txt")
+    menu = load + '\n2500 41 1\n2700 41 0\n'
+    (output / 'menu.txt').write_text(menu, encoding='utf-8')
+    (output / 'menu-return.txt').write_text(menu +
+        '3000 81 1\n3080 81 0\n3250 81 1\n3330 81 0\n3500 81 1\n3580 81 0\n3800 40 1\n3900 40 0\n', encoding='utf-8')
     environment = dict(os.environ, SDL_AUDIODRIVER="dummy")
     environment["SDL_VIDEODRIVER"] = "windows" if args.desktop else "dummy"
     cases = [("title", 1200, None), ("city", 3000, "load.txt"),
-             ("east", 9500, "east.txt"), ("walk", 42500, "walk.txt")]
+             ("east", 9500, "east.txt"), ("walk", 42500, "walk.txt"),
+             ("menu", 3500, "menu.txt"), ("menu-return", 4500, "menu-return.txt")]
     results = []
     for name, duration, script in cases:
         command = [str(output / "h1_mission.exe"), str(duration), name + ".bmp"]
@@ -62,6 +67,12 @@ def main():
             raise RuntimeError("Menu did not load its actual HD replacements")
         if name != "title" and not {741, 8024, 8025}.issubset(loaded):
             raise RuntimeError("Town did not load its actual HD map/building replacements")
+        if name in ('menu', 'menu-return') and not {28, 29}.issubset(loaded):
+            raise RuntimeError('System menu did not load its original-artwork SeedVR textures')
+        body_frames = sorted(set(map(int, re.findall(r'^TEXTURE_TILE 3001 (\d+)', trace, re.M))))
+        walk_directions = sorted({frame // 21 for frame in body_frames if 3 <= frame % 21 <= 10})
+        if name == 'walk' and walk_directions != list(range(8)):
+            raise RuntimeError(f'Walking direction coverage incomplete: {walk_directions}')
         with Image.open(output / (name + ".bmp")) as image:
             if image.size != (2560, 1440):
                 raise RuntimeError("Capture is not the configured QHD framebuffer")
@@ -69,7 +80,8 @@ def main():
             image.resize((1280, 720), Image.Resampling.LANCZOS).convert("RGB").save(
                 output / (name + ".jpg"), quality=92)
         result = dict(case=name, exit_code=process.returncode, loaded_textures=loaded,
-                      summary=log.strip().splitlines()[-1], render_pending=0, bitmap_outside=0)
+                      summary=log.strip().splitlines()[-1], render_pending=0, bitmap_outside=0,
+                      body_frames=body_frames, walking_directions=walk_directions)
         results.append(result)
         print(json.dumps(result), flush=True)
     headers = {}

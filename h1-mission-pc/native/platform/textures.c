@@ -244,6 +244,8 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     tile->next = state->tiles;
     state->tiles = tile;
     state->cached_bytes += bytes;
+    if (runtime->trace_log)
+        fprintf(runtime->trace_log, "TEXTURE_TILE %u %u\n", resource_id, tile_index);
     return tile;
 }
 
