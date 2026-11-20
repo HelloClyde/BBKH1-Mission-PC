@@ -9,7 +9,7 @@ import unittest
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from prepare_hd_completion import actors
+from prepare_hd_completion import actors, shadow_profiles
 from mission_assets.faithful_surfaces import menu_cutout, retain_white_trails
 
 
@@ -75,6 +75,32 @@ class CompletionTests(unittest.TestCase):
             colors = [Image.open(output / path).getpixel((0, 0)) for path in resource['tiles']]
             self.assertEqual(colors, [(0, 0, 90, 255), (0, 80, 90, 255),
                                       (80, 0, 90, 255), (80, 80, 90, 255)])
+            report_path = output / 'actor-completion.json'
+            previous = json.loads(report_path.read_text(encoding='utf-8'))
+            previous['reports'].append(dict(resource_id=3100,direction=0,poses=3))
+            report_path.write_text(json.dumps(previous),encoding='utf-8')
+            actors(output, temporal, [3001])
+            merged = json.loads(report_path.read_text(encoding='utf-8'))
+            merged_profile = json.loads((output/'profile.json').read_text(encoding='utf-8'))
+            self.assertEqual(len(merged['reports']),3)
+            self.assertEqual(merged_profile['counts']['temporal_actor_poses'],7)
+            self.assertEqual(merged_profile['provenance']['complete_actor_ids'],[3001,3100])
+
+    def test_missing_shadow_grid_resampled_jointly_and_existing_override_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);assets=root/'assets';output=root/'out';assets.mkdir();output.mkdir()
+            atlas=Image.new('RGBA',(16,8),(0,0,0,100));atlas.paste((0,0,0,200),(8,0,16,8));atlas.save(assets/'shadow.png')
+            manifest=dict(entries=[dict(id=3002,type=1,editable='shadow.png',image=dict(width=16,height=8,tile_width=8,tile_height=8))])
+            (assets/'manifest.json').write_text(json.dumps(manifest),encoding='utf-8')
+            layout=dict(image_id=3001,shadow_id=3002)
+            resources,reports=shadow_profiles(output,assets,[layout],[2560,1440],{})
+            resource=resources[3002]
+            self.assertEqual((resource['columns'],resource['rows']), (2,1))
+            self.assertEqual((resource['width'],resource['height']), (43,42))
+            pixels=[Image.open(output/path).getpixel((20,20)) for path in resource['tiles']]
+            self.assertEqual(pixels,[(0,0,0,100),(0,0,0,200)])
+            kept,_=shadow_profiles(output,assets,[layout],[2560,1440],resources)
+            self.assertEqual(kept,{})
 
 
 if __name__ == '__main__':

@@ -18,6 +18,8 @@ def main():
     parser.add_argument("--server", default="http://127.0.0.1:8188")
     parser.add_argument("--phase", choices=["plan", "run"], default="plan")
     parser.add_argument("--resources", nargs="+", type=int)
+    parser.add_argument("--priority", nargs="+", type=int,
+                        help="Restore these selected actors first, then shorter direction sets")
     parser.add_argument("--directions", nargs="+", type=int)
     parser.add_argument("--width", type=int, default=2560)
     parser.add_argument("--height", type=int, default=1440)
@@ -33,6 +35,13 @@ def main():
         if set(args.resources) - known:
             parser.error(f"No runtime actor layout for {sorted(set(args.resources)-known)}")
         layouts = [layout for layout in layouts if layout["image_id"] in args.resources]
+    if args.priority:
+        selected = {layout["image_id"] for layout in layouts}
+        if set(args.priority) - selected:
+            parser.error("Priority actors must be part of the selected resources")
+        priority = {resource_id: index for index, resource_id in enumerate(args.priority)}
+        layouts.sort(key=lambda layout: (priority.get(layout['image_id'], len(priority)),
+                                         layout['rows'], layout['image_id']))
     args.out.mkdir(parents=True, exist_ok=True)
     plan = dict(
         format="h1-actor-temporal-plan",
