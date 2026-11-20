@@ -34,6 +34,8 @@ cd build
 
 当前 [2K 补齐版](docs/hd-completion.md) 已接入 446 张图集：原有 397 张场景图集、男女主角和一种敌人、[28 套城镇／剧情 NPC 及 18 套独立阴影](docs/npc-assets.md)。菜单沿用原雕花和文字的 SeedVR 超分，实际行走路线中的 168 张去重地表帧重新使用原图 SeedVR 恢复。可编辑母版保存在 `assets/mission-hd-scene/`；排序下标导致人物和建筑消失的问题也已修复。
 
+图中两种模糊树木 1007、1036 已替换为用户确认的 [FLUX.2 Klein Tile、BiRefNet 与分区 Color Match 母版](docs/tree-detail.md)，并在 Windows 的两个对应场景中验证。此次仅更新这两种树及其地图实例，其他树种未全量采用该流程。
+
 ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。[视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md) 已完成 31 套身体图集的 129 张朝向动作表、1,419 个原始姿势槽并接入游戏；NPC 完整性检查覆盖全部 28 套，男主八方向走路已在 Windows 中实际验证。其余 74 套敌人和部分 UI、柔光、字体仍保留原图。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。
 
 如需从另一份本地原始输入重新准备资源，可选执行：
