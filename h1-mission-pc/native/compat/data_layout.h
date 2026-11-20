@@ -1443,6 +1443,8 @@
 #define k_ui_character_data_44 (*(short *)0x83c6ab50u)
 #define k_ui_character_data_45 (*(short *)0x83c6ab52u)
 #define k_ui_character_data_46 (*(uint8_t *)0x83c6ab54u)
+/* 等级数值的打包 int16 x/y；x=256，不能读取旧符号的单字节视图。 */
+#define k_ui_character_level_position (*(const uint32_t *)0x83c6ab54u)
 #define k_ui_character_data_47 (*(short *)0x83c6ab58u)
 #define k_ui_character_data_48 (*(short *)0x83c6ab5au)
 #define k_ui_character_data_49 (*(short *)0x83c6ab5cu)

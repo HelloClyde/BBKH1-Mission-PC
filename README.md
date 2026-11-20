@@ -2,7 +2,7 @@
 
 H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用 C 函数**：没有 MIPS 指令执行器、寄存器数组、PC 调度循环，也不加载 `mission.bin`。此前保留 CPU 状态的静态翻译版移到了 `h1-mission-pc/legacy/`，默认不编译。
 
-当前使用 Windows 原生 32 位程序保存原游戏的 32 位数据结构，可在 Windows x64 上运行。源码按玩法、界面、资源、脚本和平台等职责划分为 55 个模块，602 个游戏及运行库函数已使用职责名称并添加注释。角色关键字段使用结构体，原数据布局兼容层仍保留。模块索引见 [源码结构](docs/source-layout.md)，来源和验证边界见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
+当前使用 Windows 原生 32 位程序保存原游戏的 32 位数据结构，可在 Windows x64 上运行。游戏及数学运行库源码按玩法、界面、资源和脚本等职责划分为 56 个模块，维护的函数均使用职责名称并添加注释；SDL 平台另有独立模块。角色关键字段使用结构体，原数据布局兼容层仍保留。模块索引见 [源码结构](docs/source-layout.md)，来源和验证边界见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
 
 ## 快速开始
 
@@ -32,11 +32,11 @@ cd build
 
 界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
 
-当前 [2K 补齐版](docs/hd-completion.md) 已接入 446 张图集：原有 397 张场景图集、男女主角和一种敌人、[28 套城镇／剧情 NPC 及 18 套独立阴影](docs/npc-assets.md)。菜单沿用原雕花和文字的 SeedVR 超分，实际行走路线中的 168 张去重地表帧重新使用原图 SeedVR 恢复。可编辑母版保存在 `assets/mission-hd-scene/`；排序下标导致人物和建筑消失的问题也已修复。
+当前 [2K 补齐版](docs/hd-completion.md) 已接入 446 张图集：原有 397 张场景图集、男女主角和一种敌人、[28 套城镇／剧情 NPC 及 18 套独立阴影](docs/npc-assets.md)。退出菜单沿用原雕花和文字的 SeedVR 超分。后续 [地表与界面精修](docs/surface-ui-detail.md) 统一处理城镇地表的 450 张去重帧及 21 张原重采样 UI，并为动态文字加入按画布分辨率绘制的 C 字体。可编辑母版保存在 `assets/mission-hd-scene/`；排序下标导致人物和建筑消失的问题也已修复。
 
 图中两种模糊树木 1007、1036 已替换为用户确认的 [FLUX.2 Klein Tile、BiRefNet 与分区 Color Match 母版](docs/tree-detail.md)，并在 Windows 的两个对应场景中验证。此次仅更新这两种树及其地图实例，其他树种未全量采用该流程。
 
-ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。[视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md) 已完成 31 套身体图集的 129 张朝向动作表、1,419 个原始姿势槽并接入游戏；NPC 完整性检查覆盖全部 28 套，男主八方向走路已在 Windows 中实际验证。其余 74 套敌人和部分 UI、柔光、字体仍保留原图。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。
+ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。[视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md) 已完成 31 套身体图集的 129 张朝向动作表、1,419 个原始姿势槽并接入游戏；NPC 完整性检查覆盖全部 28 套，男主八方向走路已在 Windows 中实际验证。其余 74 套敌人、部分技能图标和柔光仍保留原图或原形状重采样。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。
 
 如需从另一份本地原始输入重新准备资源，可选执行：
 
@@ -65,6 +65,7 @@ python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
 | Python 3.10+ / Pillow 12.3.0 | 构建与素材解包/打包；Pillow 仅用于 PNG 工具，运行游戏不需要 |
 | `assets/mission/` | 随私有仓库保存的解包素材和字库；构建时生成运行资源包 |
 | `h1-sdl-runtime/` | 本仓库内固定的平台源码 |
+| stb_truetype 1.26 / Noto Sans CJK SC 2.004 | 随仓库固定的 C 字体光栅化和高清中文字形；字库按 OFL-1.1 提供，版本与 SHA 见 `assets/fonts/source-identity.json` |
 
 本项目不链接 H1 或 9588 BDA SDK。接口研究参考 [H1 BDA SDK](https://github.com/MrDefinition1999/bbk-h1-bda-sdk) 的 `77da3fc964831e373ab98a46644f2766b6c867b1`，不是构建依赖。
 

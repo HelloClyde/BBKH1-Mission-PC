@@ -1,5 +1,6 @@
 #include "platform/runtime.h"
 #include "platform/bitmap.h"
+#include "platform/fonts.h"
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
@@ -124,6 +125,12 @@ static void draw_gbk_text(SdlGameRuntime *runtime, int x, int y, uint32_t text_a
         font_gbk16 = fopen("data/cjk16.bin", "rb");
     for (unsigned lead_byte = native_read_u8(runtime, text_address); lead_byte;
          lead_byte = native_read_u8(runtime, text_address)) {
+        unsigned trail_byte = lead_byte >= 128 ? native_read_u8(runtime, text_address + 1) : 0;
+        if (sdl_font_draw_glyph(runtime, x, y, lead_byte, trail_byte, transparent)) {
+            text_address += lead_byte >= 128 ? 2 : 1;
+            x += lead_byte >= 128 ? runtime->font_height : runtime->font_height / 2;
+            continue;
+        }
         unsigned height = runtime->font_height, width = height / 2, stride = (width + 7) / 8;
         uint8_t glyph[72] = {0};
         if (lead_byte >= 128) {

@@ -1,0 +1,220 @@
+{
+  "prompt_id": "030a58d1-35ca-4673-b020-af00514f573a",
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_mission_surface/acd98fd10e8949eae67c8e5a96e55c4a19c5bea7afae79b870372d7c98d2349c.png"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "Refine this exact cropped region of a continuous isometric RPG ground surface. Preserve every stone slab outline, all existing stone joint paths, slab sizes, positions, ground boundaries, grass patches, camera angle and layout exactly. Recover crisp natural stone grain, fine small pores, subtle existing cracks and short dry grass blades. Keep the original pale neutral gray-beige stone, muted light beige soil and natural green grass colors. Neutral lighting, original material appearance. No new stones, no new paths, no objects, no plants beyond the existing grass, no perspective changes, no warm color grading, no painterly blur, no grid pattern, no baked-in tile outlines, no borders or text. This is only a crop of a larger continuous surface; keep all structures fixed at their original positions. Photorealistic weathered stone surfaces with natural fine granular texture. No ink outlines, no drawn contour lines, no illustration, no stylized paving, no added long cracks in bare soil."
+      }
+    },
+    "7": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "31",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1920,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "8": {
+      "class_type": "SplitImageToTileList",
+      "inputs": {
+        "image": [
+          "7",
+          0
+        ],
+        "tile_width": 1024,
+        "tile_height": 1024,
+        "overlap": 128
+      }
+    },
+    "9": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "8",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "6",
+          0
+        ],
+        "latent": [
+          "9",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "conditioning": [
+          "10",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "13": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "14": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 8,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "15": {
+      "class_type": "SplitSigmasDenoise",
+      "inputs": {
+        "sigmas": [
+          "14",
+          0
+        ],
+        "denoise": 0.75
+      }
+    },
+    "16": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "12",
+          0
+        ],
+        "guider": [
+          "11",
+          0
+        ],
+        "sampler": [
+          "13",
+          0
+        ],
+        "sigmas": [
+          "15",
+          1
+        ],
+        "latent_image": [
+          "9",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "16",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "18": {
+      "class_type": "ImageMergeTileList",
+      "inputs": {
+        "image_list": [
+          "17",
+          0
+        ],
+        "final_width": 1920,
+        "final_height": 1024,
+        "overlap": 128
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "18",
+          0
+        ],
+        "filename_prefix": "h1_mission_surface/map-00742-patch-004"
+      }
+    },
+    "30": {
+      "class_type": "UpscaleModelLoader",
+      "inputs": {
+        "model_name": "RealESRGAN_x4plus.safetensors"
+      }
+    },
+    "31": {
+      "class_type": "ImageUpscaleWithModel",
+      "inputs": {
+        "upscale_model": [
+          "30",
+          0
+        ],
+        "image": [
+          "2",
+          0
+        ]
+      }
+    }
+  },
+  "submitted": 1795166125.50226,
+  "status": "complete",
+  "input_sha256": "acd98fd10e8949eae67c8e5a96e55c4a19c5bea7afae79b870372d7c98d2349c",
+  "seconds": 16.035,
+  "output_sha256": "c7b21cf392ce900d01f987b0d58ec224c114975a36b9559c271e5e99c1929335"
+}

@@ -11,6 +11,7 @@ typedef struct SdlGameRuntime {
     H1Pc *host;
     DisplaySettings display;
     struct TextureState *textures;
+    struct FontState *fonts;
     uint32_t *legacy_pixels;
     FILE *open_files[64];
     FILE *trace_log;

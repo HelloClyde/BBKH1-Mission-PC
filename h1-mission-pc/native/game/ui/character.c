@@ -2,6 +2,7 @@
  * ui/character：按职责组织的原生 C 实现。
  */
 #include "game/ui/character.h"
+#include "game/ui/character_numbers.h"
 #include "compat/data_layout.h"
 #include "game/character/actor_record.h"
 #include "game/audio/playback.h"
@@ -650,12 +651,7 @@ uint32_t character_dialog_run(int actor_address)
                                         digit_resource, k_ui_inventory_data_6,
                                         (uint32_t)k_ui_inventory_data_7, '\a', '\x01', '\0',
                                         canvas_next);
-                        hud_draw_number(k_ui_character_data_30 + (short)k_ui_character_data_46,
-                                        k_ui_character_data_31 + FIELD2(k_ui_character_data_46, 2),
-                                        (uint32_t)actor_record(actor_address)->level,
-                                        digit_resource, k_ui_inventory_data_6,
-                                        (uint32_t)k_ui_inventory_data_7, '\a', '\x01', '\0',
-                                        canvas_next);
+                        character_draw_level_number(actor_address, digit_resource, canvas_next);
                         hud_draw_number(k_ui_character_data_30 + k_ui_character_data_47,
                                         k_ui_character_data_31 + k_ui_character_data_48,
                                         actor_record(actor_address)->experience, digit_resource,

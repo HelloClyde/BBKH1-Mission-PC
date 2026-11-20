@@ -1,0 +1,220 @@
+{
+  "prompt_id": "c4f6afff-8f8c-4011-a234-314cddf19e83",
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_mission_surface/bb238adaccfd8fe262c9a8f95c3bc8d62da03091a36d7cda0f8e7e3c8acaf2b5.png"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "Restore this exact original RPG user interface artwork at high resolution. Preserve the original interface layout, every border, slot, portrait, button, icon and their positions exactly. Preserve the identity, face and hairstyle in the portrait. Refine the existing fine antique gold filigree, sharp engraved gold edges and clear material texture. Keep the original dark brown, muted antique gold, blue and red colors. All text has been deliberately removed for accurate separate font rendering; keep those areas blank, do not write any letters or numbers. Preserve existing pictogram icons exactly. All white empty areas are background and must stay pure white and empty. No new panels, extra decorations, new elements, redesign, shifted buttons, zoom, glow or painterly blur. This may be a narrow partial interface strip, not a complete new interface."
+      }
+    },
+    "7": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "31",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1808,
+        "height": 1232,
+        "crop": "disabled"
+      }
+    },
+    "8": {
+      "class_type": "SplitImageToTileList",
+      "inputs": {
+        "image": [
+          "7",
+          0
+        ],
+        "tile_width": 1024,
+        "tile_height": 1024,
+        "overlap": 128
+      }
+    },
+    "9": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "8",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "6",
+          0
+        ],
+        "latent": [
+          "9",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "conditioning": [
+          "10",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "13": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "14": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 8,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "15": {
+      "class_type": "SplitSigmasDenoise",
+      "inputs": {
+        "sigmas": [
+          "14",
+          0
+        ],
+        "denoise": 0.5
+      }
+    },
+    "16": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "12",
+          0
+        ],
+        "guider": [
+          "11",
+          0
+        ],
+        "sampler": [
+          "13",
+          0
+        ],
+        "sigmas": [
+          "15",
+          1
+        ],
+        "latent_image": [
+          "9",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "16",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "18": {
+      "class_type": "ImageMergeTileList",
+      "inputs": {
+        "image_list": [
+          "17",
+          0
+        ],
+        "final_width": 1808,
+        "final_height": 1232,
+        "overlap": 128
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "18",
+          0
+        ],
+        "filename_prefix": "h1_mission_surface/ui-00038"
+      }
+    },
+    "30": {
+      "class_type": "UpscaleModelLoader",
+      "inputs": {
+        "model_name": "RealESRGAN_x4plus.safetensors"
+      }
+    },
+    "31": {
+      "class_type": "ImageUpscaleWithModel",
+      "inputs": {
+        "upscale_model": [
+          "30",
+          0
+        ],
+        "image": [
+          "2",
+          0
+        ]
+      }
+    }
+  },
+  "submitted": 1795167773.6938977,
+  "status": "complete",
+  "input_sha256": "bb238adaccfd8fe262c9a8f95c3bc8d62da03091a36d7cda0f8e7e3c8acaf2b5",
+  "seconds": 342.354,
+  "output_sha256": "5ace058a3abadacee47ff10745ad27096556d388e3169e5663cf3e3bc3114dff"
+}

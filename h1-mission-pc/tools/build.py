@@ -34,6 +34,7 @@ if os.name=='nt':
 subprocess.run(args,check=True)
 subprocess.run([a.cmake,'--build',str(a.build),'--target','h1_mission','-j',a.jobs],check=True)
 target=a.build/'data';target.mkdir(exist_ok=True)
+shutil.copytree(ROOT.parent/'assets/fonts',target/'fonts',dirs_exist_ok=True)
 if a.data:
     for name in ['DataLib.dat','DataLibIndex.dat','LyxzConfigInf.txt','HZK_LIB.BIN','ascii.bin','cjk16.bin']:
         source=a.data/name

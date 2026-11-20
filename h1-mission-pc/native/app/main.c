@@ -2,6 +2,7 @@
 #include "compat/data_layout.h"
 #include "platform/runtime.h"
 #include "platform/textures.h"
+#include "platform/fonts.h"
 
 #include <SDL.h>
 #include <stdlib.h>
@@ -60,6 +61,7 @@ static void shutdown_runtime(SdlGameRuntime *runtime)
 {
     sdl_audio_shutdown(runtime);
     sdl_textures_shutdown(runtime);
+    sdl_fonts_shutdown(runtime);
     free(runtime->legacy_pixels);
     if (runtime->trace_log)
         fclose(runtime->trace_log);

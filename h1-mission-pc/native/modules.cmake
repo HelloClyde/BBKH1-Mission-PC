@@ -30,6 +30,7 @@ set(MISSION_GAME_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/game/skills/effects.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/skills/learning.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/character.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/character_numbers.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/character_creation.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/dialogs.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/hud.c

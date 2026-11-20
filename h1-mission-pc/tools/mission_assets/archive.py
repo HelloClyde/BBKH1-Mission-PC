@@ -332,6 +332,9 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
             if target.exists() and target.suffix == ".txt":
                 continue
             shutil.copy2(asset_path(root, support["path"]), target)
+        font_assets = root.parent / "fonts"
+        if font_assets.is_dir():
+            shutil.copytree(font_assets, destination / "fonts", dirs_exist_ok=True)
         write_json(destination / "asset-build.json", report)
         return report
     finally:
