@@ -4,10 +4,13 @@
 
 | 唯一帧数 | 实际处理 |
 | ---: | --- |
-| 1,848 | 已缓存 SeedVR RGB + 新推理的 BiRefNet alpha |
-| 2 | 已确认的 FLUX.2 Klein Tile 树木、新 BiRefNet 遮罩与原图配色 Color Match |
+| 1,820 | 已缓存 SeedVR RGB + 新推理的 BiRefNet alpha |
+| 27 | 新增 FLUX.2 Klein 空间 Tile 树木、新整图／分块 BiRefNet 遮罩与原图配色 |
+| 2 | 逐字节保留的原先已确认 Tile 树木 1007、1036 |
+| 1 | 同几何树木配色变体复用已确认 Tile RGB／新 alpha，再匹配自己的原配色 |
+| 2 | 树石组合：新推理的保形结构和 alpha，融合限定的 Tile 亮度细节，再匹配原配色 |
 | 450 | 实际地图邻接上下文，RealESRGAN 保形结构 + FLUX.2 有界亮度细节 + 原图配色 + 固定地形几何 alpha |
-| 36 | SeedVR 不透明 RGB |
+| 35 | SeedVR 不透明 RGB |
 | 85 | 原形状素材重采样 |
 | 17 | 原 UI 去字后 SeedVR、新白底 RGB 透明区、原配色与高清固定字 |
 | 2 | 两页传送书：完整原图含原字直接 SeedVR、新灰底 RGB 透明边缘；不去字、不贴字 |
@@ -17,7 +20,7 @@
 | 15 | 原柔光透明素材保留 |
 | 5 | 新抠图轮廓检查失败，原 RGBA 回退 |
 | 1 | 已评审的 GPT Image 水面投影素材 |
-| 3 | 先前已接受的原生 RGBA 静帧缓存 |
+| 2 | 先前已接受的原生 RGBA 静帧缓存 |
 
 `sources.json` 记录逐帧方法、轮廓交并比、面积比及作业 ID；`jobs/` 保存初始静态批次实际提交的 BiRefNet 图和输出哈希；`source-identity.json` 保存上游计划、源素材指纹及模型信息；`cached-reviews.json` 保留四个特殊缓存的先前检查。初始静态批次没有执行 Qwen；后续树木 1036 使用了 Qwen 中间图作白底参考，再经过 FLUX.2 Tile、新遮罩和校色。实际图见 `tree-jobs/`，原生 Qwen 中间图不是运行时替换素材。
 
@@ -43,6 +46,8 @@ python h1-mission-pc/tools/asset_tool.py pack --assets assets/mission `
 `.h1tx`、`.h1td` 为原始纹理产物，不入 Git。运行时逐格加载并回收缓存。PNG 母版可直接编辑，随后重新打包；详细运行、重建和验收见 [补齐版说明](../../docs/hd-completion.md) 与 [NPC 说明](../../docs/npc-assets.md)。
 
 两种树的实际模型图、白底输入、RGB、遮罩和校色前 RGBA 保存在 `tree-jobs/01007/`、`tree-jobs/01036/`。配色复现与实际游戏验收见 [树木替换说明](../../docs/tree-detail.md)。后续地表、UI、高清字体与实际 Windows 验收见 [地表与界面说明](../../docs/surface-ui-detail.md)。角色和阴影沿用原来的方法。
+
+树木家族随后补齐为 32 项，原先两项保留，新增 30 张母版。`tree-family-jobs/` 保存 29 个主要 RGB 作业及两张组合的额外细节来源，共 31 个本轮接受使用的独立 RGB 作业；1004 仅复用同几何结果再校色。新整图／分块遮罩和全部配色输入同时保留。两张树石组合保守融合细节，其增益小于其他直接 Tile 树木，不能据此声称每张图都有同等清晰度改善。流程、缓存复现与原地图检查边界见 [树木家族说明](../../docs/tree-family.md)，当前记录为 `tree-family-completion.json`；旧两树记录保留为历史。
 
 17 张 UI 的原图 SeedVR 重做、精确文字与实际 Windows 验收见 [UI 修正说明](../../docs/seedvr-ui.md)。旧 `ui-art-jobs/` 不代表当前运行效果。
 

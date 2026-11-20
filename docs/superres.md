@@ -1,5 +1,7 @@
 # ComfyUI 素材超分与 2K 运行
 
+当前新任务默认：普通 RGB 用 SeedVR，树木按 [完整树种清单的 Tile 链路](tree-family.md)；透明边缘从新 RGB 提取，角色动画保留顺序帧 SeedVR。策略在 `workflows/mission-restoration-policy.json`。下文保留历次试验，旧 Qwen／旧 alpha 回套不是默认入口；已确认素材和用户明确保留的 17 张 HUD 不因此自动覆盖。
+
 水面资源 407／图格 1 的旧 AI 结果被否定后，已补充 [GPT Image 连续水面与局部打包流程](../assets/materials/water/README.md)。它只替换 9 个同源水面槽，不将原图回退或局部预览算作全套高清完成。
 
 当前质量评估：RealESRGAN 候选因涂抹感停止；SeedVR2 改善了 RGB，但旧 Alpha 放大后套回无法贴合新轮廓。[Qwen Image 2.1 原生 RGBA](native-rgba.md) 改善了部分静图，逐帧人物发型和软光效不通过。动画现已接入 [视频 SeedVR 与 BiRefNet 新遮罩试验](temporal-assets.md)，按运行时角色与朝向组织共享动作上下文。**目前不是全量高清素材交付**。下方 SeedVR2 数据保留为历史对照。

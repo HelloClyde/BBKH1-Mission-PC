@@ -34,7 +34,7 @@ cd build
 
 当前 [2K 补齐版](docs/hd-completion.md) 已接入 446 张图集：原有 397 张场景图集、男女主角和一种敌人、[28 套城镇／剧情 NPC 及 18 套独立阴影](docs/npc-assets.md)。退出菜单沿用原雕花和文字的 SeedVR 超分。后续 [地表与界面精修](docs/surface-ui-detail.md) 统一处理城镇地表的 450 张去重帧及 21 张原重采样 UI，并为动态文字加入按画布分辨率绘制的 C 字体。可编辑母版保存在 `assets/mission-hd-scene/`；排序下标导致人物和建筑消失的问题也已修复。后续 [连续地表修正](docs/terrain-surfaces.md) 按真实地图世界坐标融合相邻草地和细缝，并加入记录过的 SeedVR 草地亮度细节；四项 2K Windows 场景已验收，其他地图尚未逐一实玩。 用户随后指出的 HUD 与面板走样，已由 [17 张原图 SeedVR UI](docs/seedvr-ui.md) 替换旧 FLUX 母版，并保留准确字体。
 
-图中两种模糊树木 1007、1036 已替换为用户确认的 [FLUX.2 Klein Tile、BiRefNet 与分区 Color Match 母版](docs/tree-detail.md)，并在 Windows 的两个对应场景中验证。此次仅更新这两种树及其地图实例，其他树种未全量采用该流程。
+树木与木本素材现按 [FLUX.2 Klein Tile、BiRefNet 与 Color Match 流程](docs/tree-family.md)补齐 32 项，覆盖阔叶、花树、秋叶、雪树、枯枝和棕榈，原先认可的 1007、1036 保留。同一素材的所有地图实例共用替换结果；其他新 RGB 超分任务默认 SeedVR。原地图绘制及离线变体的检查范围见说明。
 
 ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。[视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md) 已完成 31 套身体图集的 129 张朝向动作表、1,419 个原始姿势槽并接入游戏；NPC 完整性检查覆盖全部 28 套，男主八方向走路已在 Windows 中实际验证。其余 74 套敌人、部分技能图标和柔光仍保留原图或原形状重采样。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。
 

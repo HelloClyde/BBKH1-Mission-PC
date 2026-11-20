@@ -12,6 +12,7 @@ from mission_assets.seedvr import neutral_rgb
 from mission_assets.comfy_batch import IndependentBatchClient,atomic_json
 from mission_assets.hybrid_plan import atomic_png
 from mission_assets.ui_restore import label_regions
+from mission_assets.restoration_policy import rgb_engine
 
 
 def main():
@@ -39,7 +40,9 @@ def main():
         original.save(folder/'original.png');rgb.save(folder/'input.png')
         size=(resource['width'],resource['height'])
         print(f'SeedVR book {rid}: {original.size} -> {size}',flush=True)
-        outputs,job=client.run('seedvr',[rgb],size,folder/'job.json',steps=1)
+        engine=rgb_engine(rid)
+        if engine!='seedvr':raise ValueError('Tree assets use restore_tree_family.py')
+        outputs,job=client.run(engine,[rgb],size,folder/'job.json',steps=1)
         (folder/'rgb.png').write_bytes(outputs[0]);restored=Image.open(io.BytesIO(outputs[0])).convert('RGB')
         result=book_cutout(restored)
         path=out/'tiles'/(key+'.png');atomic_png(result,path)

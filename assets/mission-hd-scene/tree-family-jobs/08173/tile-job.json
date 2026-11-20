@@ -1,0 +1,242 @@
+{
+  "prompt_id": "a8647a31-9f9d-4f14-88b1-e35d585ee90a",
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_tree_family/6ed77d4128c5e5c1ded97241cbdbe555d0d3d97e6534b898aec5fbd1d435040a.png"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "Refine this exact local cropped region of the reference game tree on a uniform flat blue background RGB48,80,144. This is a detail-restoration edit, not a redesign or a new lighting setup.\n\nThe reference pixels are the only colour authority. Copy their hue, saturation, white balance, exposure, highlight colour and shadow colour. Preserve exactly the foliage, blossom, snow and wood colours in this reference. Never turn autumn foliage green, snow yellow, or blossoms into green leaves. Copy each bark region's local neutral balance directly from the reference: keep grey bark neutral, and keep any warmer patch only as warm as it is in the reference. Do not infer new bark colours from material names. In particular, do not make a branch redder, more orange or warmer merely because it is a branch. Preserve the original colour relationships between leaves, trunk and branches. No new warm cast, cinematic grade, season change, relighting or saturation boost.\n\nPreserve the crop framing, tree silhouette, trunk position, main branch paths, leaf-cluster positions and blue background gaps. Increase only fine detail: individual thin pine/fir needles and fine needle clusters, small twig edges and readable bark grain. Keep the reference's material colours while adding this detail. Do not zoom, recenter, add a new tree, add leaves to empty blue background gaps, change branch thickness or alter the composition.\n\nKeep every blue background area flat blue RGB48,80,144. No ground, added shadow, grey haze, halo, glowing rim, thick outline, painterly smearing, plastic gloss or speckled noise. Return the same local crop with more detail and the same palette.\n This is a snow-covered conifer. Preserve its needle-like foliage and original branch tiers. Absolutely no broad leaves, maple leaves or deciduous foliage. Keep snow on the existing needle clusters; do not add or remove snow."
+      }
+    },
+    "7": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "31",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 789,
+        "height": 1080,
+        "crop": "disabled"
+      }
+    },
+    "8": {
+      "class_type": "SplitImageToTileList",
+      "inputs": {
+        "image": [
+          "33",
+          0
+        ],
+        "tile_width": 1024,
+        "tile_height": 1024,
+        "overlap": 128
+      }
+    },
+    "9": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "8",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "6",
+          0
+        ],
+        "latent": [
+          "9",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "conditioning": [
+          "10",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "13": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "14": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "15": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      }
+    },
+    "16": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "12",
+          0
+        ],
+        "guider": [
+          "11",
+          0
+        ],
+        "sampler": [
+          "13",
+          0
+        ],
+        "sigmas": [
+          "14",
+          0
+        ],
+        "latent_image": [
+          "15",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "16",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "18": {
+      "class_type": "ImageMergeTileList",
+      "inputs": {
+        "image_list": [
+          "17",
+          0
+        ],
+        "final_width": 1024,
+        "final_height": 1080,
+        "overlap": 128
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "18",
+          0
+        ],
+        "filename_prefix": "h1_tree_family/8173"
+      }
+    },
+    "30": {
+      "class_type": "UpscaleModelLoader",
+      "inputs": {
+        "model_name": "RealESRGAN_x4plus.safetensors"
+      }
+    },
+    "31": {
+      "class_type": "ImageUpscaleWithModel",
+      "inputs": {
+        "upscale_model": [
+          "30",
+          0
+        ],
+        "image": [
+          "2",
+          0
+        ]
+      }
+    },
+    "32": {
+      "class_type": "EmptyImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1080,
+        "batch_size": 1,
+        "color": 3166352
+      }
+    },
+    "33": {
+      "class_type": "ImageCompositeMasked",
+      "inputs": {
+        "destination": [
+          "32",
+          0
+        ],
+        "source": [
+          "7",
+          0
+        ],
+        "x": 117,
+        "y": 0,
+        "resize_source": false
+      }
+    }
+  },
+  "submitted": 1795193088.8300219,
+  "status": "complete",
+  "seconds": 26.05,
+  "output_sha256": "126f16961477a5eeca6d609d489cf854de9a182943531dd32ad952c624aca329"
+}

@@ -31,13 +31,23 @@ def main():
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--game", type=Path, required=True)
     parser.add_argument("--run-dir", type=Path, required=True)
-    parser.add_argument("--fixture", action="append", required=True, help="ID=private-save-path; repeat for each tree")
+    parser.add_argument("--fixture", action="append", default=[], help="ID=private-save-path; repeat for each tree")
+    parser.add_argument("--fixtures-json", type=Path, help="Recorded original-map fixtures from prepare_tree_fixtures.py")
     parser.add_argument("--desktop", action="store_true")
     args = parser.parse_args()
     fixtures = {}
     for item in args.fixture:
         resource_id, filename = item.split("=", 1)
         fixtures[int(resource_id)] = Path(filename).resolve()
+    if args.fixtures_json:
+        records = json.loads(args.fixtures_json.read_text(encoding="utf-8"))
+        for record in records["fixtures"]:
+            fixture = args.fixtures_json.parent/record["fixture"]
+            if file_sha256(fixture) != record["sha256"]:
+                parser.error("Private fixture changed")
+            fixtures[record["resource_id"]] = fixture.resolve()
+    if not fixtures:
+        parser.error("Provide explicit private fixtures or --fixtures-json")
     game, output = args.game.resolve(), args.run_dir.resolve()
     if output == game or output.is_relative_to(game):
         parser.error("Use a new isolated directory outside the source game")
@@ -66,8 +76,12 @@ def main():
                 os.link(source, output/"data"/source.name)
     for source in (game/"data/textures").glob("*.h1tx"):
         os.link(source, output/"data/textures"/source.name)
+    for folder in ['fonts','terrain']:
+        if (game/'data'/folder).is_dir():shutil.copytree(game/'data'/folder,output/'data'/folder)
     textures = []
-    for resource_id in fixtures:
+    # Stage the entire selected candidate, including source variants with no map
+    # instance. Every scene therefore uses the final neighbouring trees as well.
+    for resource_id in resources:
         resource = resources[resource_id]
         temporary = output/f"{resource_id:05d}.h1tx.new"
         with temporary.open("wb") as stream:
@@ -78,16 +92,20 @@ def main():
         texture = dict(resource_id=resource_id, bytes=expected, sha256=file_sha256(temporary),
                        physical=[resource["width"], resource["height"]])
         textures.append(texture)
-        temporary.replace(output/"data/textures"/f"{resource_id:05d}.h1tx")
+        target = output/"data/textures"/f"{resource_id:05d}.h1tx"
+        if target.exists() and file_sha256(target) == texture["sha256"]:
+            temporary.unlink()
+        else:
+            temporary.replace(target)
     tests = Path(__file__).resolve().parents[1]/"tests"
-    (output/"load.txt").write_text((tests/"load.txt").read_text(encoding="utf-8"), encoding="utf-8")
+    (output/"load.txt").write_text('700 81 1\n900 81 0\n1400 40 1\n1600 40 0\n2200 40 1\n2400 40 0\n', encoding="utf-8")
     environment = dict(os.environ, SDL_VIDEODRIVER="windows" if args.desktop else "dummy", SDL_AUDIODRIVER="dummy")
     results = []
     for resource_id, fixture in fixtures.items():
         shutil.copy2(fixture, output/"data/lyxz1.lysav")
         fixture_hash = file_sha256(fixture)
         name = f"tree-{resource_id}"
-        process = subprocess.run([str(output/"h1_mission.exe"), "3500", name+".bmp", "load.txt"],
+        process = subprocess.run([str(output/"h1_mission.exe"), "5000", name+".bmp", "load.txt"],
             cwd=output, env=environment, capture_output=True, text=True, timeout=40)
         log = process.stdout+process.stderr
         trace = (output/"native-trace.log").read_text(encoding="utf-8")
@@ -112,7 +130,8 @@ def main():
     atomic_json(output/"results.json", dict(executable_sha256=file_sha256(output/"h1_mission.exe"),
         profile_sha256=file_sha256(args.profile), video_driver=environment["SDL_VIDEODRIVER"],
         render=profile["render"], archives=archives, textures=textures, cases=results,
-        scope="Only selected tree resources/scenes; unchanged native checks and other game scenarios are reused"))
+        offline_only_resources=sorted(set(resources)-set(fixtures)),
+        scope="Selected original-map static render cases; unreferenced variants packed but offline only; unchanged native checks reused"))
 
 
 if __name__ == "__main__":
