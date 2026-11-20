@@ -10,7 +10,7 @@
 | 36 | SeedVR 不透明 RGB |
 | 85 | 原形状素材重采样 |
 | 17 | 原 UI 去字后 SeedVR、新白底 RGB 透明区、原配色与高清固定字 |
-| 2 | 两页传送书：原纸面去字后 SeedVR、新灰底 RGB 透明边缘、原配色与真实字体排字 |
+| 2 | 两页传送书：完整原图含原字直接 SeedVR、新灰底 RGB 透明边缘；不去字、不贴字 |
 | 1 | 原结尾的 14 行文字按原内容及行区域重新排字 |
 | 1 | 原三层倒角物品框的代码抗锯齿重绘，中心透明 |
 | 2 | 原款退出菜单的 SeedVR RGB，保留原雕花和文字 |
@@ -25,7 +25,7 @@
 
 `ground-context-jobs/`、`ground-init-jobs/` 保存后续 48 个实际地图邻接上下文的工作流与 RGB；最终地表以保形 CNN 结果为结构，仅融合有界的 FLUX 亮度细节。`ui-art-jobs/` 保存首轮 19 个 UI 精修作业；小框 61 的错误生成图未收录，拒绝原因在 `ui-rejected-trials.json`。`surface-completion.json` 记录 471 张母版对 31 张图集、2,601 个引用槽的覆盖，以及原图格和已接受树木、菜单、水面的保护哈希。模型身份在 `surface-model-identity.json`。
 
-其中书页 45/46 的首轮 FLUX 纸面和旧字轮廓随后被用户否定，已由 `book-jobs/` 中的原图 SeedVR 链路和真实字体替换。`ui-art-jobs/` 的这两份图仅保留为历史对照，当前方法以 `sources.json`、`book-completion.json` 为准；这 17 张 UI 随后也已被用户否定，当前已全部由原图 SeedVR 链路覆盖；实际输入、RGB 和图在 `seedvr-ui-jobs/`，接受及拒绝记录见 `seedvr-ui-completion.json`、`seedvr-ui-rejected-trials.json`。两页已在原游戏传送点实际打开并翻页，见 [书页修正说明](../../docs/book-ui.md)。
+其中书页 45/46 的首轮 FLUX 纸面和旧字轮廓随后被用户否定，先由 `book-jobs/` 的纸面 SeedVR 与真实字体替换，随后按用户最终要求改为 `book-direct-jobs/` 的完整原图直接 SeedVR，不再去字或贴字。`ui-art-jobs/` 的这两份图仅保留为历史对照，当前方法以 `sources.json`、`book-completion.json` 为准；这 17 张 UI 随后也已被用户否定，当前已全部由原图 SeedVR 链路覆盖；实际输入、RGB 和图在 `seedvr-ui-jobs/`，接受及拒绝记录见 `seedvr-ui-completion.json`、`seedvr-ui-rejected-trials.json`。两页已在原游戏传送点实际打开并翻页，见 [书页修正说明](../../docs/book-ui.md)。
 
 初始生成 RGB 使用新推理的 alpha。源 alpha 用于输入合成、矩形放置、配色采样和离线比较；新 UI 还使用原内部布局种子辅助新 RGB 白底连通区提取，固定地形则直接使用几何 alpha，不把旧 mask 放大套回生成图。初始批次以 IoU < 0.7 或面积比不在 0.65～1.5 时联合保留原 RGBA；这种粗筛不能代替视觉检查，对细碎树叶也不够严格。树木后续采用整图／分块 BiRefNet 和新 RGB 白底边缘校正，见 `tree-completion.json`。Color Match 保留这份新 alpha 的每个字节。
 
@@ -45,3 +45,5 @@ python h1-mission-pc/tools/asset_tool.py pack --assets assets/mission `
 两种树的实际模型图、白底输入、RGB、遮罩和校色前 RGBA 保存在 `tree-jobs/01007/`、`tree-jobs/01036/`。配色复现与实际游戏验收见 [树木替换说明](../../docs/tree-detail.md)。后续地表、UI、高清字体与实际 Windows 验收见 [地表与界面说明](../../docs/surface-ui-detail.md)。角色和阴影沿用原来的方法。
 
 17 张 UI 的原图 SeedVR 重做、精确文字与实际 Windows 验收见 [UI 修正说明](../../docs/seedvr-ui.md)。旧 `ui-art-jobs/` 不代表当前运行效果。
+
+传送书45/46当前保留原卷角与原字，完整原图直接SeedVR，详见 [直接超分说明](../../docs/book-ui.md)。`book-jobs/`仅保留上一轮去字后贴字的历史；当前输入在`book-direct-jobs/`。
