@@ -62,3 +62,5 @@ python h1-mission-pc/tools/verify_display.py --build build --run-dir build/displ
 以下是配置为 1280×720 的实际游戏画布截图，使用的仍是原美术素材：
 
 ![1280×720 实际游戏画布](screenshots/display-city.png)
+
+新版 2K 地表另使用 `data/terrain/grass-detail.h1td`：按独立的世界逻辑坐标生成 6 倍密度地表缓存，再映射到配置画布。画布、窗口及逻辑坐标仍分别配置；缺少材质或图集不适用时沿用原绘制。此缓存不改变角色、建筑、UI 的资源尺寸，详见 [连续地表修正](terrain-surfaces.md)。

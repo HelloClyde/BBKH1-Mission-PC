@@ -10,6 +10,8 @@
 #include "game/world/map_loading.h"
 #include "game/world/npcs.h"
 #include "game/world/render_order.h"
+#include "platform/runtime.h"
+#include "platform/terrain.h"
 
 static uint32_t player_draw_transition_effect(void);
 static uint32_t world_draw_entities(void);
@@ -377,6 +379,14 @@ static uint32_t map_draw_objects(short viewport_x, short viewport_y)
  */
 static uint32_t map_sync_viewport(void)
 {
+    /* 连续地表只替换背景合成；实体排序、原地图格和脚本仍使用原游戏流程。 */
+    if (sdl_terrain_draw(&g_sdl_runtime, FIELD2(g_core_lifecycle_state_part, 2),
+                         g_camera_x, g_camera_y, FIELD2(g_map_dimensions_word, 2), g_map_rows,
+                         (const uint32_t *)(uintptr_t)g_map_tiles, g_scene_canvas)) {
+        g_previous_camera_x = g_camera_x;
+        g_previous_camera_y = g_camera_y;
+        return (uint32_t)g_camera_x;
+    }
     /* 共用存储保持原输出记录的重叠字段与字节偏移。 */
     union {
         _Alignas(16) uint8_t storage[48];

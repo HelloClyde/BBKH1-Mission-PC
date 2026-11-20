@@ -12,6 +12,7 @@ typedef struct SdlGameRuntime {
     DisplaySettings display;
     struct TextureState *textures;
     struct FontState *fonts;
+    struct TerrainState *terrain;
     uint32_t *legacy_pixels;
     FILE *open_files[64];
     FILE *trace_log;

@@ -335,6 +335,14 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
         font_assets = root.parent / "fonts"
         if font_assets.is_dir():
             shutil.copytree(font_assets, destination / "fonts", dirs_exist_ok=True)
+        ground = None
+        if profile_path:
+            from .ground_detail import pack_ground_detail
+            ground = pack_ground_detail(Path(profile_path).resolve().parent / "ground-detail", destination / "terrain")
+            if ground is not None:
+                report["ground_detail"] = ground
+        if ground is None:
+            (destination / "terrain" / "grass-detail.h1td").unlink(missing_ok=True)
         write_json(destination / "asset-build.json", report)
         return report
     finally:

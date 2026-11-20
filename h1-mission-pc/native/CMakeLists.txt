@@ -8,7 +8,7 @@ add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
     platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
-    platform/ui_digits.c platform/fonts.c)
+    platform/ui_digits.c platform/fonts.c platform/terrain.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
@@ -30,6 +30,11 @@ add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
 add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_directory "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts" "$<TARGET_FILE_DIR:h1_mission>/data/fonts")
 if(BUILD_TESTING)
+    add_executable(h1_mission_terrain_probe ../tests/native_terrain.c)
+    target_link_libraries(h1_mission_terrain_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_terrain_probe PRIVATE SDL_MAIN_HANDLED)
+    add_test(NAME mission_terrain_surface COMMAND h1_mission_terrain_probe)
+    set_tests_properties(mission_terrain_surface PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 90)
     add_executable(h1_mission_ui_level_probe ../tests/native_ui_level.c game/ui/character_numbers.c compat/initial_data.c)
     target_include_directories(h1_mission_ui_level_probe PRIVATE .)
     target_link_options(h1_mission_ui_level_probe PRIVATE -Wl,--large-address-aware)

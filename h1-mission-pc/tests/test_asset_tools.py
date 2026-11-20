@@ -217,6 +217,22 @@ class ArchiveTests(unittest.TestCase):
         archive.pack(self.assets, self.output)
         self.assertFalse((self.output / "textures/00001.h1tx").exists())
 
+    def test_profile_packages_ground_material_and_legacy_rebuild_removes_it(self):
+        path, _ = self.create_profile()
+        directory = path.parent / 'ground-detail'
+        directory.mkdir()
+        metadata = dict(format='h1-seedvr-ground-detail', version=1, width=2, height=1,
+                        logical_size=[360, 192], detail_png='grass-detail.png')
+        (directory / 'material.json').write_text(json.dumps(metadata), encoding='utf-8')
+        Image.frombytes('I;16', (2, 1), struct.pack('<2H', 32768, 33024)).save(directory / 'grass-detail.png')
+        report = archive.pack(self.assets, self.output, profile_path=path)
+        material = self.output / 'terrain/grass-detail.h1td'
+        self.assertEqual(struct.unpack('<2h', material.read_bytes()[28:]), (0, 256))
+        self.assertEqual(report['ground_detail']['logical_size'], [360, 192])
+        self.assertTrue(report['original_data_matches'])
+        archive.pack(self.assets, self.output)
+        self.assertFalse(material.exists())
+
     def test_profile_rejects_source_drift_and_path_escape(self):
         path, profile = self.create_profile()
         profile["source_sha256"] = "invalid"

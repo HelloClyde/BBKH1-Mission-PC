@@ -38,6 +38,8 @@ python h1-mission-pc/tools/asset_tool.py pack --assets assets/mission `
   --profile assets/mission-hd-scene/profile.json --out build/scene-data
 ```
 
-`.h1tx` 为原始纹理产物，不入 Git。运行时逐格加载并回收缓存。PNG 母版可直接编辑，随后重新打包；详细运行、重建和验收见 [补齐版说明](../../docs/hd-completion.md) 与 [NPC 说明](../../docs/npc-assets.md)。
+`ground-detail/` 另保存可编辑的 16 位草地细节 PNG、真实 SeedVR 输入／RGB／作业图及来源记录。新版 C 地表按世界坐标连续合成，避免逐菱形超分产生的色差和接缝；回包会自动生成额外约 4 MB 的 `terrain/grass-detail.h1td`。这份材质仅提供草地高频亮度，不改变上表 450 张母版的方法和计数。缺材质或不适用的图集自动沿用原绘制，详见 [连续地表](../../docs/terrain-surfaces.md)。
+
+`.h1tx`、`.h1td` 为原始纹理产物，不入 Git。运行时逐格加载并回收缓存。PNG 母版可直接编辑，随后重新打包；详细运行、重建和验收见 [补齐版说明](../../docs/hd-completion.md) 与 [NPC 说明](../../docs/npc-assets.md)。
 
 两种树的实际模型图、白底输入、RGB、遮罩和校色前 RGBA 保存在 `tree-jobs/01007/`、`tree-jobs/01036/`。配色复现与实际游戏验收见 [树木替换说明](../../docs/tree-detail.md)。后续地表、UI、高清字体与实际 Windows 验收见 [地表与界面说明](../../docs/surface-ui-detail.md)。角色和阴影沿用原来的方法。

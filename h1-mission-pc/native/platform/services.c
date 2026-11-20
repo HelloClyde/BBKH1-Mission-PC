@@ -83,6 +83,17 @@ void sdl_pump_events(SdlGameRuntime *runtime)
         runtime->quit_requested = 1;
     while (runtime->input_script && elapsed_ms >= runtime->input_time_ms) {
         if (runtime->input_scancode) {
+            /* Scripted tests represent input to this window even when desktop
+             * focus moves to another app between cases. Normal interactive
+             * input still follows the host's real focus-loss handling. */
+            if (runtime->input_pressed) {
+                SDL_Event focus_event;
+                SDL_zero(focus_event);
+                focus_event.type = SDL_WINDOWEVENT;
+                focus_event.window.windowID = SDL_GetWindowID(SDL_GetWindowFromID(1));
+                focus_event.window.event = SDL_WINDOWEVENT_FOCUS_GAINED;
+                SDL_PushEvent(&focus_event);
+            }
             SDL_Event key_event;
             SDL_zero(key_event);
             key_event.type = runtime->input_pressed ? SDL_KEYDOWN : SDL_KEYUP;
