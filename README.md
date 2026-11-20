@@ -32,7 +32,7 @@ cd build
 
 界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
 
-当前 [2K 补齐版](docs/hd-completion.md) 已接入 446 张图集：原有 397 张场景图集、男女主角和一种敌人、[28 套城镇／剧情 NPC 及 18 套独立阴影](docs/npc-assets.md)。退出菜单沿用原雕花和文字的 SeedVR 超分。后续 [地表与界面精修](docs/surface-ui-detail.md) 统一处理城镇地表的 450 张去重帧及 21 张原重采样 UI，并为动态文字加入按画布分辨率绘制的 C 字体。可编辑母版保存在 `assets/mission-hd-scene/`；排序下标导致人物和建筑消失的问题也已修复。后续 [连续地表修正](docs/terrain-surfaces.md) 按真实地图世界坐标融合相邻草地和细缝，并加入记录过的 SeedVR 草地亮度细节；四项 2K Windows 场景已验收，其他地图尚未逐一实玩。
+当前 [2K 补齐版](docs/hd-completion.md) 已接入 446 张图集：原有 397 张场景图集、男女主角和一种敌人、[28 套城镇／剧情 NPC 及 18 套独立阴影](docs/npc-assets.md)。退出菜单沿用原雕花和文字的 SeedVR 超分。后续 [地表与界面精修](docs/surface-ui-detail.md) 统一处理城镇地表的 450 张去重帧及 21 张原重采样 UI，并为动态文字加入按画布分辨率绘制的 C 字体。可编辑母版保存在 `assets/mission-hd-scene/`；排序下标导致人物和建筑消失的问题也已修复。后续 [连续地表修正](docs/terrain-surfaces.md) 按真实地图世界坐标融合相邻草地和细缝，并加入记录过的 SeedVR 草地亮度细节；四项 2K Windows 场景已验收，其他地图尚未逐一实玩。 用户随后指出的 HUD 与面板走样，已由 [17 张原图 SeedVR UI](docs/seedvr-ui.md) 替换旧 FLUX 母版，并保留准确字体。
 
 图中两种模糊树木 1007、1036 已替换为用户确认的 [FLUX.2 Klein Tile、BiRefNet 与分区 Color Match 母版](docs/tree-detail.md)，并在 Windows 的两个对应场景中验证。此次仅更新这两种树及其地图实例，其他树种未全量采用该流程。
 
