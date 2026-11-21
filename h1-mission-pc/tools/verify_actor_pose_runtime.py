@@ -78,13 +78,15 @@ def definition_for_layout(layout,definitions,assets,entries):
         raw=(assets/entry['editable']).read_bytes()
         if len(raw)<12:continue
         width,height,image_id=struct.unpack_from('<3H',raw,4)
-        if (width,height)!=(layout['frame_width'],layout['frame_height']):continue
         if not 3000<=image_id<4000:continue
         metadata=entries[image_id]['image']
         if metadata['width']//width!=layout['columns'] or metadata['height']//height!=layout['rows']:continue
-        compatible.append((abs(descriptor-layout['descriptor']),definition))
+        # Geometry comes from the explicitly selected appearance descriptor. Stats
+        # require the same animation format, not the same artwork pixel dimensions.
+        different_size=(width,height)!=(layout['frame_width'],layout['frame_height'])
+        compatible.append((different_size,abs(descriptor-layout['descriptor']),definition))
     if not compatible:raise ValueError('No compatible original monster definition for palette variant')
-    return min(compatible)[1]
+    return min(compatible)[2]
 
 
 def main():
