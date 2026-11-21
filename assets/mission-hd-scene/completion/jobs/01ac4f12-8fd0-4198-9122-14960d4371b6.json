@@ -1,0 +1,204 @@
+{
+  "identity": {
+    "engine": "seedvr",
+    "input_sha256": "3d0170c5878d52f92a3b2d8975e4ea608060ecbbe3287ab1f707fe3278e1f722",
+    "size": [
+      2052,
+      1395
+    ],
+    "frames": 1,
+    "steps": 1,
+    "prompt": "",
+    "graph_version": 1,
+    "output_order": [
+      0
+    ]
+  },
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "seedvr2_7b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_mission_hybrid/1155481048fd60881cddebc17f055edcdcfaba84f8408e7eba6d1e68ddeb7a19.png"
+      }
+    },
+    "3": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "20",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 2052,
+        "height": 1395,
+        "crop": "disabled"
+      }
+    },
+    "6": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    "7": {
+      "class_type": "SeedVR2Preprocess",
+      "inputs": {
+        "resized_images": [
+          "3",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "VAEEncodeTiled",
+      "inputs": {
+        "pixels": [
+          "7",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "9": {
+      "class_type": "SeedVR2Conditioning",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "vae_conditioning": [
+          "8",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "9",
+          0
+        ],
+        "negative": [
+          "9",
+          1
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 42,
+        "steps": 1,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "11": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "samples": [
+          "10",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "12": {
+      "class_type": "SeedVR2PostProcessing",
+      "inputs": {
+        "images": [
+          "11",
+          0
+        ],
+        "original_resized_images": [
+          "3",
+          0
+        ],
+        "color_correction_method": "lab"
+      }
+    },
+    "4": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "12",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 2052,
+        "height": 1395,
+        "crop": "disabled"
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "4",
+          0
+        ],
+        "filename_prefix": "h1_mission_hybrid/1155481048fd60881cddebc17f055edcdcfaba84f8408e7eba6d1e68ddeb7a19"
+      }
+    },
+    "20": {
+      "class_type": "RebatchImages",
+      "inputs": {
+        "images": [
+          "2",
+          0
+        ],
+        "batch_size": 1
+      }
+    }
+  },
+  "prompt_id": "01ac4f12-8fd0-4198-9122-14960d4371b6",
+  "submitted": 1795252462.932319,
+  "status": "complete",
+  "history_poll_seconds": 1,
+  "seconds": 4.014,
+  "server_files": [
+    {
+      "filename": "1155481048fd60881cddebc17f055edcdcfaba84f8408e7eba6d1e68ddeb7a19_00001_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 2052,
+        "height": 1395
+      }
+    }
+  ],
+  "output_sha256": [
+    "02965eaf22cff8750a328b174bd288ee5f9014df6c4abc3f1921ed6b07545eee"
+  ],
+  "output_mask_reapplied": false,
+  "source_mask_reapplied": false,
+  "new_mask_generated": false
+}

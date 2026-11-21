@@ -1,0 +1,216 @@
+{
+  "identity": {
+    "engine": "seedvr",
+    "input_sha256": "72f52c4a58d93bc7bc1412b1be075e8089665882add16f1bf73bd76af0c84f32",
+    "size": [
+      384,
+      678
+    ],
+    "frames": 2,
+    "steps": 1,
+    "prompt": "",
+    "graph_version": 1,
+    "output_order": [
+      0,
+      1
+    ]
+  },
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "seedvr2_7b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_mission_hybrid/651c7287399c76973333022b006ad51175e5f27b223cd28a3a5c8d57305c8f30.png"
+      }
+    },
+    "3": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "20",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 384,
+        "height": 678,
+        "crop": "disabled"
+      }
+    },
+    "6": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    "7": {
+      "class_type": "SeedVR2Preprocess",
+      "inputs": {
+        "resized_images": [
+          "3",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "VAEEncodeTiled",
+      "inputs": {
+        "pixels": [
+          "7",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "9": {
+      "class_type": "SeedVR2Conditioning",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "vae_conditioning": [
+          "8",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "9",
+          0
+        ],
+        "negative": [
+          "9",
+          1
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 42,
+        "steps": 1,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "11": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "samples": [
+          "10",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "12": {
+      "class_type": "SeedVR2PostProcessing",
+      "inputs": {
+        "images": [
+          "11",
+          0
+        ],
+        "original_resized_images": [
+          "3",
+          0
+        ],
+        "color_correction_method": "lab"
+      }
+    },
+    "4": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "12",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 384,
+        "height": 678,
+        "crop": "disabled"
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "4",
+          0
+        ],
+        "filename_prefix": "h1_mission_hybrid/651c7287399c76973333022b006ad51175e5f27b223cd28a3a5c8d57305c8f30"
+      }
+    },
+    "20": {
+      "class_type": "RebatchImages",
+      "inputs": {
+        "images": [
+          "2",
+          0
+        ],
+        "batch_size": 1
+      }
+    }
+  },
+  "prompt_id": "40664c47-b9c3-4a7e-8303-be00cecac807",
+  "submitted": 1795254675.53641,
+  "status": "complete",
+  "history_poll_seconds": 1,
+  "seconds": 3.211,
+  "server_files": [
+    {
+      "filename": "651c7287399c76973333022b006ad51175e5f27b223cd28a3a5c8d57305c8f30_00001_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 384,
+        "height": 678
+      }
+    },
+    {
+      "filename": "651c7287399c76973333022b006ad51175e5f27b223cd28a3a5c8d57305c8f30_00002_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 384,
+        "height": 678
+      }
+    }
+  ],
+  "output_sha256": [
+    "48c4f7a9e4a60aed40887bc8aa08aee4ded55e70932aa4a2c6baf5bc377e4331",
+    "7ede52b7459759b20f4b2f0767d15ce246e2a464e119dc427ea2245bca893b16"
+  ],
+  "output_mask_reapplied": false,
+  "source_mask_reapplied": false,
+  "new_mask_generated": false
+}

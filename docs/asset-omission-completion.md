@@ -1,0 +1,69 @@
+# 原图漏项补全
+
+本轮正在处理，模型完成与素材验收分开记录。原图共 1,233 张图像资源；原高清 profile 只有 446 张，其中部分阴影和光效仍是原图重采样。本轮计划补做 913 张资源，包括新增 786 张位图和重做已有 127 张。profile 之外的另一张是已改为原生 C 绘制的 17 号数字。原始 `assets/mission/` 保持不变。
+
+保留已确认的角色、Tile 树木、光明城世界地表、水面和 UI 母版。17 号白／金数字继续由原生 C 生成，不送模型；最终位图 profile 应覆盖其余 1,232 张资源。
+
+## 处理方式
+
+- 彩色角色按真实 type4 描述提取方向与动作，沿用顺序帧 SeedVR、每姿势四帧上下文及新 BiRefNet alpha。上下文帧不增加游戏帧数。
+- 纯轮廓阴影使用带白色留白的 SeedVR 光学图集；轮廓 IoU 小于 0.90 或面积比超出 0.90～1.10 时回退原顺序帧 SeedVR。已完成的序列结果不被图集覆盖。
+- 透明光效和文字贴图分别在黑、白底上运行 SeedVR，再从两张新 RGB 求透明度与前景色。原 alpha 仅用于模型输入、放置和质量检查，不放大贴回输出。原有文字不另贴新字体。
+- 静态人物头像使用一次中灰底 SeedVR RGB 加新 BiRefNet alpha，保留清晰的单个前景，避免把两个不同背景下生成的面部细节平均。彩色动作素材仍用上述顺序帧流程。
+- 不透明图直接 SeedVR。大于九百万输出像素的静态图分有上下文重叠的区域处理，按预乘 RGBA 融合。
+- 边界异常单独退回：例如 8114 号阴影曾生成画布边缘细线，增加 16 个逻辑像素的白色外部上下文后重做，画布和锚点不变。
+- 倒地帧的红色血迹有时会被语义抠图遗漏。`actor_mattes.py` 从 SeedVR 新 RGB 的红色前景和局部光学边缘补全这部分透明度，保留原始模型 RGB、BiRefNet 结果及旧候选；不读取原 alpha。
+
+`omission_edges.py` 用原图边缘仅作检查，区分新增细线与原来就有的细杆，不修改输出蒙版。透明静态图检测到异常后补充 16 个逻辑像素的外部背景上下文，重新运行 SeedVR；`repair_missing_asset_edges.py` 可以保留旧候选并重建已发现的异常。像素及模型记录改变后须重新看对应检查页，不复用旧图的验收。
+
+所有新 RGB 使用 `seedvr2_7b_int8_convrot.safetensors` 与 `seedvr2_ema_vae_fp16.safetensors`，一步 Euler、CFG1、Lab 校色及 tiled VAE。实际图、作业 ID 与输出校验值写入每资源记录，不以文件尺寸或插值算法名称冒充模型完成。
+
+## 可中断生成和候选回包
+
+在仓库根目录运行，工作目录应选在空间充足的磁盘。以下路径可以替换：
+
+```powershell
+python h1-mission-pc/tools/complete_missing_assets.py --assets assets/mission --base assets/mission-hd-scene --out E:/H1-completion/work --phase all --shadow-route atlas --comfy-input E:/ComfyUI/input
+```
+
+每次提交先保存 ComfyUI 作业 ID。中断后使用原命令续跑，已完成方向复用记录。不要清除 ComfyUI 内存历史后直接重提尚未下载的作业。
+
+另一个终端可以只处理已写完的整组资源：
+
+```powershell
+python h1-mission-pc/tools/watch_missing_assets.py --assets assets/mission --base assets/mission-hd-scene --work E:/H1-completion/work --candidate E:/H1-completion/candidates --pack-out D:/H1-completion/textures
+```
+
+这一步输出可编辑 PNG、模型记录、轮廓检查及原生 H1TX 候选，不自动接受素材，也不安装到游戏。原压缩图格与动作图格不同时，工具先按全图的整数边界重组，再恢复原压缩图格；ID、帧数、逻辑尺寸和锚点均保留。
+
+新动画完成整组候选后，可以跟随处理上述血迹蒙版漏项：
+
+```powershell
+python h1-mission-pc/tools/repair_missing_actor_mattes.py --assets assets/mission --work E:/H1-completion/work --candidate E:/H1-completion/candidates --pack D:/H1-completion/textures --watch
+```
+
+这一步只更改本轮新动画候选，不覆盖已确认的旧角色。所有生成及修正结束后，再完整执行 `pack_missing_assets.py`，刷新候选索引。修正后必须重新查看哈希改变的动作检查图。
+
+`review_missing_assets.py` 输出对齐的原图／新图灰底／新图白底检查页。阴影可用 `--sampling resource` 查看每资源首帧与最差轮廓，所有姿势仍有数值检查；彩色角色使用默认的逐方向动作采样检查。`--exclude-reviewed` 只复用校验值不变且已标记检查过的页面。
+
+`apply_missing_assets.py` 要求完整候选清单和与每张资源 receipt 哈希相符的验收记录，缺一张即拒绝生成“完整” profile。它先核对全部原图覆盖与新增 PNG，再复制新母版，最后原子更新 profile。不要仅因模型任务结束就手工填入通过结论。
+
+## 已接受母版的离线回包
+
+完成本轮合并后，普通回包只读取仓库 PNG，不需要 ComfyUI、模型或 GPU：
+
+```powershell
+python h1-mission-pc/tools/asset_tool.py pack --assets assets/mission --profile assets/mission-hd-scene/profile.json --out build/data-2k
+```
+
+如只需重包本轮候选，可使用 `pack_missing_assets.py`；部分候选必须显式传 `--resources`，避免被当成完整交付。正式版本以完整 profile、接受记录和实际安装的纹理为准。
+
+原生纹理按图格流式读取；完整表格可能超过一 GB。保持 2K 包现有 `cache_mb=512`，不要把整个动态图集预先拼成一张 GPU 纹理。个别旧压缩格式将整张阴影表当作一格，其新增最大单格内存会记录在验收报告中。
+
+## 当前阶段
+
+170 张阴影／遮罩及 668 张静态头像、物品图标、特效已逐页检查并安装，当前游戏有 1,157 个原生纹理文件。阴影检查覆盖 4,781 个姿势；静态检查修正了 19 张头像和 27 张其他贴图的边缘。四张稀疏粒子光效的硬阈值 IoU 较低，已对照原图检查其内容和位置。
+
+Windows SDL 已验证城市阴影、男主八方向走路、300% 视野，以及九类合法物品输入的背包图标和选择操作。其他图标、头像和特效完成离线逐张对照，不表示所有剧情和技能已在游戏中触发。原生 C 及 SDL runtime 未修改。
+
+75 组新动画仍在处理。`completion/` 中本阶段接受的母版和实际作业记录可供查看；完整 profile 暂不切换，待全部动画完成和验收后再合并为 1,232 张。正在生成的候选不作为已接受素材发布。
