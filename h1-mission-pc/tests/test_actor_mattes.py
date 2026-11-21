@@ -10,6 +10,24 @@ from mission_assets.actor_mattes import retain_chromatic_foreground,retain_white
 
 
 class ActorMatteTests(unittest.TestCase):
+    def test_neutral_weapon_recovery_keeps_previously_recovered_green_component(self):
+        pixels=np.full((40,50,3),127,dtype=np.uint8)
+        pixels[5:15,5:16]=(180,180,180) # Gray axe omitted by semantic matting.
+        pixels[4,5:16]=(154,154,154) # Its half-opacity optical edge.
+        pixels[20:31,5:16]=(245,245,245) # Disconnected white motion slash.
+        pixels[22:34,30:43]=(95,140,100) # Chroma recovery sees this; contrast40 does not.
+        rgb=Image.fromarray(pixels);raw=Image.new('L',(50,40))
+        baseline,_=retain_chromatic_foreground(rgb,raw)
+        self.assertEqual(baseline.getpixel((35,27)),255)
+        restored,report=retain_contrast_background_foreground(rgb,baseline,[127,127,127],40)
+        self.assertEqual(restored.getpixel((10,10)),255)
+        self.assertLessEqual(abs(restored.getpixel((10,4))-130),3)
+        self.assertEqual(restored.getpixel((10,25)),255)
+        self.assertEqual(restored.getpixel((35,27)),255)
+        self.assertTrue(np.all(np.asarray(restored)>=np.asarray(baseline)))
+        self.assertEqual(restored.getpixel((48,2)),0)
+        self.assertFalse(report['original_mask_used'])
+
     def test_navy_background_recovers_dark_boot_with_half_opacity_edge(self):
         background=np.array((16,24,64))
         foreground=np.array((72,58,35))
