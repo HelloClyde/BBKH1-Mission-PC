@@ -101,6 +101,9 @@ int main(int argc, char **argv)
     SdlGameRuntime *runtime = &g_sdl_runtime;
     if (!display_settings_load(&runtime->display, config_path, explicit_config))
         return 1;
+    if (strlen(config_path) >= sizeof(runtime->display_config_path))
+        return 1;
+    strcpy(runtime->display_config_path, config_path);
     void *data_region = initialize_game_data();
     if (!data_region)
         return 1;

@@ -5,6 +5,8 @@
 #include <string.h>
 #include "../native/game/world/render_order.c"
 
+SdlGameRuntime g_sdl_runtime;
+
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #test); return 1; } } while (0)
 #define OBJECTS 237
 

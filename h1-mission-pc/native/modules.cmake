@@ -38,6 +38,7 @@ set(MISSION_GAME_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/quests.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/save_slots.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/settings.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/map_view_control.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/story.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/system_menu.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/ui/title.c

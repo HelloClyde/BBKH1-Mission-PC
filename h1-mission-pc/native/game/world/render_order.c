@@ -3,6 +3,7 @@
  */
 #include "game/world/render_order.h"
 #include "compat/data_layout.h"
+#include "platform/map_view.h"
 #include "game/audio/playback.h"
 #include "game/resources/images.h"
 #include "runtime/strings.h"
@@ -765,12 +766,12 @@ uint32_t render_order_draw_objects(short viewport_x, short viewport_y)
                     -8;
                 locals.world_x = (uint16_t)remainder;
                 locals.world_y[0] = (uint16_t)y;
-                if (x < 0x1e1) {
+                if (x < map_view_right(&g_sdl_runtime) + 1) {
                     y = y * 0x10000;
                     remainder = y >> 0x10;
-                    if (((remainder < 0x111) &&
-                         (-1 < (int)(x + (uint32_t)render_order_term_part[2]))) &&
-                        (-1 < (int)(remainder + (uint32_t)render_order_term_part[3]))) {
+                    if (((remainder < map_view_bottom(&g_sdl_runtime) + 1) &&
+                         (map_view_left(&g_sdl_runtime) - 1 < (int)(x + (uint32_t)render_order_term_part[2]))) &&
+                        (map_view_top(&g_sdl_runtime) - 1 < (int)(remainder + (uint32_t)render_order_term_part[3]))) {
                         render_order_term_limit =
                             (uint32_t)*(uint8_t *)(render_order_term_candidate + 0x20);
                         if (render_order_term_limit == 0) {
@@ -845,9 +846,9 @@ continue_render_order:
             -8;
         locals.world_x = (uint16_t)remainder_next;
         locals.world_y[0] = (uint16_t)y;
-        if ((x < 0x1e1) && (((y = y * 0x10000 >> 0x10,
-                              y < 0x111 && (-1 < (int)(x + (uint32_t)render_order_term_part[2]))) &&
-                             (-1 < (int)(y + (uint32_t)render_order_term_part[3]))))) {
+        if ((x < map_view_right(&g_sdl_runtime) + 1) && (((y = y * 0x10000 >> 0x10,
+                              y < map_view_bottom(&g_sdl_runtime) + 1 && (map_view_left(&g_sdl_runtime) - 1 < (int)(x + (uint32_t)render_order_term_part[2]))) &&
+                             (map_view_top(&g_sdl_runtime) - 1 < (int)(y + (uint32_t)render_order_term_part[3]))))) {
             frame_index = (uint16_t)render_order_term_previous[0x20];
             resource_id = *(uint16_t *)(render_order_term_previous + 0x1c);
             goto continue_render_order_previous;
@@ -894,11 +895,11 @@ continue_render_order:
         -8;
     locals.world_x = (uint16_t)remainder_next;
     locals.world_y[0] = (uint16_t)y;
-    if (x < 0x1e1) {
+    if (x < map_view_right(&g_sdl_runtime) + 1) {
         y = y * 0x10000;
         remainder_next = y >> 0x10;
-        if (((remainder_next < 0x111) && (-1 < (int)(x + (uint32_t)render_order_term_part[2]))) &&
-            (-1 < (int)(remainder_next + (uint32_t)render_order_term_part[3]))) {
+        if (((remainder_next < map_view_bottom(&g_sdl_runtime) + 1) && (map_view_left(&g_sdl_runtime) - 1 < (int)(x + (uint32_t)render_order_term_part[2]))) &&
+            (map_view_top(&g_sdl_runtime) - 1 < (int)(remainder_next + (uint32_t)render_order_term_part[3]))) {
             if ((g_ui_settings_state_previous == 0) || (render_order_term_part[5] == 0)) {
                 resource_id = render_order_term_part[4];
             } else {
@@ -932,10 +933,10 @@ continue_render_order_next:
             -8;
         locals.world_x = (uint16_t)y;
         locals.world_y[0] = (uint16_t)render_order_term_next;
-        if (((x < 0x1e1) &&
+        if (((x < map_view_right(&g_sdl_runtime) + 1) &&
              ((y = render_order_term_next * 0x10000 >> 0x10,
-               y < 0x111 && (-1 < (int)(x + (uint32_t)render_order_term_part[2]))))) &&
-            (-1 < (int)(y + (uint32_t)render_order_term_part[3]))) {
+               y < map_view_bottom(&g_sdl_runtime) + 1 && (map_view_left(&g_sdl_runtime) - 1 < (int)(x + (uint32_t)render_order_term_part[2]))))) &&
+            (map_view_top(&g_sdl_runtime) - 1 < (int)(y + (uint32_t)render_order_term_part[3]))) {
             render_order_term_limit = (uint32_t)*(uint8_t *)(render_order_term_candidate + 0x20);
             if (render_order_term_limit == 0) {
                 trap(7);

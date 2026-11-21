@@ -10,6 +10,9 @@
 #include "game/resources/images.h"
 #include "runtime/strings.h"
 #include "game/script/execution.h"
+#include "game/ui/map_view_control.h"
+#include "game/ui/dialogs.h"
+#include "platform/map_view.h"
 
 /**
  * 处理声音、显示及控制设置页面，并保存用户配置。
@@ -157,6 +160,9 @@ uint32_t settings_dialog_run(void)
     uint32_t setting_term_previous;
     uint32_t resource_id;
 
+    int map_view_percent = g_sdl_runtime.display.map_view_percent;
+    int map_view_pressed = 0;
+
     canvas = (*h1_gui->canvas_create)();
     if (canvas == 0) {
         canvas = 0;
@@ -206,6 +212,17 @@ uint32_t settings_dialog_run(void)
             locals.saved_value_limit = 1;
             do {
                 (*h1_gui->event_poll)((uint32_t)&locals.event);
+                if (map_view_control_tab_event((const uint32_t *)&locals.event, &setting_term_previous)) {
+                    locals.destination_x = locals.top = 0xff;
+                    map_view_pressed = 0;
+                    locals.saved_value_limit = 1;
+                    goto continue_settings_part;
+                }
+                if (setting_term_previous == 1 &&
+                    map_view_control_event((const uint32_t *)&locals.event, &map_view_percent, &map_view_pressed)) {
+                    locals.saved_value_limit = 1;
+                    goto continue_settings_part;
+                }
                 if (locals.event == 2) {
                     locals.saved_value_limit = 1;
                     setting_term_next = (int)(short)locals.saved_value_part;
@@ -604,6 +621,13 @@ uint32_t settings_dialog_run(void)
                             case 0xb:
                                 break;
                             case 0xc:
+                                if (map_view_percent != g_sdl_runtime.display.map_view_percent) {
+                                    if (!map_view_save(&g_sdl_runtime, map_view_percent)) {
+                                        dialog_notice_show((uint32_t)"Cannot save map view setting", 100, 0);
+                                        goto continue_settings_part;
+                                    }
+                                    g_map_redraw_required = 1;
+                                }
                                 g_audio_enabled = locals.saved_value;
                                 g_ui_settings_state_previous = locals.saved_value_previous;
                                 g_audio_volume = (uint8_t)locals.saved_value_next;
@@ -791,6 +815,8 @@ uint32_t settings_dialog_run(void)
                             }
                         }
                     continue_settings_converted:
+                        if (setting_term_previous == 1)
+                            map_view_control_draw(canvas_next, map_view_percent, map_view_pressed);
                         (*h1_gui->canvas_copy)(0, canvas_next);
                     }
                 }

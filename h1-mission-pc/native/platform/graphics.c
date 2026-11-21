@@ -17,7 +17,8 @@ static uint32_t color_bgr_to_rgb(uint32_t bgr_color)
 /** 裁剪后向当前画布写入一个像素。 */
 static void plot_pixel(SdlGameRuntime *runtime, int x, int y, uint32_t color)
 {
-    if (x < 0 || x >= H1_PC_WIDTH || y < 0 || y >= H1_PC_HEIGHT)
+    if (x < display_left(runtime) || x >= display_left(runtime) + display_logical_width(runtime) ||
+        y < display_top(runtime) || y >= display_top(runtime) + display_logical_height(runtime))
         return;
     int stride = display_width(runtime);
     for (int row = display_y(runtime, y); row < display_y(runtime, y + 1); ++row)
@@ -286,7 +287,10 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
         }
         return 1;
     case 0x8a0:
-        canvas_copy_region(runtime, second_argument, 0, 0, 480, 272, 0, 0);
+        if (second_argument >= 64 || !runtime->canvas_pixels[second_argument])
+            runtime_fail(runtime, 0, "invalid source canvas");
+        else
+            memmove(runtime->active_pixels, runtime->canvas_pixels[second_argument], display_canvas_bytes(runtime));
         return 1;
     case 0x8a8:
         canvas_copy_region(runtime, service_argument(runtime, 7), (int16_t)first_argument,

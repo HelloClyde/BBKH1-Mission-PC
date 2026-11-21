@@ -9,6 +9,7 @@ typedef struct DisplaySettings {
     int linear_filter;
     size_t texture_cache_bytes;
     char texture_directory[256];
+    int map_view_percent;
 } DisplaySettings;
 struct SdlGameRuntime;
 
@@ -17,6 +18,11 @@ int display_settings_load(DisplaySettings *settings, const char *path, int requi
 /** 实际画布宽高；未初始化的宿主测试上下文沿用原逻辑尺寸。 */
 int display_width(const struct SdlGameRuntime *runtime);
 int display_height(const struct SdlGameRuntime *runtime);
+/** 当前绘制阶段的逻辑范围；地图阶段扩大视野，界面阶段保持原尺寸。 */
+int display_logical_width(const struct SdlGameRuntime *runtime);
+int display_logical_height(const struct SdlGameRuntime *runtime);
+int display_left(const struct SdlGameRuntime *runtime);
+int display_top(const struct SdlGameRuntime *runtime);
 /** 返回当前配置下单个画布的字节数。 */
 size_t display_canvas_bytes(const struct SdlGameRuntime *runtime);
 /** 将逻辑边界映射为物理像素边界，支持负坐标裁剪。 */

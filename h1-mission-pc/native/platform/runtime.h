@@ -10,6 +10,9 @@
 typedef struct SdlGameRuntime {
     H1Pc *host;
     DisplaySettings display;
+    char display_config_path[512];
+    int world_projection;
+    int rendered_map_view_percent;
     struct TextureState *textures;
     struct FontState *fonts;
     struct TerrainState *terrain;

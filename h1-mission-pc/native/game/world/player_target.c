@@ -14,6 +14,7 @@
 #include "game/world/pathfinding.h"
 #include "game/world/render_order.h"
 #include "game/world/rendering.h"
+#include "platform/map_view.h"
 
 static int world_pick_entity(short world_x, short world_y);
 static uint32_t player_move_to_selected_point(void);
@@ -57,14 +58,24 @@ uint32_t player_select_pointer_target(void)
     int masked_value;
     short *player_target_term;
 
-    g_actors_record_field_98 = g_camera_x + g_core_session_state_previous;
-    g_actors_health_regen_amount = g_camera_y + g_core_session_state;
+    int target_x = g_camera_x + map_view_input_x(&g_sdl_runtime, g_core_session_state_previous);
+    int target_y = g_camera_y + map_view_input_y(&g_sdl_runtime, g_core_session_state);
+    if (target_x < 0 || target_x > 32767 || target_y < 0 || target_y > 32767)
+        return 0;
+    map_world_to_tile(target_x, target_y, &locals.tile_x_next, &locals.tile_y_next);
+    if ((short)locals.tile_x_next < 0 || locals.tile_x_next >= FIELD2(g_map_dimensions_word, 2) ||
+        (short)locals.tile_y_next < 0 || locals.tile_y_next >= g_map_rows)
+        return 0;
+    if (g_sdl_runtime.trace_log)
+        fprintf(g_sdl_runtime.trace_log, "MAP_PICK screen=%u,%u world=%d,%d tile=%u,%u\n",
+            g_core_session_state_previous, g_core_session_state, target_x, target_y,
+            locals.tile_x_next, locals.tile_y_next);
+    g_actors_record_field_98 = target_x;
+    g_actors_health_regen_amount = target_y;
     g_actors_record_field_96 = g_actors_world_y;
     g_world_player_target_state = 1;
     g_actors_record_field_94 = g_actors_world_x;
     map_world_to_tile(g_actors_world_x, g_actors_world_y, &locals.tile_x, &locals.tile_y);
-    map_world_to_tile(g_actors_record_field_98, g_actors_health_regen_amount, &locals.tile_x_next,
-                      &locals.tile_y_next);
     if ((locals.tile_x == locals.tile_x_next) && (locals.tile_y == locals.tile_y_next)) {
         return 0;
     }

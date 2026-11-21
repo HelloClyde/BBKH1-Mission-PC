@@ -8,7 +8,7 @@ add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
     platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
-    platform/ui_digits.c platform/fonts.c platform/terrain.c)
+    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/map_view.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
@@ -30,6 +30,13 @@ add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
 add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_directory "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts" "$<TARGET_FILE_DIR:h1_mission>/data/fonts")
 if(BUILD_TESTING)
+    add_executable(h1_mission_map_view_probe ../tests/native_map_view.c game/ui/map_view_control.c game/resources/images.c)
+    target_link_libraries(h1_mission_map_view_probe PRIVATE mission_platform mission_runtime)
+    target_compile_options(h1_mission_map_view_probe PRIVATE -std=gnu11 -fwrapv -ffunction-sections -fdata-sections -Wno-int-conversion -Wno-incompatible-pointer-types)
+    target_link_options(h1_mission_map_view_probe PRIVATE -Wl,--gc-sections -Wl,--large-address-aware)
+    target_compile_definitions(h1_mission_map_view_probe PRIVATE SDL_MAIN_HANDLED)
+    add_test(NAME mission_map_view COMMAND h1_mission_map_view_probe)
+    set_tests_properties(mission_map_view PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
     add_executable(h1_mission_bitmap_crop_probe ../tests/native_bitmap_crops.c)
     target_link_libraries(h1_mission_bitmap_crop_probe PRIVATE mission_platform)
     target_compile_definitions(h1_mission_bitmap_crop_probe PRIVATE SDL_MAIN_HANDLED)
@@ -52,7 +59,7 @@ if(BUILD_TESTING)
     set_tests_properties(mission_hd_fonts PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
     add_executable(h1_mission_render_order_probe ../tests/native_render_order.c)
     target_include_directories(h1_mission_render_order_probe PRIVATE .)
-    target_link_libraries(h1_mission_render_order_probe PRIVATE mission_runtime)
+    target_link_libraries(h1_mission_render_order_probe PRIVATE mission_runtime mission_platform)
     target_compile_options(h1_mission_render_order_probe PRIVATE -std=gnu11 -O1 -fwrapv
         -fno-strict-aliasing -ffunction-sections -fdata-sections -Wno-int-conversion
         -Wno-incompatible-pointer-types -Wno-pointer-sign)

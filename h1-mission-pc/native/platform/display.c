@@ -32,7 +32,7 @@ static int setting_integer(const char *text, int minimum, int maximum, int *resu
 /** 读取明确分组的窗口、画布、滤镜和纹理缓存配置。 */
 int display_settings_load(DisplaySettings *settings, const char *path, int required)
 {
-    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures"};
+    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100};
     FILE *file = fopen(path, "r");
     if (!file) {
         if (!required && errno == ENOENT)
@@ -91,6 +91,9 @@ int display_settings_load(DisplaySettings *settings, const char *path, int requi
             if (!setting_integer(value, 1, 512, &cache_mb))
                 goto invalid;
             settings->texture_cache_bytes = (size_t)cache_mb * 1024u * 1024u;
+        } else if (!strcmp(section, "gameplay") && !strcmp(key, "map_view_percent")) {
+            if (!setting_integer(value, 100, 300, &settings->map_view_percent))
+                goto invalid;
         } else
             goto invalid;
     }
@@ -137,14 +140,33 @@ static int scale_boundary(int value, int physical_size, int logical_size)
 /** 把横向逻辑边界映射到实际画布。 */
 int display_x(const SdlGameRuntime *runtime, int logical_x)
 {
-    return scale_boundary(logical_x, display_width(runtime), H1_PC_WIDTH);
+    return scale_boundary(logical_x - display_left(runtime), display_width(runtime), display_logical_width(runtime));
 }
 
 /** 把纵向逻辑边界映射到实际画布。 */
 int display_y(const SdlGameRuntime *runtime, int logical_y)
 {
-    return scale_boundary(logical_y, display_height(runtime), H1_PC_HEIGHT);
+    return scale_boundary(logical_y - display_top(runtime), display_height(runtime), display_logical_height(runtime));
 }
+
+/** 未配置或非地图绘制时使用原始逻辑宽度。 */
+int display_logical_width(const SdlGameRuntime *runtime)
+{
+    int percent = runtime->world_projection ? runtime->display.map_view_percent : 100;
+    return H1_PC_WIDTH * (percent >= 100 && percent <= 300 ? percent : 100) / 100;
+}
+
+/** 地图与人物使用同一纵向缩放，避免拉伸。 */
+int display_logical_height(const SdlGameRuntime *runtime)
+{
+    int percent = runtime->world_projection ? runtime->display.map_view_percent : 100;
+    return H1_PC_HEIGHT * (percent >= 100 && percent <= 300 ? percent : 100) / 100;
+}
+
+/** 以原视口中心向两侧扩展，游戏相机和存档坐标不变。 */
+int display_left(const SdlGameRuntime *runtime) { return (H1_PC_WIDTH - display_logical_width(runtime)) / 2; }
+/** 以原视口中心向上下扩展。 */
+int display_top(const SdlGameRuntime *runtime) { return (H1_PC_HEIGHT - display_logical_height(runtime)) / 2; }
 
 /** 输入映射显式跨过实际画布与游戏坐标边界，窗口大小可随时改变。 */
 int display_input_coordinates(const SdlGameRuntime *runtime, float canvas_x, float canvas_y,

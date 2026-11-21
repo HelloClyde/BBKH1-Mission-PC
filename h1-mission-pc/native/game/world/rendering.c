@@ -12,6 +12,8 @@
 #include "game/world/render_order.h"
 #include "platform/runtime.h"
 #include "platform/terrain.h"
+#include "platform/map_view.h"
+#include <string.h>
 
 static uint32_t player_draw_transition_effect(void);
 static uint32_t world_draw_entities(void);
@@ -104,9 +106,9 @@ static uint32_t world_draw_entities(void)
                                  -8) *
                                 0x10000;
                 world_position = shifted_value >> 0x10;
-                if ((((rendering_term_previous < 0x1e1) && (world_position < 0xf9)) &&
-                     (-1 < (int)(rendering_term_previous + (uint32_t)rendering_term[2]))) &&
-                    (-1 < (int)(world_position + (uint32_t)rendering_term[3]))) {
+                if ((((rendering_term_previous < map_view_right(&g_sdl_runtime) + 1) && (world_position < map_view_bottom(&g_sdl_runtime) - 23)) &&
+                     (map_view_left(&g_sdl_runtime) - 1 < (int)(rendering_term_previous + (uint32_t)rendering_term[2]))) &&
+                    (map_view_top(&g_sdl_runtime) - 1 < (int)(world_position + (uint32_t)rendering_term[3]))) {
                     image_frame_draw((uint32_t)rendering_term[4], rendering_term[2],
                                      rendering_term[3], frame_index,
                                      (short)((uint32_t)rendering_term_next >> 0x10),
@@ -165,8 +167,8 @@ static uint32_t world_draw_health_bars(void)
             top = rendering_term_next >> 0x10;
             if (((&g_enemies_record_field_8)[rendering_term_candidate] == '\x01') ||
                 ((&g_enemies_record_field_8)[rendering_term_candidate] == '\x03')) {
-                if (((world_position_next + 0x1eU & 0xffff) < 0x21c) &&
-                    ((-1 < (int)(top + 7) && ((int)top < 0x110)))) {
+                if ((world_position_next + 30 >= map_view_left(&g_sdl_runtime) && world_position_next - 30 < map_view_right(&g_sdl_runtime)) &&
+                    ((map_view_top(&g_sdl_runtime) - 1 < (int)(top + 7) && ((int)top < map_view_bottom(&g_sdl_runtime))))) {
                     if (*(uint16_t *)(&g_enemies_max_health + rendering_term_candidate) == 0) {
                         trap(7);
                     }
@@ -176,9 +178,9 @@ static uint32_t world_draw_health_bars(void)
                                      -0x1e;
                     goto continue_rendering;
                 }
-            } else if ((((world_position_next + 0x14U & 0xffff) < 0x208) &&
-                        (-1 < (int)(top + 5))) &&
-                       ((int)top < 0x110)) {
+            } else if (((world_position_next + 20 >= map_view_left(&g_sdl_runtime) && world_position_next - 20 < map_view_right(&g_sdl_runtime)) &&
+                        (map_view_top(&g_sdl_runtime) - 1 < (int)(top + 5))) &&
+                       ((int)top < map_view_bottom(&g_sdl_runtime))) {
                 if (*(uint16_t *)(&g_enemies_max_health + rendering_term_candidate) == 0) {
                     trap(7);
                 }
@@ -267,8 +269,8 @@ static uint32_t world_draw_entity_labels(void)
                        -0x14) *
                       0x10000) >>
                 0x10;
-            if (((((int)x < 0x1e0) && ((int)y < 0x110)) && (-1 < (int)(x + masked_value * 2))) &&
-                (-1 < (int)(y + 0xf))) {
+            if (((((int)x < map_view_right(&g_sdl_runtime)) && ((int)y < map_view_bottom(&g_sdl_runtime))) && (map_view_left(&g_sdl_runtime) - 1 < (int)(x + masked_value * 2))) &&
+                (map_view_top(&g_sdl_runtime) - 1 < (int)(y + 0xf))) {
                 rendering_flag = text[0xc];
                 text[0xc] = '\0';
                 (*h1_gui->text_foreground_set)(0, g_map_canvas);
@@ -355,12 +357,12 @@ static uint32_t map_draw_objects(short viewport_x, short viewport_y)
                 -8;
             locals.world_x = (uint16_t)rendering_term_previous;
             locals.world_y[0] = (uint16_t)rendering_term_limit;
-            if (world_position < 0x1e1) {
+            if (world_position < map_view_right(&g_sdl_runtime) + 1) {
                 rendering_term_limit = rendering_term_limit * 0x10000;
                 rendering_term_previous = rendering_term_limit >> 0x10;
-                if (((rendering_term_previous < 0x111) &&
-                     (-1 < (int)(world_position + (uint32_t)rendering_term[2]))) &&
-                    (-1 < (int)(rendering_term_previous + (uint32_t)rendering_term[3]))) {
+                if (((rendering_term_previous < map_view_bottom(&g_sdl_runtime) + 1) &&
+                     (map_view_left(&g_sdl_runtime) - 1 < (int)(world_position + (uint32_t)rendering_term[2]))) &&
+                    (map_view_top(&g_sdl_runtime) - 1 < (int)(rendering_term_previous + (uint32_t)rendering_term[3]))) {
                     image_frame_draw(
                         (uint32_t)rendering_term[4], rendering_term[2], rendering_term[3],
                         frame_index, (short)((uint32_t)rendering_term_candidate >> 0x10),
@@ -383,6 +385,20 @@ static uint32_t map_sync_viewport(void)
     if (sdl_terrain_draw(&g_sdl_runtime, FIELD2(g_core_lifecycle_state_part, 2),
                          g_camera_x, g_camera_y, FIELD2(g_map_dimensions_word, 2), g_map_rows,
                          (const uint32_t *)(uintptr_t)g_map_tiles, g_scene_canvas)) {
+        g_previous_camera_x = g_camera_x;
+        g_previous_camera_y = g_camera_y;
+        return (uint32_t)g_camera_x;
+    }
+    if (g_sdl_runtime.display.map_view_percent > 100) {
+        uint16_t column, row;
+        map_world_to_tile(g_camera_x + map_view_left(&g_sdl_runtime),
+                          g_camera_y + map_view_top(&g_sdl_runtime), &column, &row);
+        int first_column = (short)column - 3, first_row = ((short)row & ~3) - 6;
+        memset(g_sdl_runtime.canvas_pixels[g_map_canvas], 0, display_canvas_bytes(&g_sdl_runtime));
+        map_draw_tile_region(first_column, first_row,
+            first_column + (display_logical_width(&g_sdl_runtime) + 63) / 32 + 6,
+            first_row + (display_logical_height(&g_sdl_runtime) + 31) / 8 + 12);
+        (*h1_gui->canvas_copy)(g_scene_canvas, g_map_canvas);
         g_previous_camera_x = g_camera_x;
         g_previous_camera_y = g_camera_y;
         return (uint32_t)g_camera_x;
@@ -633,7 +649,7 @@ static uint32_t map_draw_tile_region(short first_column, short first_row, short 
                             map_tile_to_world(column, (short)row, &locals.world_x, locals.world_y);
                             locals.world_x = (locals.world_x + -0x20) - g_camera_x;
                             locals.world_y[0] = (locals.world_y[0] + -8) - g_camera_y;
-                            if ((uint16_t)(locals.world_x + 0x40U) < 0x220) {
+                            if (locals.world_x + 64 >= map_view_left(&g_sdl_runtime) && locals.world_x < map_view_right(&g_sdl_runtime)) {
                                 image_frame_draw(
                                     (uint32_t)FIELD2(g_core_lifecycle_state_part, 2),
                                     (uint16_t)g_world_rendering_state_previous,
@@ -678,6 +694,16 @@ uint32_t world_render_frame(void)
     uint32_t rendering_term;
     int world_position_next;
 
+    g_sdl_runtime.world_projection = 1;
+    if (g_sdl_runtime.rendered_map_view_percent != g_sdl_runtime.display.map_view_percent) {
+        g_sdl_runtime.rendered_map_view_percent = g_sdl_runtime.display.map_view_percent;
+        g_map_redraw_required = 1;
+        if (g_sdl_runtime.trace_log)
+            fprintf(g_sdl_runtime.trace_log, "MAP_VIEW_FRAME percent=%d logical=%dx%d\n",
+                g_sdl_runtime.display.map_view_percent, display_logical_width(&g_sdl_runtime),
+                display_logical_height(&g_sdl_runtime));
+    }
+
     world_position_next = (int)g_camera_x;
     world_position = (int)g_camera_y;
     g_camera_x =
@@ -707,6 +733,7 @@ uint32_t world_render_frame(void)
     npcs_draw_names();
     world_draw_entity_labels();
     world_draw_health_bars();
+    g_sdl_runtime.world_projection = 0;
     player_draw_transition_effect();
     character_draw_status_panel((int)(&g_actors_id + (uint32_t)g_active_actor_slot * 0x3ec));
     rendering_term = (*h1_gui->canvas_copy)(0, g_map_canvas);

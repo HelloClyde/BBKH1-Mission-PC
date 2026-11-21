@@ -3,6 +3,7 @@
  */
 #include "game/resources/images.h"
 #include "compat/data_layout.h"
+#include "platform/runtime.h"
 #include "game/resources/archive.h"
 
 /**
@@ -78,14 +79,14 @@ uint32_t image_frame_draw(uint32_t resource_id, uint16_t frame_width, uint16_t f
     destination_x_next = (uint32_t)destination_x;
     resource_id_next = resource_id & 0xffff;
     destination_y_next = (uint32_t)destination_y;
-    if (-1 < (int)(destination_x_next + frame_width + -1)) {
-        if (0x1df < (int)destination_x_next) {
+    if (display_left(&g_sdl_runtime) - 1 < (int)(destination_x_next + frame_width + -1)) {
+        if (display_left(&g_sdl_runtime) + display_logical_width(&g_sdl_runtime) - 1 < (int)destination_x_next) {
             return 0;
         }
-        if ((int)(destination_y_next + frame_height + -1) < 0) {
+        if ((int)(destination_y_next + frame_height + -1) < display_top(&g_sdl_runtime)) {
             return 0;
         }
-        if (0x10f < (int)destination_y_next) {
+        if (display_top(&g_sdl_runtime) + display_logical_height(&g_sdl_runtime) - 1 < (int)destination_y_next) {
             return 0;
         }
         if (frame_width == 0) {
@@ -121,8 +122,8 @@ uint32_t image_frame_draw(uint32_t resource_id, uint16_t frame_width, uint16_t f
         if (frame_width == 0) {
             trap(7);
         }
-        if (-1 < (int)(destination_x_next + locals.width + -1)) {
-            if ((int)(destination_y_next + locals.height + -1) < 0) {
+        if (display_left(&g_sdl_runtime) - 1 < (int)(destination_x_next + locals.width + -1)) {
+            if ((int)(destination_y_next + locals.height + -1) < display_top(&g_sdl_runtime)) {
                 return 0;
             }
             if (*locals.saved_byte == '\0') {
@@ -229,14 +230,14 @@ uint32_t image_frame_draw_blended(uint32_t resource_id, uint16_t frame_width, ui
     destination_x_next = (uint32_t)destination_x;
     resource_id_next = resource_id & 0xffff;
     destination_y_next = (uint32_t)destination_y;
-    if (-1 < (int)(destination_x_next + frame_width + -1)) {
-        if (0x1df < (int)destination_x_next) {
+    if (display_left(&g_sdl_runtime) - 1 < (int)(destination_x_next + frame_width + -1)) {
+        if (display_left(&g_sdl_runtime) + display_logical_width(&g_sdl_runtime) - 1 < (int)destination_x_next) {
             return 0;
         }
-        if ((int)(destination_y_next + frame_height + -1) < 0) {
+        if ((int)(destination_y_next + frame_height + -1) < display_top(&g_sdl_runtime)) {
             return 0;
         }
-        if (0x10f < (int)destination_y_next) {
+        if (display_top(&g_sdl_runtime) + display_logical_height(&g_sdl_runtime) - 1 < (int)destination_y_next) {
             return 0;
         }
         if (frame_width == 0) {
@@ -272,8 +273,8 @@ uint32_t image_frame_draw_blended(uint32_t resource_id, uint16_t frame_width, ui
         if (frame_width == 0) {
             trap(7);
         }
-        if (-1 < (int)(destination_x_next + locals.width + -1)) {
-            if ((int)(destination_y_next + locals.height + -1) < 0) {
+        if (display_left(&g_sdl_runtime) - 1 < (int)(destination_x_next + locals.width + -1)) {
+            if ((int)(destination_y_next + locals.height + -1) < display_top(&g_sdl_runtime)) {
                 return 0;
             }
             if (*locals.saved_byte == '\0') {
@@ -427,14 +428,14 @@ uint32_t image_draw(uint32_t resource_id, short destination_x, short destination
     destination_x_next = (uint32_t)destination_x;
     resource_id_next = resource_id & 0xffff;
     destination_y_next = (uint32_t)destination_y;
-    if (-1 < (int)(destination_x_next + (int)width + -1)) {
-        if (0x1df < (int)destination_x_next) {
+    if (display_left(&g_sdl_runtime) - 1 < (int)(destination_x_next + (int)width + -1)) {
+        if (display_left(&g_sdl_runtime) + display_logical_width(&g_sdl_runtime) - 1 < (int)destination_x_next) {
             return 0;
         }
-        if ((int)(destination_y_next + (int)height + -1) < 0) {
+        if ((int)(destination_y_next + (int)height + -1) < display_top(&g_sdl_runtime)) {
             return 0;
         }
-        if ((int)destination_y_next < 0x110) {
+        if ((int)destination_y_next < display_top(&g_sdl_runtime) + display_logical_height(&g_sdl_runtime)) {
             locals.saved_byte = &g_image_is_decoded + resource_id_next;
             if (*locals.saved_byte == '\0') {
                 encoded_data = resource_load(resource_id_next, (int *)&locals.byte_count);
@@ -495,14 +496,14 @@ uint32_t image_draw_blended(uint32_t resource_id, short destination_x, short des
     destination_x_next = (uint32_t)destination_x;
     resource_id_next = resource_id & 0xffff;
     destination_y_next = (uint32_t)destination_y;
-    if (-1 < (int)(destination_x_next + (int)width + -1)) {
-        if (0x1df < (int)destination_x_next) {
+    if (display_left(&g_sdl_runtime) - 1 < (int)(destination_x_next + (int)width + -1)) {
+        if (display_left(&g_sdl_runtime) + display_logical_width(&g_sdl_runtime) - 1 < (int)destination_x_next) {
             return 0;
         }
-        if ((int)(destination_y_next + (int)height + -1) < 0) {
+        if ((int)(destination_y_next + (int)height + -1) < display_top(&g_sdl_runtime)) {
             return 0;
         }
-        if ((int)destination_y_next < 0x110) {
+        if ((int)destination_y_next < display_top(&g_sdl_runtime) + display_logical_height(&g_sdl_runtime)) {
             locals.saved_byte = &g_image_is_decoded + resource_id_next;
             if (*locals.saved_byte == '\0') {
                 encoded_data = resource_load(resource_id_next, (int *)&locals.byte_count);

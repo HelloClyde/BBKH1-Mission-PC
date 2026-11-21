@@ -3,6 +3,7 @@
  */
 #include "game/world/npcs.h"
 #include "compat/data_layout.h"
+#include "platform/map_view.h"
 #include "game/combat/enemies.h"
 #include "game/combat/player.h"
 #include "game/resources/archive.h"
@@ -1168,9 +1169,9 @@ uint32_t npcs_draw_names(void)
                            -0x14) *
                           0x10000) >>
                     0x10;
-                if (((((int)x < 0x1e0) && ((int)y < 0x110)) &&
-                     (-1 < (int)(x + masked_value * 2))) &&
-                    (-1 < (int)(y + 0x14))) {
+                if (((((int)x < map_view_right(&g_sdl_runtime)) && ((int)y < map_view_bottom(&g_sdl_runtime))) &&
+                     (map_view_left(&g_sdl_runtime) - 1 < (int)(x + masked_value * 2))) &&
+                    (map_view_top(&g_sdl_runtime) - 1 < (int)(y + 0x14))) {
                     (*h1_gui->text_foreground_set)(0, g_map_canvas);
                     (*h1_gui->text_draw_mode)((int)((x + 1) * 0x10000) >> 0x10,
                                               (int)((y + 1) * 0x10000) >> 0x10, (uint32_t)text,

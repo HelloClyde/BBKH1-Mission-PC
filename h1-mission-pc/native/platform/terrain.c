@@ -5,7 +5,6 @@
 #include <string.h>
 #include <SDL.h>
 
-#define TERRAIN_DENSITY 6
 #define CHUNK_WIDTH 128
 #define CHUNK_HEIGHT 64
 #define CACHE_BYTES (64u * 1024u * 1024u)
@@ -14,8 +13,6 @@
 #define TERRAIN_BORDER 4
 #define CW ((CHUNK_WIDTH + COARSE_PAD * 2) * COARSE_SCALE + 1)
 #define CH ((CHUNK_HEIGHT + COARSE_PAD * 2) * COARSE_SCALE + 1)
-#define PW (CHUNK_WIDTH * TERRAIN_DENSITY + TERRAIN_BORDER * 2)
-#define PH (CHUNK_HEIGHT * TERRAIN_DENSITY + TERRAIN_BORDER * 2)
 
 typedef struct TerrainColor {
     float r, g, b;
@@ -27,6 +24,7 @@ typedef struct TerrainChunk {
 } TerrainChunk;
 typedef struct TerrainState {
     int checked, available;
+    int density;
     unsigned material_width, material_height, logical_width, logical_height;
     int16_t *detail;
     uint32_t resource_id, map_hash, rejected_resource_id;
@@ -306,11 +304,13 @@ static float terrain_detail(TerrainState *s, float wx, float wy)
 /** 从不可变原图集重建一块连续地表，绝不反复处理上一次已经滤过的缓存。 */
 static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
 {
+    int pw = CHUNK_WIDTH * s->density + TERRAIN_BORDER * 2;
+    int ph = CHUNK_HEIGHT * s->density + TERRAIN_BORDER * 2;
     uint64_t start = SDL_GetPerformanceCounter();
     TerrainChunk *chunk = calloc(1, sizeof(*chunk));
     if (!chunk)
         return NULL;
-    chunk->pixels = malloc(PW * PH * 4);
+    chunk->pixels = malloc(pw * ph * 4);
     if (!chunk->pixels) {
         free(chunk);
         return NULL;
@@ -372,14 +372,14 @@ static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
     free(mix_a);
     free(mix_b);
     free(preblend);
-    for (int y = 0; y < PH; ++y)
-        for (int x = 0; x < PW; ++x) {
-            float wx = cx * CHUNK_WIDTH + (x - TERRAIN_BORDER + .5f) / TERRAIN_DENSITY;
-            float wy = cy * CHUNK_HEIGHT + (y - TERRAIN_BORDER + .5f) / TERRAIN_DENSITY;
+    for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x) {
+            float wx = cx * CHUNK_WIDTH + (x - TERRAIN_BORDER + .5f) / s->density;
+            float wy = cy * CHUNK_HEIGHT + (y - TERRAIN_BORDER + .5f) / s->density;
             int visible;
             TerrainColor raw = terrain_sample(s, wx, wy, NULL, &visible);
             if (!visible) {
-                chunk->pixels[y * PW + x] = 0;
+                chunk->pixels[y * pw + x] = 0;
                 continue;
             }
             float gx = (wx - ox) * COARSE_SCALE, gy = (wy - oy) * COARSE_SCALE;
@@ -388,13 +388,13 @@ static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
             float grass = terrain_clamp(terrain_green(low) * 3);
             float u = wx / 64 + wy / 32 - .5f, v = -wx / 64 + wy / 32 + .5f;
             float distance =
-                fminf(fabsf(u - roundf(u)), fabsf(v - roundf(v))) * 64 * TERRAIN_DENSITY / sqrtf(5);
+                fminf(fabsf(u - roundf(u)), fabsf(v - roundf(v))) * 64 * s->density / sqrtf(5);
             float high = terrain_clamp(distance / 6) * (1 - grass);
             float detail = terrain_detail(s, wx, wy) * grass * .65f;
             unsigned r = (unsigned)fmaxf(0, fminf(255, low.r + (raw.r - old.r) * high + detail));
             unsigned g = (unsigned)fmaxf(0, fminf(255, low.g + (raw.g - old.g) * high + detail));
             unsigned b = (unsigned)fmaxf(0, fminf(255, low.b + (raw.b - old.b) * high + detail));
-            chunk->pixels[y * PW + x] = r << 16 | g << 8 | b;
+            chunk->pixels[y * pw + x] = r << 16 | g << 8 | b;
         }
     chunk->x = cx;
     chunk->y = cy;
@@ -411,6 +411,7 @@ static int terrain_build_worker(void *argument)
     const TerrainState *source = job->source;
     /* 只复制冻结的输入；不读取主线程正在更新的 LRU、计数器或后台任务状态。 */
     TerrainState local = {0};
+    local.density = source->density;
     local.material_width = source->material_width;
     local.material_height = source->material_height;
     local.logical_width = source->logical_width;
@@ -441,18 +442,20 @@ static int terrain_build_worker(void *argument)
 /** 只有主线程发布完成的分块并回收 LRU，工作线程结束之前不推进游戏逻辑。 */
 static void terrain_insert(TerrainState *s, TerrainChunk *chunk)
 {
-    while (s->chunks && s->cache_bytes + PW * PH * 4 > CACHE_BYTES) {
+    int pw = CHUNK_WIDTH * s->density + TERRAIN_BORDER * 2;
+    int ph = CHUNK_HEIGHT * s->density + TERRAIN_BORDER * 2;
+    while (s->chunks && s->cache_bytes + pw * ph * 4 > CACHE_BYTES) {
         TerrainChunk **last = &s->chunks;
         while ((*last)->next)
             last = &(*last)->next;
         free((*last)->pixels);
         free(*last);
         *last = NULL;
-        s->cache_bytes -= PW * PH * 4;
+        s->cache_bytes -= pw * ph * 4;
     }
     chunk->next = s->chunks;
     s->chunks = chunk;
-    s->cache_bytes += PW * PH * 4;
+    s->cache_bytes += pw * ph * 4;
 }
 
 /** 回收已完成的后台预取；地图切换和退出时等待，防止读取已释放的源数据。 */
@@ -650,6 +653,15 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
     if (!s || !s->available || !cells || !columns || !rows || (uint64_t)columns * rows > 1048576 ||
         canvas >= 64 || !r->canvas_pixels[canvas] || !terrain_load_atlas(r, s, resource_id))
         return 0;
+    int view_width = display_logical_width(r), view_height = display_logical_height(r);
+    int view_left = display_left(r), view_top = display_top(r);
+    int density = (6 * 480 + view_width - 1) / view_width;
+    if (s->density != density) {
+        terrain_clear_chunks(s); /* Wait for old-density workers before changing their inputs. */
+        s->density = density;
+    }
+    int pw = CHUNK_WIDTH * s->density + TERRAIN_BORDER * 2;
+    int ph = CHUNK_HEIGHT * s->density + TERRAIN_BORDER * 2;
     uint32_t hash = 2166136261u;
     for (size_t i = 0; i < (size_t)columns * rows; ++i)
         hash = (hash ^ (cells[i] & 0x7fff)) * 16777619u;
@@ -670,10 +682,10 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
     unsigned before = s->generated_chunks;
     double ms = s->generated_ms;
     uint64_t wall_start = SDL_GetPerformanceCounter();
-    int first_x = terrain_floor((float)camera_x / CHUNK_WIDTH),
-        last_x = terrain_floor((camera_x + 480.f) / CHUNK_WIDTH);
-    int first_y = terrain_floor((float)camera_y / CHUNK_HEIGHT),
-        last_y = terrain_floor((camera_y + 272.f) / CHUNK_HEIGHT);
+    int first_x = terrain_floor((float)(camera_x + view_left) / CHUNK_WIDTH),
+        last_x = terrain_floor((float)(camera_x + view_left + view_width) / CHUNK_WIDTH);
+    int first_y = terrain_floor((float)(camera_y + view_top) / CHUNK_HEIGHT),
+        last_y = terrain_floor((float)(camera_y + view_top + view_height) / CHUNK_HEIGHT);
     if (!s->chunks)
         terrain_prepare_visible(s, first_x - 1, first_y - 1, last_x + 1, last_y + 1);
     else
@@ -696,23 +708,23 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
                 right = w;
             if (bottom > h)
                 bottom = h;
-            float step_x = 480.f * TERRAIN_DENSITY / w,
-                  origin_x = (camera_x - cx * CHUNK_WIDTH) * TERRAIN_DENSITY + TERRAIN_BORDER - .5f;
+            float step_x = (float)view_width * s->density / w,
+                  origin_x = (camera_x + view_left - cx * CHUNK_WIDTH) * s->density + TERRAIN_BORDER - .5f;
             for (int x = left; x < right; ++x) {
                 float sx = origin_x + (x + .5f) * step_x;
                 if (sx < 0)
                     sx = 0;
-                if (sx > PW - 1.001f)
-                    sx = PW - 1.001f;
+                if (sx > pw - 1.001f)
+                    sx = pw - 1.001f;
                 sample_x[x] = (unsigned short)(sx + .5f);
             }
             for (int y = top; y < bottom; ++y) {
-                float sy = (camera_y + (y + .5f) * 272 / h - cy * CHUNK_HEIGHT) * TERRAIN_DENSITY +
+                float sy = (camera_y + view_top + (y + .5f) * view_height / h - cy * CHUNK_HEIGHT) * s->density +
                            TERRAIN_BORDER - .5f;
-                sy = fmaxf(0, fminf(PH - 1.001f, sy));
+                sy = fmaxf(0, fminf(ph - 1.001f, sy));
                 int iy = (int)(sy + .5f);
                 for (int x = left; x < right; ++x) {
-                    dest[y * w + x] = chunk->pixels[iy * PW + sample_x[x]];
+                    dest[y * w + x] = chunk->pixels[iy * pw + sample_x[x]];
                 }
             }
         }

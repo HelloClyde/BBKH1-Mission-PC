@@ -114,10 +114,10 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
         last_x = stride;
     if (last_y > rows)
         last_y = rows;
-    double step_x = (double)H1_PC_WIDTH * texture_width / ((double)stride * tile_width);
-    double step_y = (double)H1_PC_HEIGHT * texture_height / ((double)rows * tile_height);
-    double origin_x = (double)(source_x - x - tile_x) * texture_width / tile_width;
-    double origin_y = (double)(source_y - y - tile_y) * texture_height / tile_height;
+    double step_x = (double)display_logical_width(runtime) * texture_width / ((double)stride * tile_width);
+    double step_y = (double)display_logical_height(runtime) * texture_height / ((double)rows * tile_height);
+    double origin_x = (double)(source_x + display_left(runtime) - x - tile_x) * texture_width / tile_width;
+    double origin_y = (double)(source_y + display_top(runtime) - y - tile_y) * texture_height / tile_height;
     for (int output_y = first_y; output_y < last_y; ++output_y) {
         int sample_y = (int)(origin_y + (output_y + 0.5) * step_y);
         if (sample_y < first_sample_y)
