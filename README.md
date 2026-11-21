@@ -36,6 +36,8 @@ cd build
 
 “物品整理”HUD11 随后按[原字与原铭牌](docs/hud-item-panel.md)恢复，完整原图直接 SeedVR，不再重贴粗体字或改亮底板；其余 16 张 HUD／面板保持。
 
+[选中按钮接缝修复](docs/ui-atlas-seams.md)限制源区域采样，并修正四张按钮图集的分隔线晕边和声音开关底色；保留现有原字和按钮布局。
+
 树木与木本素材现按 [FLUX.2 Klein Tile、BiRefNet 与 Color Match 流程](docs/tree-family.md)补齐 32 项，覆盖阔叶、花树、秋叶、雪树、枯枝和棕榈，原先认可的 1007、1036 保留。同一素材的所有地图实例共用替换结果；其他新 RGB 超分任务默认 SeedVR。原地图绘制及离线变体的检查范围见说明。
 
 ComfyUI 超分、逐格精修及 2560×1440 运行配置见 [2K 素材工作流](docs/superres.md)。[视频 SeedVR 与 BiRefNet 新遮罩流程](docs/temporal-assets.md) 已完成 31 套身体图集的 129 张朝向动作表、1,419 个原始姿势槽并接入游戏；NPC 完整性检查覆盖全部 28 套，男主八方向走路已在 Windows 中实际验证。其余 74 套敌人、部分技能图标和柔光仍保留原图或原形状重采样。此前 [SeedVR → Qwen 静帧试验](docs/hybrid-assets.md) 保留作对照，不能当作动画一致性通过。

@@ -30,6 +30,12 @@ add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
 add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_directory "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts" "$<TARGET_FILE_DIR:h1_mission>/data/fonts")
 if(BUILD_TESTING)
+    add_executable(h1_mission_bitmap_crop_probe ../tests/native_bitmap_crops.c)
+    target_link_libraries(h1_mission_bitmap_crop_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_bitmap_crop_probe PRIVATE SDL_MAIN_HANDLED)
+    add_test(NAME mission_bitmap_crop_bounds COMMAND h1_mission_bitmap_crop_probe)
+    set_tests_properties(mission_bitmap_crop_bounds PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
     add_executable(h1_mission_terrain_probe ../tests/native_terrain.c)
     target_link_libraries(h1_mission_terrain_probe PRIVATE mission_platform)
     target_compile_definitions(h1_mission_terrain_probe PRIVATE SDL_MAIN_HANDLED)

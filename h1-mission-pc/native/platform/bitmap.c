@@ -62,6 +62,26 @@ static uint32_t bitmap_blend(uint32_t foreground, uint32_t background, unsigned 
     return output;
 }
 
+/** 限定到裁剪区域内的实际像素中心，避免非整数缩放读到相邻图格的分隔线。 */
+static void bitmap_sample_bounds(int logical_first, int logical_last, int logical_size,
+                                 int texture_size, int *first_sample, int *last_sample)
+{
+    int first = (int)((2LL * logical_first * texture_size + logical_size - 1) /
+                      (2LL * logical_size));
+    int past_last = (int)((2LL * logical_last * texture_size + logical_size - 1) /
+                          (2LL * logical_size));
+    if (first >= past_last) {
+        /* 缩小素材的极窄区域可能没有像素中心，使用区域中点最邻近的像素。 */
+        first = (int)(((int64_t)logical_first + logical_last) * texture_size /
+                      (2LL * logical_size));
+        if (first >= texture_size)
+            first = texture_size - 1;
+        past_last = first + 1;
+    }
+    *first_sample = first;
+    *last_sample = past_last - 1;
+}
+
 /** 对一格的实际像素进行采样，独立处理逻辑裁剪和物理目标边界。 */
 static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, int texture_width,
                                int texture_height, int tile_x, int tile_y, int tile_width,
@@ -74,6 +94,13 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
     int right = source_x + width < tile_x + tile_width ? source_x + width : tile_x + tile_width;
     int bottom =
         source_y + height < tile_y + tile_height ? source_y + height : tile_y + tile_height;
+    if (left >= right || top >= bottom)
+        return;
+    int first_sample_x, last_sample_x, first_sample_y, last_sample_y;
+    bitmap_sample_bounds(left - tile_x, right - tile_x, tile_width, texture_width,
+                         &first_sample_x, &last_sample_x);
+    bitmap_sample_bounds(top - tile_y, bottom - tile_y, tile_height, texture_height,
+                         &first_sample_y, &last_sample_y);
     int first_x = display_x(runtime, x + left - source_x);
     int first_y = display_y(runtime, y + top - source_y);
     int last_x = display_x(runtime, x + right - source_x);
@@ -93,16 +120,16 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
     double origin_y = (double)(source_y - y - tile_y) * texture_height / tile_height;
     for (int output_y = first_y; output_y < last_y; ++output_y) {
         int sample_y = (int)(origin_y + (output_y + 0.5) * step_y);
-        if (sample_y < 0)
-            sample_y = 0;
-        if (sample_y >= texture_height)
-            sample_y = texture_height - 1;
+        if (sample_y < first_sample_y)
+            sample_y = first_sample_y;
+        if (sample_y > last_sample_y)
+            sample_y = last_sample_y;
         for (int output_x = first_x; output_x < last_x; ++output_x) {
             int sample_x = (int)(origin_x + (output_x + 0.5) * step_x);
-            if (sample_x < 0)
-                sample_x = 0;
-            if (sample_x >= texture_width)
-                sample_x = texture_width - 1;
+            if (sample_x < first_sample_x)
+                sample_x = first_sample_x;
+            if (sample_x > last_sample_x)
+                sample_x = last_sample_x;
             uint32_t color = pixels[sample_y * texture_width + sample_x];
             if (transparent && color_key && (color & 0xffffff) == 0xff00ff)
                 continue;
