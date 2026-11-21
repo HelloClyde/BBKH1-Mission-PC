@@ -130,6 +130,22 @@ int main(void)
     CHECK(r->canvas_pixels[0][0] == retained);
     _unlink(other);
     sdl_terrain_shutdown(r);
+    /* A matching optional world surface must actually replace the procedural
+     * RGB. A real tile edit must invalidate it and restore the original path. */
+    char world_path[220];snprintf(world_path,sizeof(world_path),"%s/world-00741.h1wg",materials);
+    uint32_t hash=2166136261u;
+    for(unsigned i=0;i<40*128;++i)hash=(hash^(cells[i]&0x7fff))*16777619u;
+    uint32_t world_header[11]={0,1,741,hash,40,128,1,1312,1056,1,0};memcpy(world_header,"H1WG",4);
+    f=fopen(world_path,"wb");CHECK(f);CHECK(fwrite(world_header,4,11,f)==11);
+    for(int i=0;i<1312*1056;++i){uint32_t p=0xff234567u;CHECK(fwrite(&p,4,1,f)==1);}
+    fclose(f);
+    uint32_t original_pixel=r->canvas_pixels[0][300*1920+300];
+    CHECK(sdl_terrain_draw(r,741,128,64,40,128,cells,0));
+    CHECK(r->canvas_pixels[0][300*1920+300]==0x234567);
+    cells[0]=0;
+    CHECK(sdl_terrain_draw(r,741,128,64,40,128,cells,0));
+    CHECK(r->canvas_pixels[0][300*1920+300]==original_pixel);
+    CHECK(!_unlink(world_path));sdl_terrain_shutdown(r);
     free(allocation);
     CHECK(!_unlink(material));
     allocation = calloc(1920 * 1080, 4);

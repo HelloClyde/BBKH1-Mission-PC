@@ -341,6 +341,10 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
             ground = pack_ground_detail(Path(profile_path).resolve().parent / "ground-detail", destination / "terrain")
             if ground is not None:
                 report["ground_detail"] = ground
+            from .ground_world_pack import pack_world_ground
+            world = pack_world_ground(Path(profile_path).resolve().parent / "world-ground", destination / "terrain")
+            if world is not None:
+                report["world_ground"] = world
         if ground is None:
             (destination / "terrain" / "grass-detail.h1td").unlink(missing_ok=True)
         write_json(destination / "asset-build.json", report)

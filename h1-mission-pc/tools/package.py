@@ -14,6 +14,9 @@ for name in ['h1_mission.exe','SDL2.dll']:shutil.copy2(a.build/name,package/name
 for name in ['DataLib.dat','DataLibIndex.dat','LyxzConfigInf.txt','HZK_LIB.BIN','ascii.bin','cjk16.bin']:shutil.copy2(a.build/'data'/name,package/'data'/name)
 if not (a.build/'data/ui/map-view.h1tx').is_file():raise SystemExit('Build the current program and its map-view UI skin before packaging')
 shutil.copytree(a.build/'data/ui',package/'data/ui',dirs_exist_ok=True)
+for folder in ['textures','terrain']:
+    if (a.build/'data'/folder).is_dir():
+        shutil.copytree(a.build/'data'/folder,package/'data'/folder,dirs_exist_ok=True)
 if (a.build/'mission-pc.ini').exists():shutil.copy2(a.build/'mission-pc.ini',package/'mission-pc.ini')
 (package/'启动使命.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\npowershell.exe -NoProfile -Command "Start-Process -FilePath \'./h1_mission.exe\' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden"\r\n')
 shutil.copy2(ROOT.parent/'README.md',package/'说明.md')

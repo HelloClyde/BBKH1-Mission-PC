@@ -1,5 +1,6 @@
 #include "platform/terrain.h"
 #include "platform/runtime.h"
+#include "platform/terrain_world.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,7 @@ typedef struct TerrainColor {
 } TerrainColor;
 typedef struct TerrainChunk {
     int x, y;
+    int world;
     uint32_t *pixels;
     struct TerrainChunk *next;
 } TerrainChunk;
@@ -35,6 +37,7 @@ typedef struct TerrainState {
     const uint32_t *cells;
     uint32_t *owned_cells;
     struct TerrainAsync *async;
+    TerrainWorld world;
     int last_camera_x, last_camera_y;
     TerrainChunk *chunks;
     size_t cache_bytes;
@@ -310,14 +313,24 @@ static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
     TerrainChunk *chunk = calloc(1, sizeof(*chunk));
     if (!chunk)
         return NULL;
+    int world_complete = 0;
+    uint32_t *world = terrain_world_chunk(&s->world, cx, cy, s->density, TERRAIN_BORDER, &world_complete);
+    if (world && world_complete) {
+        chunk->world = 1;
+        chunk->pixels = world;
+        for (int i = 0; i < pw*ph; ++i) chunk->pixels[i] &= 0xffffff;
+        goto completed_chunk;
+    }
     chunk->pixels = malloc(pw * ph * 4);
     if (!chunk->pixels) {
+        free(world);
         free(chunk);
         return NULL;
     }
     float *mix_a = calloc(CW * CH * 4, sizeof(float)), *mix_b = malloc(CW * CH * 4 * sizeof(float));
     TerrainColor *preblend = malloc(CW * CH * sizeof(TerrainColor));
     if (!mix_a || !mix_b || !preblend) {
+        free(world);
         free(mix_a);
         free(mix_b);
         free(preblend);
@@ -374,6 +387,11 @@ static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
     free(preblend);
     for (int y = 0; y < ph; ++y)
         for (int x = 0; x < pw; ++x) {
+            if (world && (world[y*pw+x] >> 24) == 255) {
+                chunk->world = 1;
+                chunk->pixels[y*pw+x] = world[y*pw+x] & 0xffffff;
+                continue;
+            }
             float wx = cx * CHUNK_WIDTH + (x - TERRAIN_BORDER + .5f) / s->density;
             float wy = cy * CHUNK_HEIGHT + (y - TERRAIN_BORDER + .5f) / s->density;
             int visible;
@@ -396,6 +414,8 @@ static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
             unsigned b = (unsigned)fmaxf(0, fminf(255, low.b + (raw.b - old.b) * high + detail));
             chunk->pixels[y * pw + x] = r << 16 | g << 8 | b;
         }
+    free(world);
+completed_chunk:
     chunk->x = cx;
     chunk->y = cy;
     s->generated_chunks++;
@@ -417,6 +437,7 @@ static int terrain_build_worker(void *argument)
     local.logical_width = source->logical_width;
     local.logical_height = source->logical_height;
     local.detail = source->detail;
+    local.world = source->world;
     local.texture_width = source->texture_width;
     local.texture_height = source->texture_height;
     local.frame_columns = source->frame_columns;
@@ -677,9 +698,11 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
         s->rows = rows;
         s->cells = s->owned_cells;
     }
+    terrain_world_select(&s->world, r->display.texture_directory, resource_id, hash, columns, rows, r->trace_log);
     terrain_collect(s, 0);
     uint32_t *dest = r->canvas_pixels[canvas];
     unsigned before = s->generated_chunks;
+    unsigned world_visible = 0;
     double ms = s->generated_ms;
     uint64_t wall_start = SDL_GetPerformanceCounter();
     int first_x = terrain_floor((float)(camera_x + view_left) / CHUNK_WIDTH),
@@ -696,6 +719,7 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
             TerrainChunk *chunk = terrain_chunk(s, cx, cy);
             if (!chunk)
                 return 0;
+            world_visible += chunk->world != 0;
             int left = display_x(r, cx * CHUNK_WIDTH - camera_x),
                 right = display_x(r, (cx + 1) * CHUNK_WIDTH - camera_x);
             int top = display_y(r, cy * CHUNK_HEIGHT - camera_y),
@@ -735,11 +759,11 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
     if (r->trace_log)
         fprintf(
             r->trace_log,
-            "TERRAIN_BUILD resource=%u chunks=%u sum_ms=%.2f wall_ms=%.2f bytes=%u camera=%d,%d\n",
+            "TERRAIN_BUILD resource=%u chunks=%u sum_ms=%.2f wall_ms=%.2f bytes=%u camera=%d,%d world=%u\n",
             resource_id, s->generated_chunks - before, s->generated_ms - ms,
             (double)(SDL_GetPerformanceCounter() - wall_start) * 1000 /
                 SDL_GetPerformanceFrequency(),
-            (unsigned)s->cache_bytes, camera_x, camera_y);
+            (unsigned)s->cache_bytes, camera_x, camera_y, world_visible);
     return 1;
 }
 
