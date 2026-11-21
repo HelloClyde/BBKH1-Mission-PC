@@ -57,17 +57,18 @@ def main():
     for record in records:
         rid=record['id'];root=work/f'actor-results/{rid:05d}'
         if not (root/'resource.json').exists():continue
-        count=0
+        count=0;pose_hashes={}
         for direction in range(record['virtual']['rows']):
             folder=root/f'direction-{direction}';report=json.loads((folder/'result.json').read_text())
             for pose,source in enumerate(direction_frames(assets,record['virtual'],direction)):
                 path=folder/report['rgba'][pose]
+                pose_hashes[str(path.relative_to(work))]=digest(path)
                 with Image.open(path) as image:
                     candidate=image.convert('RGBA');regions=local_coverage(source,candidate)
                     if regions:views=aligned_views(source,candidate,cell=192)
                 count+=1
                 if not regions:continue
-                case=dict(id=rid,direction=direction,pose=pose,candidate=str(path.relative_to(work)),sha256=digest(path),regions=regions)
+                case=dict(id=rid,direction=direction,pose=pose,candidate=str(path.relative_to(work)),sha256=pose_hashes[str(path.relative_to(work))],regions=regions)
                 flags.append(case)
                 if page is None:page=Image.new('RGB',(1728,2100),'#333333');draw=ImageDraw.Draw(page)
                 index=len(cases);left=index%3*576;top=index//3*210
@@ -77,7 +78,7 @@ def main():
                 if len(cases)==30:
                     name=f'contours-{len(pages):03d}.jpg';page.save(out/name,quality=95)
                     pages.append(dict(file=name,sha256=digest(out/name),cases=cases));page=None;cases=[]
-        checked.append(dict(id=rid,poses=count))
+        checked.append(dict(id=rid,poses=count,input_sha256=pose_hashes,source_sha256=record['source_sha256']))
         print(f'LOCAL_CONTOURS id={rid} poses={count} flags={sum(c["id"]==rid for c in flags)}',flush=True)
     if page is not None:
         page=page.crop((0,0,page.width,math.ceil(len(cases)/3)*210))

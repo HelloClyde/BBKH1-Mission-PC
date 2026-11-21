@@ -6,10 +6,35 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from mission_assets.actor_mattes import retain_chromatic_foreground,retain_white_background_foreground
+from mission_assets.actor_mattes import retain_chromatic_foreground,retain_white_background_foreground,retain_contrast_background_foreground
 
 
 class ActorMatteTests(unittest.TestCase):
+    def test_navy_background_recovers_dark_boot_with_half_opacity_edge(self):
+        background=np.array((16,24,64))
+        foreground=np.array((72,58,35))
+        pixels=np.tile(background.astype(np.uint8),(24,30,1))
+        pixels[7:17,9:20]=foreground
+        pixels[6,9:20]=np.rint((background+foreground)/2).astype(np.uint8)
+        mask=Image.new('L',(30,24));mask.putpixel((25,20),240)
+        restored,report=retain_contrast_background_foreground(Image.fromarray(pixels),mask,background,40)
+        self.assertEqual(restored.getpixel((13,11)),255)
+        self.assertLessEqual(abs(restored.getpixel((13,6))-128),3)
+        self.assertEqual(restored.getpixel((25,20)),240)
+        self.assertEqual(restored.getpixel((2,2)),0)
+        self.assertFalse(report['original_mask_used'])
+
+    def test_navy_noise_and_complete_soft_matte_are_preserved(self):
+        background=(16,24,64)
+        pixels=np.tile(np.array((22,30,70),dtype=np.uint8),(24,30,1))
+        pixels[5:7,5:7]=(70,55,30)
+        mask=Image.new('L',(30,24))
+        restored,_=retain_contrast_background_foreground(Image.fromarray(pixels),mask,background,40)
+        self.assertEqual(restored.tobytes(),mask.tobytes())
+        rgb=Image.new('RGB',(20,20),(70,55,30));mask=Image.new('L',(20,20),240)
+        restored,_=retain_contrast_background_foreground(rgb,mask,background,40)
+        self.assertEqual(restored.tobytes(),mask.tobytes())
+
     def test_white_background_recovers_dark_foot_and_preserves_optical_edge(self):
         pixels=np.full((24,30,3),255,dtype=np.uint8)
         pixels[7:17,9:20]=(35,30,25)

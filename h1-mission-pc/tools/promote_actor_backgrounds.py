@@ -63,9 +63,17 @@ def main():
         native=pack_one(candidate,records[rid],entries[rid]['image'],pack)
         state_path=work/f'actor-chroma-state-v3/{rid:05d}.json';previous=json.loads(state_path.read_text())
         atomic_json(backup/'producer-state.json',previous)
+        poses=[];changed=[]
+        for direction in range(records[rid]['virtual']['rows']):
+            folder=old_root/f'direction-{direction}';report=json.loads((folder/'result.json').read_text())
+            for pose,name in enumerate(report['rgba']):
+                detail=dict(direction=direction,pose=pose,background_rgb=report.get('background_rgb'),
+                    method='Recorded SeedVR RGB and revised matte',original_mask_used=False)
+                poses.append(detail)
+                if digest(folder/name)!=digest(backup/'actor-results'/f'direction-{direction}'/name):changed.append(detail)
         state=dict(id=rid,complete=True,receipt_sha256=receipt_sha,native=native,
             source_mask_reapplied=False,review_required=False,installed=False,
-            original_model_rgb_retained=True,changed_poses=[],
+            original_model_rgb_retained=True,changed_poses=changed,poses=poses,
             contrast_background_revision=dict(source=str(revisions),review_sha256=digest(args.review),
                 reviewed_receipt_sha256=review['resources'][str(rid)]['receipt_sha256'],
                 previous_receipt_sha256=previous['receipt_sha256'],

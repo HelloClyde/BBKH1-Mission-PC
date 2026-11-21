@@ -5,18 +5,19 @@ from PIL import Image
 from scipy import ndimage
 
 
-def retain_white_background_foreground(rgb, semantic_alpha):
+def retain_white_background_foreground(rgb, semantic_alpha, minimum_contrast=80):
     """Retain dark feet/weapons omitted on a recorded white input, using only new RGB.
 
     Recover substantial missing high-contrast cores and their four-pixel optical
     border. A complete semantic matte remains byte-identical; near-white background
     variation and isolated noise cannot initiate recovery.
     """
+    if not 0 < minimum_contrast < 255:raise ValueError('Use a foreground contrast between 0 and 255')
     pixels=np.asarray(rgb.convert('RGB'),dtype=np.float32)
     matte=np.asarray(semantic_alpha.convert('L'),dtype=np.uint8)
     if pixels.shape[:2]!=matte.shape:raise ValueError('RGB/matte dimensions differ')
     contrast=255-pixels.min(axis=2)
-    strong=ndimage.binary_erosion(contrast>80,iterations=1)
+    strong=ndimage.binary_erosion(contrast>minimum_contrast,iterations=1)
     missing=strong&(matte<128)
     labels,count=ndimage.label(missing)
     counts=np.bincount(labels.ravel(),minlength=count+1);counts[0]=0
@@ -34,7 +35,7 @@ def retain_white_background_foreground(rgb, semantic_alpha):
     result=np.maximum(matte,supplement)
     return Image.fromarray(result),dict(added_core_pixels=int(seeds.sum()),
         added_pixels=int((result>matte).sum()),method='Restored RGB white-background contrast plus local optical edge',
-        original_mask_used=False,background_rgb=[255,255,255])
+        original_mask_used=False,background_rgb=[255,255,255],minimum_contrast=minimum_contrast)
 
 
 def retain_chromatic_foreground(rgb, semantic_alpha, background=127):
@@ -79,3 +80,39 @@ def retain_chromatic_foreground(rgb, semantic_alpha, background=127):
     return Image.fromarray(result),dict(added_core_pixels=int(missing.sum()),
         added_pixels=int((result>matte).sum()),method='restored-RGB chroma plus local optical edge',
         original_mask_used=False)
+
+
+def retain_contrast_background_foreground(rgb, semantic_alpha, background_rgb, minimum_contrast):
+    """Recover missing cores and optical borders against an explicitly recorded RGB background.
+
+    Contrast is measured against the new model input background, never an old
+    silhouette. Erosion and substantial connected cores reject isolated noise;
+    the unchanged semantic matte supplies the rest of the actor.
+    """
+    background=np.asarray(background_rgb,dtype=np.float32)
+    if background.shape!=(3,) or np.any(background<0) or np.any(background>255):
+        raise ValueError('Use three valid background color channels')
+    if not 0<minimum_contrast<255:raise ValueError('Use a foreground contrast between 0 and 255')
+    pixels=np.asarray(rgb.convert('RGB'),dtype=np.float32)
+    matte=np.asarray(semantic_alpha.convert('L'),dtype=np.uint8)
+    if pixels.shape[:2]!=matte.shape:raise ValueError('RGB/matte dimensions differ')
+    contrast=np.max(np.abs(pixels-background),axis=2)
+    strong=ndimage.binary_erosion(contrast>minimum_contrast,iterations=1)
+    missing=strong&(matte<128)
+    labels,count=ndimage.label(missing)
+    counts=np.bincount(labels.ravel(),minlength=count+1);counts[0]=0
+    seeds=missing&(counts[labels]>=16)
+    if not seeds.any():return semantic_alpha.copy(),dict(added_core_pixels=0,added_pixels=0)
+    distance,nearest=ndimage.distance_transform_edt(~seeds,return_indices=True)
+    foreground=pixels[tuple(nearest)]-background
+    opacity=np.sum((pixels-background)*foreground,axis=2)/np.maximum(np.sum(foreground**2,axis=2),1)
+    projected=background+opacity[:,:,None]*foreground
+    residual=np.max(np.abs(projected-pixels),axis=2)
+    edge=(distance<=4)&(contrast>3)&(residual<20)&(opacity>0)
+    supplement=np.zeros(matte.shape,dtype=np.uint8)
+    supplement[edge]=np.rint(np.clip(opacity[edge],0,1)*255).astype(np.uint8)
+    supplement[seeds]=255
+    result=np.maximum(matte,supplement)
+    return Image.fromarray(result),dict(added_core_pixels=int(seeds.sum()),added_pixels=int((result>matte).sum()),
+        method='Restored RGB recorded-background contrast plus local optical edge',original_mask_used=False,
+        background_rgb=list(map(int,background_rgb)),minimum_contrast=minimum_contrast)
