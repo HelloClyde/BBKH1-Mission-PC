@@ -60,8 +60,12 @@ def main():
     if any(path.is_relative_to(game) for path in (candidate, pack, backup, out)) or game.is_relative_to(pack):
         parser.error('Use separate game, producer, backup and evidence directories')
     review = json.loads(args.review.read_text(encoding='utf-8'))
-    if not args.resources and not review.get('complete'):
-        parser.error('Incomplete review: select explicitly accepted resource IDs')
+    if not args.resources:
+        index=json.loads((candidate/'candidate-index.json').read_text(encoding='utf-8'))
+        if not review.get('complete') or review.get('cohort_only') or not index['all_planned_resources']:
+            parser.error('Incomplete review or candidate: select explicitly accepted resource IDs')
+        if set(map(int,review['resources']))!={item['id'] for item in index['resources']}:
+            parser.error('Full review and candidate coverage differ')
     selected = sorted(set(args.resources or map(int, review['resources'])))
     if not selected or any(str(rid) not in review['resources'] for rid in selected):
         parser.error('Select reviewed resources only')

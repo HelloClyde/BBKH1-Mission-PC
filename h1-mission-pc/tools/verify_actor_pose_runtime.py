@@ -31,7 +31,7 @@ def enemy_section(payload,decode):
     return cursor
 
 
-def pose_fixture(payload,assets,entries,layout,definition,direction,pose):
+def pose_fixture(payload,assets,entries,layout,definition,direction,pose,offset_x=96):
     """Set legal private entity inputs; execute the unchanged game's load and render paths."""
     decode,encode=save_codec();end=enemy_section(payload,decode)
     state=bytearray(payload[0x2748:0x27de].translate(decode))
@@ -47,7 +47,7 @@ def pose_fixture(payload,assets,entries,layout,definition,direction,pose):
             if value&0xb8008000:continue
             x=column*32+((row+1)%2)*16+16;y=row*8+8
             if x<centering[0] or y<centering[1] or x+480-centering[0]>columns*32 or y+272-centering[1]>rows*8:continue
-            choices.append((abs(x-px-96)+abs(y-py),x,y))
+            choices.append((abs(x-px-offset_x)+abs(y-py),x,y))
     if not choices:raise ValueError('No legal visible private monster tile')
     _,x,y=min(choices)
     camera=(x-centering[0],y-centering[1]);struct.pack_into('<hhhh',state,0x36,*camera,*camera)
@@ -63,7 +63,7 @@ def pose_fixture(payload,assets,entries,layout,definition,direction,pose):
     struct.pack_into('<HH',enemy,0x4c,layout['frame_width'],layout['frame_height'])
     body=bytearray(payload[:end]);body[0x2748:0x27de]=state.translate(encode)
     original_descriptor=struct.unpack_from('<H',original,0x26)[0]
-    return bytes(body)+struct.pack('<H',1).translate(encode)+enemy.translate(encode),dict(map_id=map_id,world=[x,y],camera=camera,definition=definition,
+    return bytes(body)+struct.pack('<H',1).translate(encode)+enemy.translate(encode),dict(map_id=map_id,world=[x,y],camera=camera,definition=definition,requested_offset_x=offset_x,
         original_definition_descriptor=original_descriptor,appearance_descriptor=layout['descriptor'],
         private_appearance_variant=original_descriptor!=layout['descriptor'])
 
@@ -95,6 +95,7 @@ def main():
     for name in ('game','pack','save','assets','work','review','out'):parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--cases',nargs='+',required=True,help='resource:direction:pose')
     parser.add_argument('--resume',action='store_true',help='Reuse only exact saved fixtures, native versions, executable and input scripts')
+    parser.add_argument('--offset-x',type=int,default=96,help='Preferred monster displacement from the player;use 32 to keep wide paws clear of the HUD')
     args=parser.parse_args();game,pack,source,assets,work,out=[p.resolve() for p in (args.game,args.pack,args.save,args.assets,args.work,args.out)]
     if (out.exists() and not args.resume) or out.is_relative_to(game) or out.is_relative_to(pack):parser.error('Use a new independent runtime,or explicitly resume verified inputs')
     cases=[tuple(map(int,c.split(':'))) for c in args.cases];selected=sorted({c[0] for c in cases})
@@ -144,7 +145,7 @@ def main():
     for rid,direction,pose in cases:
         layout=records[rid]['virtual']
         if not 0<=direction<layout['rows'] or not 0<=pose<layout['columns']:raise ValueError('Invalid original pose')
-        fixture,placement=pose_fixture(payload,assets,entries,layout,definition_for_layout(layout,definitions,assets,entries),direction,pose)
+        fixture,placement=pose_fixture(payload,assets,entries,layout,definition_for_layout(layout,definitions,assets,entries),direction,pose,args.offset_x)
         (out/'data/lyxz1.lysav').write_bytes(fixture)
         name=f'actor-{rid}-d{direction}-p{pose}'
         if previous:
