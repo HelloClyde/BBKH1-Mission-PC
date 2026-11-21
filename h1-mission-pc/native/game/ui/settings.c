@@ -11,8 +11,46 @@
 #include "runtime/strings.h"
 #include "game/script/execution.h"
 #include "game/ui/map_view_control.h"
+#include "game/ui/settings_layout.h"
 #include "game/ui/dialogs.h"
 #include "platform/map_view.h"
+
+/** 上移原显示页内容；原图空白背景以连续色调补齐，不拉伸字和按钮。 */
+static void display_settings_relayout(uint32_t canvas, uint32_t page_resource)
+{
+    (*h1_gui->canvas_copy_region)(117, 47, 330, 160 - DISPLAY_SETTINGS_RISE,
+                                 117, 47 + DISPLAY_SETTINGS_RISE, canvas, canvas);
+    /* Match the replacement strip's boundary colour, then fade that correction
+     * across the margin. Preserve its two-dimensional grain instead of
+     * stretching one pixel row into visible vertical streaks. */
+    SdlGameRuntime *runtime = &g_sdl_runtime;
+    int width = display_width(runtime), height = display_height(runtime);
+    int left = 117 * width / 480, right = 447 * width / 480;
+    int top = (207 - DISPLAY_SETTINGS_RISE) * height / 272, bottom = 207 * height / 272;
+    uint32_t *pixels = runtime->canvas_pixels[canvas];
+    int colour_delta[3] = {0};
+    for (int column = left; column < right; ++column)
+        for (int channel = 0; channel < 3; ++channel)
+            colour_delta[channel] += (pixels[(top - 1) * width + column] >> (channel * 8)) & 255;
+    image_draw(page_resource, 117, 207 - DISPLAY_SETTINGS_RISE, 330,
+               DISPLAY_SETTINGS_RISE, 117, 150, canvas, 0);
+    for (int column = left; column < right; ++column)
+        for (int channel = 0; channel < 3; ++channel)
+            colour_delta[channel] -= (pixels[top * width + column] >> (channel * 8)) & 255;
+    for (int row = top; row < bottom; ++row) {
+        for (int column = left; column < right; ++column) {
+            uint32_t colour = pixels[row * width + column], corrected = 0;
+            for (int channel = 0; channel < 3; ++channel) {
+                int value = ((colour >> (channel * 8)) & 255) +
+                    colour_delta[channel] * (bottom - row) / ((right - left) * (bottom - top));
+                if (value < 0) value = 0;
+                if (value > 255) value = 255;
+                corrected |= (uint32_t)value << (channel * 8);
+            }
+            pixels[row * width + column] = corrected;
+        }
+    }
+}
 
 /**
  * 处理声音、显示及控制设置页面，并保存用户配置。
@@ -227,6 +265,8 @@ uint32_t settings_dialog_run(void)
                     locals.saved_value_limit = 1;
                     setting_term_next = (int)(short)locals.saved_value_part;
                     shifted_value = (int)FIELD2(locals.saved_value_part, 2);
+                    if (setting_term_previous == 1)
+                        shifted_value = settings_display_pointer_y(setting_term_next, shifted_value);
                     locals.destination_x = 0xff;
                     if (setting_term_previous == 1) {
                         file_handle = 0;
@@ -369,6 +409,8 @@ uint32_t settings_dialog_run(void)
                         setting_term_next = (int)(short)locals.saved_value_part;
                         if (locals.event == 1) {
                             shifted_value_next = (int)FIELD2(locals.saved_value_part, 2);
+                            if (setting_term_previous == 1)
+                                shifted_value_next = settings_display_pointer_y(setting_term_next, shifted_value_next);
                             file_handle = 0;
                             shifted_value = 0;
                             do {
@@ -815,8 +857,10 @@ uint32_t settings_dialog_run(void)
                             }
                         }
                     continue_settings_converted:
-                        if (setting_term_previous == 1)
+                        if (setting_term_previous == 1) {
+                            display_settings_relayout(canvas_next, locals.image_descriptor[1]);
                             map_view_control_draw(canvas_next, map_view_percent, map_view_pressed);
+                        }
                         (*h1_gui->canvas_copy)(0, canvas_next);
                     }
                 }

@@ -115,15 +115,17 @@ static int check_control(void)
     CHECK(map_view_control_tab_event(tab,&page) && page==0);
     tab[1]=0x68;CHECK(map_view_control_tab_event(tab,&page) && page==2);
     tab[1]=0x1c;CHECK(!map_view_control_tab_event(tab,&page) && page==2);
-    int value=100,pressed=0;uint32_t event[]={1,0,(140u<<16)|340};
+    int value=100,pressed=0;uint32_t event[]={1,0,(120u<<16)|340};
     CHECK(map_view_control_event(event,&value,&pressed)); CHECK(value==100 && pressed==2);
     event[0]=2; CHECK(map_view_control_event(event,&value,&pressed)); CHECK(value==125 && !pressed);
     event[0]=0x10;event[1]=0x6a;
     for(int i=0;i<20;++i)CHECK(map_view_control_event(event,&value,&pressed)); CHECK(value==300);
     event[1]=0x69;for(int i=0;i<20;++i)CHECK(map_view_control_event(event,&value,&pressed)); CHECK(value==100);
-    event[0]=1;event[2]=(140u<<16)|340;CHECK(map_view_control_event(event,&value,&pressed));
+    event[0]=1;event[2]=(120u<<16)|340;CHECK(map_view_control_event(event,&value,&pressed));
     event[0]=2;event[2]=0;CHECK(map_view_control_event(event,&value,&pressed));CHECK(value==100);
-    value=225;event[2]=(190u<<16)|280;CHECK(!map_view_control_event(event,&value,&pressed));CHECK(value==100);
+    value=225;event[2]=(170u<<16)|280;CHECK(!map_view_control_event(event,&value,&pressed));CHECK(value==100);
+    event[0]=1;event[2]=(140u<<16)|340;CHECK(!map_view_control_event(event,&value,&pressed));
+    value=225;event[0]=2;event[2]=(190u<<16)|280;CHECK(!map_view_control_event(event,&value,&pressed));CHECK(value==225);
     return 0;
 }
 

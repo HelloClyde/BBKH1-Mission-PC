@@ -13,7 +13,7 @@ enum { BACKGROUND=0x281400 };
 /** 用实际 UI 逻辑坐标检查只绘制在标签和三个控件区域内。 */
 static int in_control(int x,int y,int width,int height)
 {
-    const int areas[][4]={{178,136,54,12},{278,131,51,23},{253,132,23,21},{331,132,23,21}};
+    const int areas[][4]={{178,116,54,12},{278,111,51,23},{253,112,23,21},{331,112,23,21}};
     for(unsigned i=0;i<4;++i) {
         int left=areas[i][0]*width/480,right=(areas[i][0]+areas[i][2])*width/480;
         int top=areas[i][1]*height/272,bottom=(areas[i][1]+areas[i][3])*height/272;
@@ -55,7 +55,7 @@ int main(void)
         for(int i=0;i<width*height;++i)r->canvas_pixels[1][i]=BACKGROUND;
         CHECK(map_view_skin_draw(1,137,2));
         unsigned selected=0;
-        for(int y=132*height/272;y<153*height/272;++y)
+        for(int y=112*height/272;y<133*height/272;++y)
             for(int x=331*width/480;x<354*width/480;++x)selected+=normal[y*width+x]!=r->canvas_pixels[1][y*width+x];
         CHECK(selected>10);
         CHECK(!map_view_skin_draw(1,99,0) && !map_view_skin_draw(1,301,0));

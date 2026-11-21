@@ -1,4 +1,5 @@
 #include "game/ui/map_view_control.h"
+#include "game/ui/settings_layout.h"
 #include "compat/data_layout.h"
 #include "platform/map_view_skin.h"
 #include <stdio.h>
@@ -6,6 +7,7 @@
 /** 返回按键编号：1 减小视野，2 扩大视野。 */
 static int view_button(int x, int y)
 {
+    y += DISPLAY_SETTINGS_RISE;
     if (y < 132 || y >= 153) return 0;
     if (x >= 253 && x < 276) return 1;
     if (x >= 331 && x < 354) return 2;
@@ -47,7 +49,7 @@ int map_view_control_event(const uint32_t *event, int *percent, int *pressed)
             if (view_button(x, y) == previous) adjust_view(percent, previous == 1 ? -1 : 1);
             return 1;
         }
-        if (x > 248 && x < 315 && y > 178 && y < 205) *percent = 100;
+        if (x > 248 && x < 315 && y > 178 - DISPLAY_SETTINGS_RISE && y < 205 - DISPLAY_SETTINGS_RISE) *percent = 100;
     }
     return 0;
 }
@@ -61,12 +63,12 @@ void map_view_control_draw(uint32_t canvas, int percent, int pressed)
     snprintf(value, sizeof(value), "%d%%", percent);
     (*h1_gui->text_foreground_set)(0x15f9fc, canvas);
     (*h1_gui->font_select)(0, canvas);
-    (*h1_gui->text_draw_mode)(178, 136, (uint32_t)label, canvas, 1);
+    (*h1_gui->text_draw_mode)(178, 136 - DISPLAY_SETTINGS_RISE, (uint32_t)label, canvas, 1);
     for (int button = 1; button <= 2; ++button) {
         int left = button == 1 ? 253 : 331;
-        (*h1_gui->rectangle_fill)(left, 132, left + 22, 152, pressed == button ? 0x24465a : 0x0b1c29, canvas);
-        (*h1_gui->rectangle_outline)(left, 132, left + 22, 152, 0x159ac7, 0, canvas);
-        (*h1_gui->text_draw_mode)(left + 8, 136, (uint32_t)(button == 1 ? "-" : "+"), canvas, 1);
+        (*h1_gui->rectangle_fill)(left, 132 - DISPLAY_SETTINGS_RISE, left + 22, 152 - DISPLAY_SETTINGS_RISE, pressed == button ? 0x24465a : 0x0b1c29, canvas);
+        (*h1_gui->rectangle_outline)(left, 132 - DISPLAY_SETTINGS_RISE, left + 22, 152 - DISPLAY_SETTINGS_RISE, 0x159ac7, 0, canvas);
+        (*h1_gui->text_draw_mode)(left + 8, 136 - DISPLAY_SETTINGS_RISE, (uint32_t)(button == 1 ? "-" : "+"), canvas, 1);
     }
-    (*h1_gui->text_draw_mode)(289, 136, (uint32_t)value, canvas, 1);
+    (*h1_gui->text_draw_mode)(289, 136 - DISPLAY_SETTINGS_RISE, (uint32_t)value, canvas, 1);
 }
