@@ -66,11 +66,13 @@ def direction_frames(assets, layout, direction):
         ]
 
 
-def restore_direction(assets, output, layout, direction, render, client, hold=4):
+def restore_direction(assets, output, layout, direction, render, client, hold=4, background_rgb=None):
     """Share temporal identity across one actor's action sheet at one viewing direction.
 
     Sheets contain action boundaries, not one naturally played animation. Repeated
-    poses isolate low-FPS changes for the video VAE. Results remain review candidates.
+    poses isolate low-FPS changes for the video VAE. An explicit contrasting RGB
+    background may be tested for thin limbs; default neutral batches remain identical.
+    Results remain review candidates.
     """
     output = Path(output)
     source = direction_frames(assets, layout, direction)
@@ -93,6 +95,11 @@ def restore_direction(assets, output, layout, direction, render, client, hold=4)
         geometry=dict(logical=logical, physical=physical),
         version=1,
     )
+    if background_rgb is not None:
+        if len(background_rgb)!=3 or any(not 0<=value<=255 for value in background_rgb):
+            raise ValueError('Use three valid background color channels')
+        background_rgb=tuple(background_rgb)
+        identity.update(background_rgb=list(background_rgb),version=2)
     identity_path = folder / "identity.json"
     if identity_path.exists() and json.loads(
         identity_path.read_text(encoding="utf-8")
@@ -105,7 +112,13 @@ def restore_direction(assets, output, layout, direction, render, client, hold=4)
         if all((folder / path).exists() for path in result["rgba"]):
             return result
         raise ValueError("Candidate files disappeared; inspect before resuming")
-    inputs = [neutral_rgb(source[index].crop(logical)) for index in sequence]
+    inputs=[]
+    for index in sequence:
+        crop=source[index].crop(logical)
+        if background_rgb is None:inputs.append(neutral_rgb(crop))
+        else:
+            board=Image.new('RGBA',crop.size,(*background_rgb,255));board.alpha_composite(crop)
+            inputs.append(board.convert('RGB'))
     pngs, seed_record = client.run("seedvr_video", inputs, size, folder / "seed-video-job.json")
     restored = [
         Image.open(io.BytesIO(pngs[selected[i]])).convert("RGB") for i in range(len(source))
@@ -118,7 +131,7 @@ def restore_direction(assets, output, layout, direction, render, client, hold=4)
     for index, (rgb, png) in enumerate(zip(restored, pngs)):
         matte = Image.open(io.BytesIO(png)).getchannel("A")
         atomic_png(matte, folder / "inferred-alpha" / f"{index:03d}.png")
-        tile = place_cutout(inferred_cutout(rgb, matte), target, physical)
+        tile = place_cutout(inferred_cutout(rgb, matte,127 if background_rgb is None else background_rgb), target, physical)
         path = f"rgba/{index:03d}.png"
         atomic_png(tile, folder / path)
         rgba_paths.append(path)
@@ -140,6 +153,8 @@ def restore_direction(assets, output, layout, direction, render, client, hold=4)
         complete=False,
         note="Model completion does not certify identity, silhouettes or action transitions.",
     )
+    if background_rgb is not None:
+        result.update(background_rgb=list(background_rgb),matte_strategy='contrast-background-specific')
     atomic_json(result_path, result)
     return result
 

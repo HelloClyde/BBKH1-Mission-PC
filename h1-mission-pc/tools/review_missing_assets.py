@@ -36,7 +36,7 @@ def aligned_views(source,candidate,shadow=False,cell=128):
     return result
 
 
-def available_cases(work,assets,plan,kind,ids,sampling='directions',reviewed=None):
+def available_cases(work,assets,plan,kind,ids,sampling='directions',reviewed=None,candidate_root=None):
     """Select every completed direction, plus representative action poses and its worst matte."""
     kinds={'shadows':('shadow','matte'),'actors':('actor','actor-alt'),'stills':('misc','primitive')}[kind]
     for record in plan['resources']:
@@ -53,6 +53,14 @@ def available_cases(work,assets,plan,kind,ids,sampling='directions',reviewed=Non
             for direction in range(record['virtual']['rows']):
                 folder=root/f'direction-{direction}';path=folder/'result.json'
                 if path.exists():directions.append((direction,folder,json.loads(path.read_text())))
+            if candidate_root:
+                receipt_path=candidate_root/f"completion/{record['id']:05d}/resource.json"
+                if receipt_path.exists():
+                    receipt=json.loads(receipt_path.read_text())
+                    if receipt['record']!=record:raise ValueError('Review assembly plan differs')
+                    count=record['virtual']['columns']
+                    directions=[(direction,folder,dict(report,quality=receipt['quality'][direction*count:(direction+1)*count]))
+                                for direction,folder,report in directions]
         with Image.open(assets/record['source']) as atlas:
             atlas=atlas.convert('RGBA');width,height=record['virtual']['frame_width'],record['virtual']['frame_height']
             chosen=None
@@ -87,6 +95,7 @@ def main():
     parser.add_argument('--sampling',choices=['directions','resource'],default='directions',
                         help='Resource samples first and worst matte;direction samples also inspect pose changes')
     parser.add_argument('--resources',type=int,nargs='+')
+    parser.add_argument('--candidate',type=Path,help='Include each direction worst matte from completed assembly receipts')
     parser.add_argument('--exclude-reviewed',type=Path,nargs='+',default=[],
                         help='Reuse hashed cases from indexes already marked visually reviewed')
     args=parser.parse_args();work=args.work.resolve();assets=args.assets.resolve();out=args.out.resolve()
@@ -100,7 +109,7 @@ def main():
                     raise ValueError('Previously reviewed page changed')
                 reviewed.update((c['candidate'],c['sha256']) for c in old_page['cases'])
     page=None;cases=[];pages=[]
-    for record,views in available_cases(work,assets,plan,args.kind,args.resources,args.sampling,reviewed):
+    for record,views in available_cases(work,assets,plan,args.kind,args.resources,args.sampling,reviewed,args.candidate):
         if page is None:page=Image.new('RGB',(1536,1752),'#333333');draw=ImageDraw.Draw(page)
         index=len(cases);left=index%4*384;top=index//4*146
         for column,image in enumerate(views):page.paste(image,(left+column*128,top))

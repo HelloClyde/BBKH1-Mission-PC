@@ -148,11 +148,18 @@ def shadow_resources(plan,assets,out,client,pilot,route='video'):
 def actor_resources(plan,assets,out,client):
     """Retain the established held-frame SeedVR/BiRefNet workflow for all missing actor sheets."""
     targets=[r for r in plan['resources'] if r['kind'] in ('actor','actor-alt')]
+    from mission_assets.restoration_policy import load_policy
+    backgrounds=load_policy().get('actor_background_rgb',{})
     reports=[]
     for n,record in enumerate(targets):
         directions=[]
+        background=backgrounds.get(str(record['id']))
+        existing=out/'actor-results'/f"{record['id']:05d}/direction-0/identity.json"
+        # Resuming a recorded neutral batch must not silently mix input backgrounds.
+        if existing.exists():background=json.loads(existing.read_text()).get('background_rgb')
         for direction in range(record['virtual']['rows']):
-            report=restore_direction(assets,out/'actor-results',record['virtual'],direction,(2560,1440),client,4)
+            report=restore_direction(assets,out/'actor-results',record['virtual'],direction,(2560,1440),client,4,
+                                     background_rgb=background)
             directions.append(report)
             print(f"ACTOR {n+1}/{len(targets)} id={record['id']} direction={direction+1}/{record['virtual']['rows']} job={report['seed_prompt_id']}",flush=True)
             atomic_json(out/'progress.json',dict(stage='actors',resources_complete=n,current=record['id'],direction=direction+1,total=len(targets),complete=False))
@@ -215,6 +222,7 @@ def main():
     parser.add_argument('--shadow-route',choices=['video','atlas'],default='video',
                         help='Flat matte route;validated atlas candidates fall back to video when contour QA fails')
     parser.add_argument('--resources',type=int,nargs='+',help='Run a selected pilot subset without changing the complete plan')
+    parser.add_argument('--share-own-queue',action='store_true',help='Queue behind other recorded H1 restoration workers without waiting for the whole queue to empty')
     args=parser.parse_args();assets=args.assets.resolve();base=args.base.resolve();out=args.out.resolve()
     if out.is_relative_to(assets) or out.is_relative_to(base):parser.error('Use an independent work directory')
     out.mkdir(parents=True,exist_ok=True)
@@ -228,6 +236,7 @@ def main():
         if set(args.resources)-{r['id'] for r in plan['resources']}:parser.error('Selected resource is not an omission')
         plan=dict(plan,resources=[r for r in plan['resources'] if r['id'] in args.resources])
     client=IndependentBatchClient(args.comfy_input)
+    client.allow_own_queue=args.share_own_queue
     if args.phase in ('shadows','all'):shadow_resources(plan,assets,out,client,args.pilot_shadow_job,args.shadow_route)
     if args.phase in ('stills','all'):still_resources(plan,assets,out,client)
     if args.phase in ('actors','all'):actor_resources(plan,assets,out,client)
