@@ -32,6 +32,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ['game','executable','save','out']:parser.add_argument('--'+key,type=Path,required=True)
     parser.add_argument('--case',action='append')
+    parser.add_argument('--ui-skin',type=Path,help='Independent new map-view skin to stage without altering the game')
     args=parser.parse_args();game=args.game.resolve();out=args.out.resolve()
     if out==game or out.is_relative_to(game):parser.error('Use a separate test runtime')
     if not out.exists():
@@ -43,7 +44,11 @@ def main():
                 else:os.link(source,out/'data'/source.name)
         for source in (game/'data/textures').glob('*.h1tx'):os.link(source,out/'data/textures'/source.name)
         for folder in ['fonts','terrain']:shutil.copytree(game/'data'/folder,out/'data'/folder)
+        if (game/'data/ui').exists():shutil.copytree(game/'data/ui',out/'data/ui')
     copy_immutable(args.executable,out/'h1_mission.exe')
+    if args.ui_skin:
+        (out/'data/ui').mkdir(exist_ok=True)
+        copy_immutable(args.ui_skin,out/'data/ui/map-view.h1tx')
     config_text=(game/'mission-pc.ini').read_text(encoding='utf-8-sig');load='700 81 1\n900 81 0\n1400 40 1\n1600 40 0\n2200 40 1\n2400 40 0\n'
     settings='700 81 1\n900 81 0\n1200 81 1\n1400 81 0\n1800 40 1\n2000 40 0\n'
     tab=[(3000,'down',75,90),(3150,'up',75,90)]
@@ -69,6 +74,9 @@ def main():
         ('controller-page-max',100,settings+'3100 78 1\n3250 78 0\n'+rights(3700,8),6300,[],[50],100),
         ('controller-save',100,settings+'3100 78 1\n3250 78 0\n'+rights(3700,4)+'5200 40 1\n5400 40 0\n',6600,[],[50],200),
         ('controller-menu-return',100,load+'4000 41 1\n4200 41 0\n5000 40 1\n5200 40 0\n6200 78 1\n6350 78 0\n'+rights(7000,4)+'8500 40 1\n8700 40 0\n',12500,[],[28,50,9,11],200),
+        ('skin-minus-held',300,settings,5400,tab+[(4100,'down',264,142)],[50],300),
+        ('skin-plus-held',100,settings,5400,tab+[(4100,'down',340,142)],[50],100),
+        ('skin-custom137',137,settings,5300,tab,[50],137),
     ]
     result_file=out/'results.json';report=json.loads(result_file.read_text()) if result_file.exists() else {'cases':[]}
     for previous in report['cases']:
@@ -80,7 +88,8 @@ def main():
         shutil.copy2(args.save,out/'data/lyxz1.lysav');shutil.copy2(game/'data/LyxzConfigInf.txt',out/'data/LyxzConfigInf.txt')
         terrain=out/'data/terrain';hidden=out/'data/terrain-test-disabled'
         if name=='fallback-300':terrain.rename(hidden)
-        try:result=capture_case(out,name,script,duration,actions,expected)
+        if (out/'data/ui/map-view.h1tx').is_file() and 50 in expected:expected=expected+[15000]
+        try:result=capture_case(out,name,script,duration,actions,expected,scripted_pointer=True)
         finally:
             if hidden.exists():hidden.rename(terrain)
         actual=saved_view(out/'mission-pc.ini')

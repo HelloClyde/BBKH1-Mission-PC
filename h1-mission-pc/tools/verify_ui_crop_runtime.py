@@ -1,5 +1,5 @@
 """Compare selected UI crops before/after in isolated Windows SDL processes."""
-import argparse,ctypes,json,os,shutil,subprocess,time
+import argparse,ctypes,json,os,re,shutil,subprocess,time
 from ctypes import wintypes
 from pathlib import Path
 from PIL import Image
@@ -41,26 +41,53 @@ def pointer_message(window,kind,logical_x,logical_y):
     finally:user.SetThreadDpiAwarenessContext(previous)
 
 
-def capture_case(out,name,script,duration,actions,expected):
+def capture_case(out,name,script,duration,actions,expected,scripted_pointer=False):
     """Run real game logic, replay only legal inputs, and retain framebuffer/trace evidence."""
+    if scripted_pointer:
+        entries=[tuple(map(int,line.split())) for line in script.splitlines() if line.strip()]
+        for milliseconds,kind,x,y in actions:
+            if kind not in ('down','up'):raise ValueError('SDL replay accepts button edges')
+            entries.append((milliseconds,0,0x80000000|(0x40000000 if kind=='down' else 0)|(y<<16)|x))
+        script=''.join(f'{ms} {code} {value}\n' for ms,code,value in sorted(entries,key=lambda item:item[0]))
     (out/(name+'.txt')).write_text(script,encoding='utf-8');environment=dict(os.environ,SDL_VIDEODRIVER='windows',SDL_AUDIODRIVER='dummy')
+    if scripted_pointer:environment['H1_TRACE_POINTER']='1'
+    trace_path=out/'native-trace.log';trace_path.unlink(missing_ok=True)
     process=subprocess.Popen([str(out/'h1_mission.exe'),str(duration),name+'.bmp',name+'.txt'],cwd=out,
         env=environment,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-    started=time.monotonic();pending=list(actions);posted=[];window=None;pointer_space=None
+    started=time.monotonic();pending=[] if scripted_pointer else list(actions);posted=list(actions) if scripted_pointer else [];window=None;pointer_space=None
+    native_anchor=None;anchor_wall=started;last_input=None
+    posted_clock=[]
     while process.poll() is None:
         elapsed=(time.monotonic()-started)*1000
         if elapsed>duration+45000:process.kill();raise TimeoutError('UI test child exceeded deadline')
-        if window is None:window=window_for_process(process.pid)
+        if window is None and not scripted_pointer:window=window_for_process(process.pid)
+        # Native time starts after SDL creates its renderer. A new binary can
+        # take longer to start, so align mouse replay to the flushed game trace.
+        if pending and trace_path.exists():
+            ticks=re.findall(r'^INPUT (\d+) \d+ \d+',trace_path.read_text(encoding='utf-8'),re.M)
+            if ticks and ticks[-1]!=last_input:
+                last_input=ticks[-1];native_anchor=int(last_input);anchor_wall=time.monotonic()
+        native_elapsed=native_anchor+(time.monotonic()-anchor_wall)*1000 if native_anchor is not None else -1
         if window:
-            while pending and elapsed>=pending[0][0]:
+            while pending and native_elapsed>=pending[0][0]:
                 action=pending.pop(0);pointer_space=pointer_message(window,*action[1:]);posted.append(action)
+                posted_clock.append(dict(planned=action[0],native_estimate=round(native_elapsed)))
         time.sleep(.05)
     stdout,stderr=process.communicate();log=stdout+stderr
     (out/(name+'.log')).write_text(log,encoding='utf-8');trace=(out/'native-trace.log').read_text(encoding='utf-8')
     (out/(name+'.trace')).write_text(trace,encoding='utf-8');atomic_json(out/(name+'.pointer.json'),posted)
     atomic_json(out/(name+'.pointer-space.json'),pointer_space)
-    import re
+    atomic_json(out/(name+'.pointer-timing.json'),posted_clock)
     loaded=set(map(int,re.findall(r'^TEXTURE (\d+) ',trace,re.M)))
+    if scripted_pointer:
+        handled=[(kind,int(x),int(y)) for kind,x,y in re.findall(r'^POINTER \d+ (down|up) (\d+),(\d+)',trace,re.M)]
+        position=0
+        for milliseconds,kind,x,y in actions:
+            while position<len(handled) and not (handled[position][0]==kind and abs(handled[position][1]-x)<=1 and abs(handled[position][2]-y)<=1):position+=1
+            if position==len(handled):raise RuntimeError('SDL pointer edge not handled: '+name)
+            position+=1
+        pointer_space={'source':'native timed SDL replay','logical':[480,272],'handled_edges':handled}
+        atomic_json(out/(name+'.pointer-space.json'),pointer_space)
     if process.returncode or 'failed=0' not in log or 'RENDER_PENDING' in log or 'BITMAP_OUTSIDE' in trace:
         raise RuntimeError('Game failed: '+name)
     if not set(expected)<=loaded or pending:raise RuntimeError('UI/input state not reached: '+name)
@@ -68,7 +95,7 @@ def capture_case(out,name,script,duration,actions,expected):
         assert image.size==(2560,1440);image.save(out/(name+'.png'))
         image.resize((1280,720),Image.Resampling.LANCZOS).convert('RGB').save(out/(name+'.jpg'),quality=95)
     result=dict(case=name,exit_code=process.returncode,loaded_textures=sorted(loaded),render_pending=0,
-        bitmap_outside=0,owned_process_input_only=True,pointer_actions=posted,pointer_space=pointer_space,
+        bitmap_outside=0,owned_process_input_only=True,pointer_clock='native SDL timed input' if scripted_pointer else 'native-input-trace anchored',pointer_actions=posted,pointer_space=pointer_space,
         screenshot_sha256=file_hash(out/(name+'.png')),summary=log.strip().splitlines()[-1])
     print(json.dumps(result),flush=True);return result
 

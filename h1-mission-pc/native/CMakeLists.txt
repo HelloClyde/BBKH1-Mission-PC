@@ -8,7 +8,7 @@ add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
     platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
-    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/map_view.c)
+    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/map_view.c platform/map_view_skin.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
@@ -29,7 +29,19 @@ add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_if_different $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:h1_mission>)
 add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_directory "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts" "$<TARGET_FILE_DIR:h1_mission>/data/fonts")
+set(MAP_VIEW_SKIN "${CMAKE_CURRENT_LIST_DIR}/../../assets/mission-ui/map-view/15000.h1tx")
+set_property(TARGET h1_mission APPEND PROPERTY LINK_DEPENDS "${MAP_VIEW_SKIN}")
+add_custom_command(TARGET h1_mission POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:h1_mission>/data/ui"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MAP_VIEW_SKIN}"
+        "$<TARGET_FILE_DIR:h1_mission>/data/ui/map-view.h1tx")
 if(BUILD_TESTING)
+    add_executable(h1_mission_map_view_skin_probe ../tests/native_map_view_skin.c)
+    target_link_libraries(h1_mission_map_view_skin_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_map_view_skin_probe PRIVATE SDL_MAIN_HANDLED)
+    add_dependencies(h1_mission_map_view_skin_probe h1_mission)
+    add_test(NAME mission_map_view_skin COMMAND h1_mission_map_view_skin_probe)
+    set_tests_properties(mission_map_view_skin PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
     add_executable(h1_mission_map_view_probe ../tests/native_map_view.c game/ui/map_view_control.c game/resources/images.c)
     target_link_libraries(h1_mission_map_view_probe PRIVATE mission_platform mission_runtime)
     target_compile_options(h1_mission_map_view_probe PRIVATE -std=gnu11 -fwrapv -ffunction-sections -fdata-sections -Wno-int-conversion -Wno-incompatible-pointer-types)

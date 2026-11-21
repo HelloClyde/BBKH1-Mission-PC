@@ -88,6 +88,11 @@ void sdl_texture_bind_decoded(SdlGameRuntime *runtime, uint32_t source_address,
 /** 按配置目录和稳定资源 ID 构造生成纹理路径。 */
 static void texture_path(SdlGameRuntime *runtime, uint32_t resource_id, char path[320])
 {
+    /* PC-only UI art is independent of the selected game texture profile. */
+    if (resource_id == 15000) {
+        strcpy(path,"data/ui/map-view.h1tx");
+        return;
+    }
     const char *directory = runtime->display.texture_directory[0]
                                 ? runtime->display.texture_directory
                                 : "data/textures";

@@ -103,6 +103,31 @@ void sdl_pump_events(SdlGameRuntime *runtime)
             fprintf(runtime->trace_log, "INPUT %u %u %u\n", elapsed_ms, runtime->input_scancode,
                     runtime->input_pressed);
             fflush(runtime->trace_log);
+        } else if (runtime->input_pressed & 0x80000000u) {
+            /* Existing three-column replay remains compatible. Scancode0 with
+             * marker bit31 carries a pointer: bit30=down,x=low16,y=bits16..29.
+             * Inject SDL events directly so OS focus/async mouse state cannot
+             * discard a synthetic button-up intended for this test window. */
+            int x=runtime->input_pressed & 0xffff, y=(runtime->input_pressed>>16)&0x3fff;
+            if(x>=H1_PC_WIDTH || y>=H1_PC_HEIGHT) {
+                runtime_fail(runtime,0,"scripted pointer outside game coordinates");
+                runtime->quit_requested=1;
+                break;
+            }
+            SDL_Window *window=SDL_GetWindowFromID(1);
+            SDL_Renderer *renderer=SDL_GetRenderer(window);
+            SDL_Event pointer;SDL_zero(pointer);
+            int down=(runtime->input_pressed & 0x40000000u)!=0;
+            pointer.type=down?SDL_MOUSEBUTTONDOWN:SDL_MOUSEBUTTONUP;
+            pointer.button.windowID=SDL_GetWindowID(window);pointer.button.button=SDL_BUTTON_LEFT;
+            pointer.button.state=down?SDL_PRESSED:SDL_RELEASED;
+            SDL_RenderLogicalToWindow(renderer,(x+.5f)*display_width(runtime)/H1_PC_WIDTH,
+                (y+.5f)*display_height(runtime)/H1_PC_HEIGHT,&pointer.button.x,&pointer.button.y);
+            if(SDL_PushEvent(&pointer)!=1)runtime_fail(runtime,0,"scripted SDL pointer enqueue");
+            if(runtime->trace_log) {
+                fprintf(runtime->trace_log,"POINTER_SCRIPT %u %s %d,%d\n",elapsed_ms,down?"down":"up",x,y);
+                fflush(runtime->trace_log);
+            }
         }
         if (fscanf(runtime->input_script, "%u %u %u", &runtime->input_time_ms,
                    &runtime->input_scancode, &runtime->input_pressed) != 3) {
@@ -336,6 +361,12 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             int game_x, game_y;
             if (display_input_coordinates(runtime, pointer_event.button.x, pointer_event.button.y,
                                           &game_x, &game_y)) {
+                if (runtime->trace_log && getenv("H1_TRACE_POINTER")) {
+                    fprintf(runtime->trace_log,"POINTER %u %s %d,%d\n",
+                        (unsigned)h1_pc_ticks_ms(runtime->host),
+                        pointer_event.type==SDL_MOUSEBUTTONDOWN?"down":"up",game_x,game_y);
+                    fflush(runtime->trace_log);
+                }
                 native_write_u32(runtime, first_argument,
                                  pointer_event.type == SDL_MOUSEBUTTONDOWN ? 1 : 2);
                 native_write_u32(runtime, first_argument + 4, 0);

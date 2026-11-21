@@ -144,6 +144,17 @@ int main(void)
     CHECK(native_gui.event_poll((uint32_t)(uintptr_t)game_event) == 0);
     CHECK(game_event[0] == 0);
 
+    /* Timed SDL replay must deliver both edges, including in a letterboxed
+     * resized window, without depending on the desktop's physical mouse. */
+    runtime->input_script=tmpfile();CHECK(runtime->input_script);
+    fprintf(runtime->input_script,"0 0 %u\n",0x80000000u|(190u<<16)|280u);
+    rewind(runtime->input_script);runtime->input_time_ms=0;runtime->input_scancode=0;
+    runtime->input_pressed=0xc0000000u|(190u<<16)|280u;
+    CHECK(native_gui.event_poll((uint32_t)(uintptr_t)game_event)==1);
+    CHECK(game_event[0]==1 && abs((int)(game_event[2]&0xffff)-280)<=1 && abs((int)(game_event[2]>>16)-190)<=1);
+    CHECK(native_gui.event_poll((uint32_t)(uintptr_t)game_event)==1);
+    CHECK(game_event[0]==2 && abs((int)(game_event[2]&0xffff)-280)<=1 && abs((int)(game_event[2]>>16)-190)<=1);
+
     /* A 2K version of the largest logical animation exceeds the old 256 MP cap. */
     texture = fopen("resolution-probe-textures/00008.h1tx", "wb");
     CHECK(texture);

@@ -1,5 +1,6 @@
 #include "game/ui/map_view_control.h"
 #include "compat/data_layout.h"
+#include "platform/map_view_skin.h"
 #include <stdio.h>
 
 /** 返回按键编号：1 减小视野，2 扩大视野。 */
@@ -51,9 +52,10 @@ int map_view_control_event(const uint32_t *event, int *percent, int *pressed)
     return 0;
 }
 
-/** 沿用设置页金色文字，保持 HUD/菜单的原逻辑尺寸。 */
+/** 优先使用与原菜单一致的生成贴图；文字回退保证缺少独立素材时仍可设置。 */
 void map_view_control_draw(uint32_t canvas, int percent, int pressed)
 {
+    if (map_view_skin_draw(canvas,percent,pressed)) return;
     static const char label[] = "\xb5\xd8\xcd\xbc\xca\xd3\xd2\xb0\xa3\xba";
     char value[16];
     snprintf(value, sizeof(value), "%d%%", percent);
@@ -67,5 +69,4 @@ void map_view_control_draw(uint32_t canvas, int percent, int pressed)
         (*h1_gui->text_draw_mode)(left + 8, 136, (uint32_t)(button == 1 ? "-" : "+"), canvas, 1);
     }
     (*h1_gui->text_draw_mode)(289, 136, (uint32_t)value, canvas, 1);
-    (*h1_gui->text_draw_mode)(178, 159, (uint32_t)"PgUp/PgDn / LB/RB: \xc7\xd0\xd2\xb3", canvas, 1);
 }

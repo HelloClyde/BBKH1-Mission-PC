@@ -12,6 +12,9 @@ package=a.out/'H1-Mission-PC-Native';package.mkdir(parents=True,exist_ok=True);(
 if list((package/'data').glob('*.lysav')):raise SystemExit('Refusing to alter a package directory containing player saves')
 for name in ['h1_mission.exe','SDL2.dll']:shutil.copy2(a.build/name,package/name)
 for name in ['DataLib.dat','DataLibIndex.dat','LyxzConfigInf.txt','HZK_LIB.BIN','ascii.bin','cjk16.bin']:shutil.copy2(a.build/'data'/name,package/'data'/name)
+if not (a.build/'data/ui/map-view.h1tx').is_file():raise SystemExit('Build the current program and its map-view UI skin before packaging')
+shutil.copytree(a.build/'data/ui',package/'data/ui',dirs_exist_ok=True)
+if (a.build/'mission-pc.ini').exists():shutil.copy2(a.build/'mission-pc.ini',package/'mission-pc.ini')
 (package/'启动使命.cmd').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\npowershell.exe -NoProfile -Command "Start-Process -FilePath \'./h1_mission.exe\' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden"\r\n')
 shutil.copy2(ROOT.parent/'README.md',package/'说明.md')
 for name in ['native-acceptance.json','native-checks.txt','native-build.json']:shutil.copy2(ROOT/'evidence'/name,package/name)
@@ -37,6 +40,8 @@ with zipfile.ZipFile(source_zip,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for name in ['docs','third_party/licenses']:
         for f in sorted((ROOT.parent/name).rglob('*')):
             if f.is_file():z.write(f,f.relative_to(ROOT.parent))
+    for f in sorted((ROOT.parent/'assets/mission-ui').rglob('*')):
+        if f.is_file():z.write(f,f.relative_to(ROOT.parent))
 for archive in [game_zip,source_zip]:
     digest=hashlib.sha256(archive.read_bytes()).hexdigest();archive.with_suffix(archive.suffix+'.sha256').write_text(digest+'  '+archive.name+'\n')
     print(f'{archive}: {archive.stat().st_size:,} bytes SHA256 {digest}')
