@@ -2,9 +2,11 @@
 
 import argparse
 import configparser
+import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 
@@ -60,7 +62,29 @@ def pose_fixture(payload,assets,entries,layout,definition,direction,pose):
     struct.pack_into('<hhH',enemy,0x40,x,y,layout['descriptor'])
     struct.pack_into('<HH',enemy,0x4c,layout['frame_width'],layout['frame_height'])
     body=bytearray(payload[:end]);body[0x2748:0x27de]=state.translate(encode)
-    return bytes(body)+struct.pack('<H',1).translate(encode)+enemy.translate(encode),dict(map_id=map_id,world=[x,y],camera=camera,definition=definition)
+    original_descriptor=struct.unpack_from('<H',original,0x26)[0]
+    return bytes(body)+struct.pack('<H',1).translate(encode)+enemy.translate(encode),dict(map_id=map_id,world=[x,y],camera=camera,definition=definition,
+        original_definition_descriptor=original_descriptor,appearance_descriptor=layout['descriptor'],
+        private_appearance_variant=original_descriptor!=layout['descriptor'])
+
+
+def definition_for_layout(layout,definitions,assets,entries):
+    """Render unused palette variants with a compatible original monster's legal stats."""
+    if layout['descriptor'] in definitions:return definitions[layout['descriptor']]
+    compatible=[]
+    for descriptor,definition in definitions.items():
+        entry=entries.get(descriptor)
+        if not entry or entry['type']!=4:continue
+        raw=(assets/entry['editable']).read_bytes()
+        if len(raw)<12:continue
+        width,height,image_id=struct.unpack_from('<3H',raw,4)
+        if (width,height)!=(layout['frame_width'],layout['frame_height']):continue
+        if not 3000<=image_id<4000:continue
+        metadata=entries[image_id]['image']
+        if metadata['width']//width!=layout['columns'] or metadata['height']//height!=layout['rows']:continue
+        compatible.append((abs(descriptor-layout['descriptor']),definition))
+    if not compatible:raise ValueError('No compatible original monster definition for palette variant')
+    return min(compatible)[1]
 
 
 def main():
@@ -68,8 +92,9 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('game','pack','save','assets','work','review','out'):parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--cases',nargs='+',required=True,help='resource:direction:pose')
+    parser.add_argument('--resume',action='store_true',help='Reuse only exact saved fixtures, native versions, executable and input scripts')
     args=parser.parse_args();game,pack,source,assets,work,out=[p.resolve() for p in (args.game,args.pack,args.save,args.assets,args.work,args.out)]
-    if out.exists() or out.is_relative_to(game) or out.is_relative_to(pack):parser.error('Use a new independent runtime')
+    if (out.exists() and not args.resume) or out.is_relative_to(game) or out.is_relative_to(pack):parser.error('Use a new independent runtime,or explicitly resume verified inputs')
     cases=[tuple(map(int,c.split(':'))) for c in args.cases];selected=sorted({c[0] for c in cases})
     review=json.loads(args.review.read_text());records={r['id']:r for r in json.loads((work/'plan.json').read_text())['resources']}
     entries={e['id']:e for e in json.loads((assets/'manifest.json').read_text())['entries']};definitions={}
@@ -78,37 +103,60 @@ def main():
         raw=(assets/entry['editable']).read_bytes()
         if len(raw)>=0x2a:definitions[struct.unpack_from('<H',raw,0x26)[0]]=entry['id']
     payload=source.read_bytes();source_hash=digest(source)
-    (out/'data/textures').mkdir(parents=True)
-    for name in ('h1_mission.exe','SDL2.dll','mission-pc.ini'):shutil.copy2(game/name,out/name)
-    for path in (game/'data').iterdir():
-        if not path.is_file():continue
-        if path.suffix.lower() in ('.lysav','.txt','.json'):shutil.copy2(path,out/'data'/path.name)
-        else:copy_immutable(path,out/'data'/path.name)
-    for name in ('textures','terrain','fonts','ui'):shutil.copytree(game/'data'/name,out/'data'/name,dirs_exist_ok=True,copy_function=copy_immutable)
+    previous=None
+    if args.resume:
+        previous=json.loads((out/'results.json').read_text())
+        if previous['source_save_sha256']!=source_hash or previous['executable_sha256']!=digest(game/'h1_mission.exe'):
+            raise ValueError('Native resume source/executable changed')
+        for name in ('h1_mission.exe','SDL2.dll'):
+            if digest(game/name)!=digest(out/name):raise ValueError('Native resume executable/DLL changed')
+    else:
+        (out/'data/textures').mkdir(parents=True)
+        for name in ('h1_mission.exe','SDL2.dll','mission-pc.ini'):shutil.copy2(game/name,out/name)
+        for path in (game/'data').iterdir():
+            if not path.is_file():continue
+            if path.suffix.lower() in ('.lysav','.txt','.json'):shutil.copy2(path,out/'data'/path.name)
+            else:copy_immutable(path,out/'data'/path.name)
+        for name in ('textures','terrain','fonts','ui'):shutil.copytree(game/'data'/name,out/'data'/name,dirs_exist_ok=True,copy_function=copy_immutable)
     config=configparser.ConfigParser();config.read(game/'mission-pc.ini',encoding='utf-8-sig')
     if not config.has_section('gameplay'):config.add_section('gameplay')
     config['gameplay']['map_view_percent']='100'
-    with (out/'mission-pc.ini').open('w') as stream:config.write(stream)
+    if args.resume:
+        stream=io.StringIO();config.write(stream)
+        if (out/'mission-pc.ini').read_text()!=stream.getvalue():raise ValueError('Native resume configuration changed')
+    else:
+        with (out/'mission-pc.ini').open('w') as stream:config.write(stream)
     versions={}
     for rid in selected:
         record=json.loads((pack/f'{rid:05d}.h1tx.json').read_text());decision=review['resources'][str(rid)]
         if not decision['accepted'] or decision['receipt_sha256']!=record['receipt_sha256']:raise ValueError('Artwork not accepted')
         path=pack/record['file']
         if path.stat().st_size!=record['bytes'] or path.stat().st_mtime_ns!=record['mtime_ns']:raise ValueError('Frozen native changed')
-        copy_immutable(path,out/'data/textures'/path.name)
+        if args.resume:
+            if previous['native_versions'][str(rid)]['sha256']!=record['sha256'] or not path.samefile(out/'data/textures'/path.name):
+                raise ValueError('Native resume staged texture changed')
+        else:copy_immutable(path,out/'data/textures'/path.name)
         versions[str(rid)]=dict(sha256=record['sha256'],bytes=record['bytes'])
     script=(Path(__file__).resolve().parents[1]/'tests/load.txt').read_text()
     environment=dict(os.environ,SDL_VIDEODRIVER='windows',SDL_AUDIODRIVER='dummy');results=[]
     for rid,direction,pose in cases:
         layout=records[rid]['virtual']
         if not 0<=direction<layout['rows'] or not 0<=pose<layout['columns']:raise ValueError('Invalid original pose')
-        fixture,placement=pose_fixture(payload,assets,entries,layout,definitions[layout['descriptor']],direction,pose)
+        fixture,placement=pose_fixture(payload,assets,entries,layout,definition_for_layout(layout,definitions,assets,entries),direction,pose)
         (out/'data/lyxz1.lysav').write_bytes(fixture)
-        name=f'actor-{rid}-d{direction}-p{pose}';result=run_case(out,name,script,3200,[rid],environment)
+        name=f'actor-{rid}-d{direction}-p{pose}'
+        if previous:
+            old=next((c for c in previous['cases'] if c['case']==name),None)
+            if old and old['fixture_sha256']!=digest(out/'data/lyxz1.lysav'):raise ValueError('Regenerated fixture changed')
+        result=run_case(out,name,script,3200,[rid],environment,reuse=args.resume)
         trace=(out/(name+'.trace')).read_text();index=direction*layout['columns']+pose
+        tile_indices=sorted(set(map(int,re.findall(rf'^TEXTURE_TILE {rid} (\d+)',trace,re.M))))
+        same_grid=(records[rid]['columns'],records[rid]['rows'])==(layout['columns'],layout['rows'])
+        if same_grid and tile_indices!=[index]:raise ValueError('Actual rendered pose changed from the fixture input')
         # Compression atlases may differ from animation grids; actual loaded ID and
         # render success are mandatory, while the trace retains exact tile indices.
         result.update(resource=rid,direction=direction,pose=pose,logical_pose_index=index,placement=placement,
+            loaded_native_tile_indices=tile_indices,exact_pose_trace_verified=same_grid,
             fixture_sha256=digest(out/'data/lyxz1.lysav'),private_fixture_inputs_only=True)
         results.append(result)
         atomic_json(out/'results.json',dict(cases=results,native_versions=versions,source_save_sha256=source_hash,

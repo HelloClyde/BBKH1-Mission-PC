@@ -37,7 +37,7 @@ def main():
     if out.is_relative_to(assets) or out.is_relative_to(work/'actor-results'):
         parser.error('Use an independent revision directory')
     plan=json.loads((work/'plan.json').read_text());records={r['id']:r for r in plan['resources']}
-    backgrounds=load_policy()['actor_background_rgb'];ids=sorted(args.resources or map(int,backgrounds))
+    policy=load_policy();backgrounds=policy['actor_background_rgb'];ids=sorted(args.resources or map(int,backgrounds))
     if any(str(rid) not in backgrounds or rid not in records for rid in ids):
         parser.error('Select existing actor background overrides only')
     atomic_json(out/'completed.json',dict(resources=[],complete=False,
@@ -48,13 +48,13 @@ def main():
         record=records[rid];directions=[]
         for direction in range(record['virtual']['rows']):
             target=out/f'actor-results/{rid:05d}/direction-{direction}'
-            color=backgrounds[str(rid)]
-            color_name='white' if color==[255,255,255] else 'navy'
+            color=policy.get('actor_direction_background_rgb',{}).get(str(rid),{}).get(str(direction),backgrounds[str(rid)])
+            color_name='neutral' if color is None else 'white' if color==[255,255,255] else 'navy'
             for pilot_root in [pilots,*args.extra_pilot_root]:
                 pilot=pilot_root/f'{color_name}/actor-results/{rid:05d}/direction-{direction}'
                 copy_completed_pilot(pilot,target)
             result=restore_direction(assets,out/'actor-results',record['virtual'],direction,(2560,1440),client,4,
-                background_rgb=backgrounds[str(rid)])
+                background_rgb=color)
             sources=direction_frames(assets,record['virtual'],direction);quality=[];feet=[]
             for pose,name in enumerate(result['rgba']):
                 with Image.open(target/name) as image:
@@ -66,7 +66,8 @@ def main():
             atomic_json(out/'progress.json',dict(completed_ids=completed,current=rid,direction=direction+1,
                 total_resources=len(ids),complete=False,review_required=True))
         atomic_json(out/f'actor-results/{rid:05d}/resource.json',dict(record=record,directions=directions,
-            complete=True,review_required=True,background_rgb=backgrounds[str(rid)]))
+            complete=True,review_required=True,background_rgb=backgrounds[str(rid)],
+            direction_background_rgb=policy.get('actor_direction_background_rgb',{}).get(str(rid),{})))
         completed.append(rid)
     atomic_json(out/'completed.json',dict(resources=completed,complete=completed==ids,
         method='Ordered SeedVR held4 context + per-family contrasting background + fresh BiRefNet alpha',

@@ -69,7 +69,8 @@ def main():
             contrast_background_revision=dict(source=str(revisions),review_sha256=digest(args.review),
                 reviewed_receipt_sha256=review['resources'][str(rid)]['receipt_sha256'],
                 previous_receipt_sha256=previous['receipt_sha256'],
-                background_rgb=json.loads((source/'resource.json').read_text())['background_rgb']))
+                background_rgb=json.loads((source/'resource.json').read_text())['background_rgb'],
+                direction_background_rgb=json.loads((source/'resource.json').read_text()).get('direction_background_rgb',{})))
         atomic_json(state_path,state)
         progress['resources']=[state if item['id']==rid else item for item in progress['resources']]
         updated.append(state);print(f'PROMOTED_CONTRAST id={rid}',flush=True)

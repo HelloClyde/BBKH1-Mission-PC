@@ -119,6 +119,7 @@ def main():
             name=f'{args.kind}-{len(pages):03d}.jpg';page.save(out/name,quality=94)
             pages.append(dict(file=name,sha256=digest(out/name),cases=cases));page=None;cases=[]
     if page is not None:
+        page=page.crop((0,0,page.width,math.ceil(len(cases)/4)*146))
         name=f'{args.kind}-{len(pages):03d}.jpg';page.save(out/name,quality=94)
         pages.append(dict(file=name,sha256=digest(out/name),cases=cases))
     atomic_json(out/(args.kind+'-index.json'),dict(format='h1-omission-review-pages',kind=args.kind,sampling=args.sampling,

@@ -149,7 +149,7 @@ def actor_resources(plan,assets,out,client):
     """Retain the established held-frame SeedVR/BiRefNet workflow for all missing actor sheets."""
     targets=[r for r in plan['resources'] if r['kind'] in ('actor','actor-alt')]
     from mission_assets.restoration_policy import load_policy
-    backgrounds=load_policy().get('actor_background_rgb',{})
+    policy=load_policy();backgrounds=policy.get('actor_background_rgb',{})
     reports=[]
     for n,record in enumerate(targets):
         directions=[]
@@ -158,8 +158,11 @@ def actor_resources(plan,assets,out,client):
         # Resuming a recorded neutral batch must not silently mix input backgrounds.
         if existing.exists():background=json.loads(existing.read_text()).get('background_rgb')
         for direction in range(record['virtual']['rows']):
+            selected_background=policy.get('actor_direction_background_rgb',{}).get(str(record['id']),{}).get(str(direction),background)
+            recorded=out/'actor-results'/f"{record['id']:05d}/direction-{direction}/identity.json"
+            if recorded.exists():selected_background=json.loads(recorded.read_text()).get('background_rgb')
             report=restore_direction(assets,out/'actor-results',record['virtual'],direction,(2560,1440),client,4,
-                                     background_rgb=background)
+                                     background_rgb=selected_background)
             directions.append(report)
             print(f"ACTOR {n+1}/{len(targets)} id={record['id']} direction={direction+1}/{record['virtual']['rows']} job={report['seed_prompt_id']}",flush=True)
             atomic_json(out/'progress.json',dict(stage='actors',resources_complete=n,current=record['id'],direction=direction+1,total=len(targets),complete=False))

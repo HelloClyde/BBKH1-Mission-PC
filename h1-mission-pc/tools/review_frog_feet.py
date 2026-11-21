@@ -36,6 +36,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('assets','work','revisions','out'):parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--resources',type=int,nargs='+',help='Inspect an explicitly completed subset while other families continue')
+    parser.add_argument('--directions',type=int,nargs='+',help='Inspect only changed viewing directions')
     args=parser.parse_args()
     assets,work,revisions,out=[p.resolve() for p in (args.assets,args.work,args.revisions,args.out)]
     records={r['id']:r for r in json.loads((work/'plan.json').read_text())['resources']}
@@ -50,6 +51,7 @@ def main():
     for rid in selected:
         record=records[rid]
         for direction in range(record['virtual']['rows']):
+            if args.directions is not None and direction not in args.directions:continue
             folder=revisions/f'actor-results/{rid:05d}/direction-{direction}'
             report=json.loads((folder/'result.json').read_text())
             sources=direction_frames(assets,record['virtual'],direction)
@@ -71,6 +73,7 @@ def main():
                     name=f'feet-{len(pages):03d}.jpg';page.save(out/name,quality=95)
                     pages.append(dict(file=name,sha256=digest(out/name),cases=cases));page=None;cases=[]
     if page is not None:
+        page=page.crop((0,0,page.width,math.ceil(len(cases)/3)*210))
         name=f'feet-{len(pages):03d}.jpg';page.save(out/name,quality=95)
         pages.append(dict(file=name,sha256=digest(out/name),cases=cases))
     atomic_json(out/'feet-index.json',dict(format='h1-frog-feet-review',pages=pages,reviewed=False,

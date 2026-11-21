@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -79,6 +80,7 @@ def main():
         checked.append(dict(id=rid,poses=count))
         print(f'LOCAL_CONTOURS id={rid} poses={count} flags={sum(c["id"]==rid for c in flags)}',flush=True)
     if page is not None:
+        page=page.crop((0,0,page.width,math.ceil(len(cases)/3)*210))
         name=f'contours-{len(pages):03d}.jpg';page.save(out/name,quality=95)
         pages.append(dict(file=name,sha256=digest(out/name),cases=cases))
     atomic_json(out/'contours-index.json',dict(format='h1-local-contour-review',pages=pages,checked=checked,reviewed=False,source_mask_used_only_for_qa=True,source_mask_reapplied=False))
