@@ -42,3 +42,5 @@ python h1-mission-pc/tools/try_actor_interpolation.py --out D:/trial/rife426 --s
 Lite 对照使用 `--model rife_v4.25_lite.safetensors --multipliers 2 4`。工具保存 prompt ID，支持读取已完成任务及验证过的输出，不会把状态不明的作业盲目重投。原姿势范围、锚点、输出帧序和输入指纹均写入 `result.json`。模型不在游戏运行时执行。
 
 对照生成器需要 `imageio-ffmpeg`，默认输出原版／Lite 2×／Lite 4×，`--compare-with` 可改为原版／Lite 2×／4.26 2×。媒体与动作间隔截图见 [试验目录](../assets/experiments/rife-lite/README.md)，完整验证见 `h1-mission-pc/evidence/animation-interpolation/`。
+
+后续 [SAM 3.1 视频抠图对照](sam31-video-matte.md) 验证了另一种透明通道方案：首帧引导或分别检测主体与武器后跟踪。它无法修复 RIFE RGB 中已经缺失的肢体和武器，暂未接入游戏。
