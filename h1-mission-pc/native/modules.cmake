@@ -50,6 +50,7 @@ set(MISSION_GAME_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/game/world/npcs.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/world/pathfinding.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/world/player_target.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/presentation.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/world/render_order.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/world/rendering.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/initial_data.c

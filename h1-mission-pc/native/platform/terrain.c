@@ -1,6 +1,7 @@
 #include "platform/terrain.h"
 #include "platform/runtime.h"
 #include "platform/terrain_world.h"
+#include "platform/gpu_scene.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -732,6 +733,18 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
                 right = w;
             if (bottom > h)
                 bottom = h;
+            if (r->gpu_building) {
+                int source_left = (int)((camera_x + view_left + (float)left * view_width / w - cx * CHUNK_WIDTH) * s->density + TERRAIN_BORDER);
+                int source_top = (int)((camera_y + view_top + (float)top * view_height / h - cy * CHUNK_HEIGHT) * s->density + TERRAIN_BORDER);
+                int source_right = (int)((camera_x + view_left + (float)right * view_width / w - cx * CHUNK_WIDTH) * s->density + TERRAIN_BORDER);
+                int source_bottom = (int)((camera_y + view_top + (float)bottom * view_height / h - cy * CHUNK_HEIGHT) * s->density + TERRAIN_BORDER);
+                SDL_Rect source = {source_left, source_top, source_right - source_left, source_bottom - source_top};
+                SDL_FRect destination = {(float)left, (float)top, (float)(right - left), (float)(bottom - top)};
+                uint32_t frame = (uint16_t)cx | ((uint32_t)(uint16_t)cy << 16);
+                sdl_gpu_scene_image(r, 1, resource_id, frame, s->map_hash ^ (s->density << 24),
+                    chunk->pixels, pw, ph, 0, &source, &destination, 0, 100);
+                continue;
+            }
             float step_x = (float)view_width * s->density / w,
                   origin_x = (camera_x + view_left - cx * CHUNK_WIDTH) * s->density + TERRAIN_BORDER - .5f;
             for (int x = left; x < right; ++x) {

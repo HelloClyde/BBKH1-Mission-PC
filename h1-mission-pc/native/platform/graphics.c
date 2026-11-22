@@ -1,4 +1,5 @@
 #include "platform/runtime.h"
+#include "platform/gpu_scene.h"
 #include "platform/bitmap.h"
 #include "platform/fonts.h"
 #include <stdlib.h>
@@ -23,7 +24,7 @@ static void plot_pixel(SdlGameRuntime *runtime, int x, int y, uint32_t color)
     int stride = display_width(runtime);
     for (int row = display_y(runtime, y); row < display_y(runtime, y + 1); ++row)
         for (int column = display_x(runtime, x); column < display_x(runtime, x + 1); ++column)
-            runtime->active_pixels[row * stride + column] = color;
+            runtime->active_pixels[row * stride + column] = color | (runtime->gpu_overlay ? 0xff000000u : 0);
 }
 /** 用指定颜色填充矩形，边界由像素写入函数裁剪。 */
 static void fill_rectangle(SdlGameRuntime *runtime, int x, int y, int width, int height,
@@ -42,7 +43,7 @@ static void fill_rectangle(SdlGameRuntime *runtime, int x, int y, int width, int
         bottom = rows;
     for (int row = top; row < bottom; ++row)
         for (int column = left; column < right; ++column)
-            runtime->active_pixels[row * stride + column] = color;
+            runtime->active_pixels[row * stride + column] = color | (runtime->gpu_overlay ? 0xff000000u : 0);
 }
 /** 使用整数 Bresenham 算法绘制包含两端点的线段。 */
 static void draw_line(SdlGameRuntime *runtime, int x, int y, int x2, int y2, uint32_t color)
@@ -108,11 +109,12 @@ static void canvas_copy_region(SdlGameRuntime *runtime, uint32_t source_canvas, 
 void sdl_present_frame(SdlGameRuntime *runtime)
 {
     uint64_t profile_start = sdl_profile_clock(runtime);
-    if (runtime->host &&
+    if (!sdl_gpu_scene_present(runtime) && runtime->host &&
         h1_pc_present_rgb(runtime->host, runtime->canvas_pixels[0], display_width(runtime),
                           display_height(runtime), runtime->display.linear_filter) < 0)
         runtime_fail(runtime, 0, h1_pc_error());
     sdl_profile_section(runtime, PROFILE_PRESENT, profile_start);
+    sdl_profile_display(runtime);
 }
 
 /** 按 GBK 字节解析汉字与 ASCII，按前景色和背景色绘制字模。 */
@@ -177,6 +179,7 @@ static void draw_gbk_text(SdlGameRuntime *runtime, int x, int y, uint32_t text_a
 uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t destination,
                                uint32_t capacity)
 {
+    sdl_gpu_scene_materialize(runtime);
     char input_gbk[256];
     if (capacity > 250)
         capacity = 250;
@@ -289,6 +292,8 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
         }
         return 1;
     case 0x8a0:
+        if (sdl_gpu_scene_copy(runtime, first_argument, second_argument))
+            return 1;
         if (second_argument >= 64 || !runtime->canvas_pixels[second_argument])
             runtime_fail(runtime, 0, "invalid source canvas");
         else
@@ -414,6 +419,8 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
 /** 按接口参数选择画布，恢复绘图属性，执行后保存属性并切回主画布。 */
 int sdl_graphics_dispatch(SdlGameRuntime *runtime, unsigned offset, uint32_t *result)
 {
+    if (!runtime->gpu_building)
+        sdl_gpu_scene_materialize(runtime);
     uint32_t target_canvas = 0;
     switch (offset) {
     case 0x8a0:

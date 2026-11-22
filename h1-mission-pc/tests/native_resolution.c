@@ -44,6 +44,16 @@ int main(void)
     fclose(config);
     CHECK(display_settings_load(&runtime->display, config_path, 1));
     CHECK(runtime->display.window_width == 1280 && display_width(runtime) == 960);
+    CHECK(runtime->display.render_fps == 60);
+    config = fopen(config_path, "w");
+    fputs("[display]\nrender_fps=30\n", config);
+    fclose(config);
+    DisplaySettings frame_rate;
+    CHECK(display_settings_load(&frame_rate, config_path, 1) && frame_rate.render_fps == 30);
+    config = fopen(config_path, "w");
+    fputs("[display]\nrender_fps=61\n", config);
+    fclose(config);
+    CHECK(!display_settings_load(&frame_rate, config_path, 1));
     config = fopen(config_path, "w");
     fputs("[display]\nrender_width=0\n", config);
     fclose(config);

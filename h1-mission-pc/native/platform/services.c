@@ -394,10 +394,28 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             native_write_u32(runtime, first_argument, 0x144);
             native_write_u32(runtime, first_argument + 4, 1);
             native_write_u32(runtime, first_argument + 8, 0);
-            runtime->next_timer_ms = now + runtime->timer_period_ms;
+            runtime->next_timer_ms += runtime->timer_period_ms;
+            if ((int32_t)(now - runtime->next_timer_ms) > (int32_t)(runtime->timer_period_ms * 4))
+                runtime->next_timer_ms = now + runtime->timer_period_ms;
             sdl_profile_frame(runtime);
             return_value = 1;
-            sdl_present_frame(runtime);
+            if (!runtime->world_polling)
+                sdl_present_frame(runtime);
+        }
+        if (!runtime->world_polling)
+            runtime->next_render_counter = 0;
+        if (!return_value && runtime->world_polling && runtime->display.render_fps > 0) {
+            uint64_t counter = SDL_GetPerformanceCounter();
+            uint64_t period = SDL_GetPerformanceFrequency() / runtime->display.render_fps;
+            if (!runtime->next_render_counter || counter >= runtime->next_render_counter) {
+                if (!runtime->next_render_counter || counter - runtime->next_render_counter > period * 4)
+                    runtime->next_render_counter = counter;
+                runtime->next_render_counter += period;
+                native_write_u32(runtime, first_argument, 0x145);
+                native_write_u32(runtime, first_argument + 4, 0);
+                native_write_u32(runtime, first_argument + 8, 0);
+                return_value = 1;
+            }
         }
         if (!return_value)
             h1_pc_delay(1);

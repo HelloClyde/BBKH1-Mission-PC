@@ -3,6 +3,7 @@
 #include "game/world/rendering.h"
 #include "game/world/movement.h"
 #include "game/world/map_loading.h"
+#include "game/world/presentation.h"
 #include "platform/bitmap.h"
 #include "platform/runtime.h"
 #include <stdlib.h>
@@ -135,6 +136,7 @@ int combat_pick_enemy_sprite(int world_x, int world_y)
         const uint8_t *record = (const uint8_t *)&g_enemies_id + enemy * 0x1a8;
         int enemy_x = (int16_t)(&g_enemies_world_x)[enemy * 0xd4];
         int enemy_y = (int16_t)(&g_enemies_world_y)[enemy * 0xd4];
+        world_presentation_enemy_position(enemy, &enemy_x, &enemy_y);
         const uint16_t *descriptor =
             (const uint16_t *)(uintptr_t)entity_descriptor_get(*(int16_t *)(record + 0x44));
         int hit = 0;

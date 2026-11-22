@@ -11,6 +11,7 @@
 #include "game/world/npcs.h"
 #include "game/world/render_order.h"
 #include "platform/runtime.h"
+#include "platform/gpu_scene.h"
 #include "platform/terrain.h"
 #include "platform/map_view.h"
 #include "platform/minimap.h"
@@ -37,6 +38,8 @@ static uint32_t player_draw_transition_effect(void)
     if ((char)g_actors_record_field_90 < '\0') {
         if (frame_index < 0xf) {
             world_draw_sprite_group(0x50, 0, 0, (uint16_t)frame_index, g_map_canvas);
+            if (g_sdl_runtime.render_only)
+                return frame_index;
             frame_index = g_actors_record_field_90 + 1 & 0x7f;
             g_actors_record_field_90 = (uint8_t)(g_actors_record_field_90 + 1);
             if ((&g_world_rendering_state_candidate)[frame_index] != '\0') {
@@ -45,7 +48,7 @@ static uint32_t player_draw_transition_effect(void)
                 (&g_world_rendering_state_candidate)[g_actors_record_field_90 & 0x7f] = 0;
             }
         } else {
-            g_actors_record_field_90 = 0;
+            if (!g_sdl_runtime.render_only) g_actors_record_field_90 = 0;
             frame_index = 0;
         }
     }
@@ -73,10 +76,12 @@ static uint32_t world_draw_entities(void)
         if (((&g_enemies_id)[rendering_term_next * 4] != 0) &&
             ((&g_enemies_health)[rendering_term_next * 4] == 0)) {
             if ((&g_enemies_record_field_34)[rendering_term_previous] == '\0') {
-                bytes_fill((uint8_t *)(&g_enemies_id + rendering_term_next * 4), '\0', 0x1a8);
+                if (!g_sdl_runtime.render_only)
+                    bytes_fill((uint8_t *)(&g_enemies_id + rendering_term_next * 4), '\0', 0x1a8);
             } else {
-                (&g_enemies_record_field_34)[rendering_term_previous] =
-                    (&g_enemies_record_field_34)[rendering_term_previous] + -1;
+                if (!g_sdl_runtime.render_only)
+                    (&g_enemies_record_field_34)[rendering_term_previous] =
+                        (&g_enemies_record_field_34)[rendering_term_previous] + -1;
                 rendering_term = (uint16_t *)entity_descriptor_get(
                     *(short *)(&g_enemies_record_field_44 + rendering_term_previous));
                 if (rendering_term == (uint16_t *)0x0) {
@@ -328,7 +333,7 @@ static uint32_t map_draw_objects(short viewport_x, short viewport_y)
             rendering_term_limit = rendering_index * 4;
             frame_index =
                 (uint32_t)*(uint8_t *)(rendering_term_limit + g_world_map_loading_state_next);
-            if (((uint8_t *)(rendering_term_limit + g_world_map_loading_state_next))[1] == 0) {
+            if (!g_sdl_runtime.render_only && ((uint8_t *)(rendering_term_limit + g_world_map_loading_state_next))[1] == 0) {
                 frame_index = frame_index + 1 & 0xff;
                 tile_value = image_count_grid_frames((uint32_t)rendering_term[4],
                                                      (uint32_t)rendering_term[2],
@@ -695,6 +700,7 @@ uint32_t world_render_frame(void)
     uint32_t rendering_term;
     int world_position_next;
 
+    sdl_gpu_scene_begin(&g_sdl_runtime, g_map_canvas, g_scene_canvas);
     g_sdl_runtime.world_projection = 1;
     if(g_map_redraw_required)
         minimap_set_map(&g_sdl_runtime,g_map_resource_id,FIELD2(g_core_lifecycle_state_part,2),
@@ -726,7 +732,8 @@ uint32_t world_render_frame(void)
                 0x10000) >>
               0x10 !=
           world_position)) ||
-        (g_map_redraw_required != 0)) {
+        (g_map_redraw_required != 0) || g_sdl_runtime.gpu_building) {
+        if (g_sdl_runtime.gpu_building) g_map_redraw_required = 1;
         map_sync_viewport();
         g_map_redraw_required = 0;
     }
@@ -745,6 +752,7 @@ uint32_t world_render_frame(void)
         (int16_t)(&g_actors_world_y)[(uint32_t)g_active_actor_slot*0x3ec],
         (&g_actors_facing)[(uint32_t)g_active_actor_slot*0x7d8],(int16_t)g_camera_x,(int16_t)g_camera_y);
     rendering_term = (*h1_gui->canvas_copy)(0, g_map_canvas);
+    sdl_gpu_scene_finish(&g_sdl_runtime, g_map_canvas);
     return rendering_term;
 }
 

@@ -10,6 +10,7 @@ typedef struct DisplaySettings {
     size_t texture_cache_bytes;
     char texture_directory[256];
     int map_view_percent;
+    int render_fps;
 } DisplaySettings;
 struct SdlGameRuntime;
 

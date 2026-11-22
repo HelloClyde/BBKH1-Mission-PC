@@ -5,6 +5,7 @@
 #include "platform/textures.h"
 #include "platform/fonts.h"
 #include "platform/terrain.h"
+#include "platform/gpu_scene.h"
 
 #include <SDL.h>
 #include <stdlib.h>
@@ -47,8 +48,9 @@ static void *initialize_game_data(void)
 }
 
 /** 导出完整实际分辨率画布，截图不经过原逻辑分辨率的中间缩图。 */
-static void write_frame_capture(const SdlGameRuntime *runtime, const char *capture_path)
+static void write_frame_capture(SdlGameRuntime *runtime, const char *capture_path)
 {
+    sdl_gpu_scene_materialize(runtime);
     int width = display_width(runtime), height = display_height(runtime);
     SDL_Surface *capture = SDL_CreateRGBSurfaceWithFormatFrom(
         runtime->canvas_pixels[0], width, height, 32, width * 4, SDL_PIXELFORMAT_RGB888);
@@ -62,6 +64,7 @@ static void write_frame_capture(const SdlGameRuntime *runtime, const char *captu
 static void shutdown_runtime(SdlGameRuntime *runtime)
 {
     sdl_profile_shutdown(runtime);
+    sdl_gpu_scene_shutdown(runtime);
     minimap_shutdown(runtime);
     sdl_audio_shutdown(runtime);
     sdl_textures_shutdown(runtime);

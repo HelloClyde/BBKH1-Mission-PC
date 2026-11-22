@@ -32,7 +32,7 @@ static int setting_integer(const char *text, int minimum, int maximum, int *resu
 /** 读取明确分组的窗口、画布、滤镜和纹理缓存配置。 */
 int display_settings_load(DisplaySettings *settings, const char *path, int required)
 {
-    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100};
+    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100, 60};
     FILE *file = fopen(path, "r");
     if (!file) {
         if (!required && errno == ENOENT)
@@ -74,7 +74,10 @@ int display_settings_load(DisplaySettings *settings, const char *path, int requi
                 dimension = &settings->render_width;
             else if (!strcmp(key, "render_height"))
                 dimension = &settings->render_height;
-            else if (!strcmp(key, "filter")) {
+            else if (!strcmp(key, "render_fps")) {
+                if (!setting_integer(value, 30, 60, &settings->render_fps))
+                    goto invalid;
+            } else if (!strcmp(key, "filter")) {
                 if (strcmp(value, "nearest") && strcmp(value, "linear"))
                     goto invalid;
                 settings->linear_filter = !strcmp(value, "linear");

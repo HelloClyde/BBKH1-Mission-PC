@@ -24,6 +24,7 @@
 #include "game/world/npcs.h"
 #include "game/world/player_target.h"
 #include "game/world/rendering.h"
+#include "game/world/presentation.h"
 #include "platform/minimap.h"
 #include "platform/runtime.h"
 
@@ -64,13 +65,16 @@ char world_session_run(void)
     uint32_t session_term;
 
     session_index = 0;
+    world_presentation_reset();
 joined_r0x83c1790c:
     do {
         while (true) {
             if (g_script_error != '\0') {
                 return g_script_error;
             }
+            g_sdl_runtime.world_polling = g_sdl_runtime.display.render_fps > 0;
             (*h1_gui->event_poll)((uint32_t)&locals.event);
+            g_sdl_runtime.world_polling = 0;
             if (locals.event != 4)
                 break;
             session_index = session_index + 1;
@@ -81,7 +85,12 @@ joined_r0x83c1790c:
             }
         }
         if(minimap_handle_event(&g_sdl_runtime,&locals.event)) {
+            g_sdl_runtime.presenting_world = 1;
+            world_presentation_prepare(h1_pc_ticks_ms(g_sdl_runtime.host));
             world_render_frame();
+            world_presentation_restore();
+            sdl_present_frame(&g_sdl_runtime);
+            g_sdl_runtime.presenting_world = 0;
             goto joined_r0x83c1790c;
         }
         if (4 < (int)locals.event) {
@@ -90,13 +99,23 @@ joined_r0x83c1790c:
                 if (session_term == 0xfe) {
                     return -2;
                 }
+            } else if (locals.event == 0x145) {
+                g_sdl_runtime.presenting_world = 1;
+                world_presentation_prepare(h1_pc_ticks_ms(g_sdl_runtime.host));
+                world_render_frame();
+                world_presentation_restore();
+                sdl_present_frame(&g_sdl_runtime);
+                g_sdl_runtime.presenting_world = 0;
+                goto joined_r0x83c1790c;
             } else if (locals.event == 0x144) {
                 g_frame_counter = g_frame_counter + 1;
                 if (g_frame_counter == -0x15a0) {
                     g_frame_counter = 1;
                 }
+                world_presentation_tick_begin();
                 session_term = world_session_update();
-                if ((session_term != 0) || (g_map_redraw_required != 0)) {
+                world_presentation_tick_end(h1_pc_ticks_ms(g_sdl_runtime.host));
+                if (!g_sdl_runtime.display.render_fps && ((session_term != 0) || (g_map_redraw_required != 0))) {
                     world_render_frame();
                 }
             }

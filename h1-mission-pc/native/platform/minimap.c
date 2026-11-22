@@ -165,7 +165,7 @@ static void minimap_pixel(SdlGameRuntime *runtime,int x,int y,uint32_t color)
     MinimapState *state=runtime->minimap;
     if(x>=state->panel_x+state->map_x && x<state->panel_x+state->map_x+state->map_width &&
        y>=state->panel_y+state->map_y && y<state->panel_y+state->map_y+state->map_height)
-        runtime->active_pixels[(size_t)y*display_width(runtime)+x]=color;
+        runtime->active_pixels[(size_t)y*display_width(runtime)+x]=color | (runtime->gpu_overlay ? 0xff000000u : 0);
 }
 
 /** 用同一条整数线画视野轮廓，保持高分辨率下的线宽可读。 */
@@ -202,13 +202,16 @@ void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int playe
     if(state->collapsed) {
         int left=display_x(runtime,438),right=display_x(runtime,476),top=display_y(runtime,5),bottom=display_y(runtime,18);
         for(int y=top;y<bottom;++y)for(int x=left;x<right;++x)runtime->active_pixels[(size_t)y*display_width(runtime)+x]=
-            (x==left || x==right-1 || y==top || y==bottom-1)?0xbd8a32:0x20190f;
+            ((x==left || x==right-1 || y==top || y==bottom-1)?0xbd8a32:0x20190f) | (runtime->gpu_overlay ? 0xff000000u : 0);
         minimap_text(runtime,441,7,"\xb5\xd8\xcd\xbc Tab",8,0xf2cf76);
         goto restore;
     }
     if(!minimap_prepare_panel(runtime,state))goto restore;
     for(int y=0;y<state->panel_height;++y)memcpy(runtime->active_pixels+(size_t)(state->panel_y+y)*display_width(runtime)+state->panel_x,
         state->panel+(size_t)y*state->panel_width,state->panel_width*4);
+    if(runtime->gpu_overlay)
+        for(int y=0;y<state->panel_height;++y)for(int x=0;x<state->panel_width;++x)
+            runtime->active_pixels[(size_t)(state->panel_y+y)*display_width(runtime)+state->panel_x+x]|=0xff000000u;
     int left,top,right,bottom,px,py;
     minimap_project(runtime,camera_x+map_view_left(runtime),camera_y+map_view_top(runtime),&left,&top);
     minimap_project(runtime,camera_x+map_view_right(runtime),camera_y+map_view_bottom(runtime),&right,&bottom);

@@ -11,6 +11,7 @@ typedef enum ProfileSection {
 typedef struct FrameProfile {
     FILE *output;
     uint64_t frequency, start, last_frame, frame_number;
+    uint64_t last_present, present_number;
     uint64_t ticks[PROFILE_SECTION_COUNT], previous_ticks[PROFILE_SECTION_COUNT];
     uint64_t calls[PROFILE_SECTION_COUNT], previous_presents;
     uint64_t api_ticks[5][1024], api_calls[5][1024];
@@ -23,5 +24,6 @@ uint64_t sdl_profile_clock(struct SdlGameRuntime *runtime);
 void sdl_profile_section(struct SdlGameRuntime *runtime, ProfileSection section, uint64_t start);
 void sdl_profile_api(struct SdlGameRuntime *runtime, unsigned table, unsigned offset, uint64_t start);
 void sdl_profile_frame(struct SdlGameRuntime *runtime);
+void sdl_profile_display(struct SdlGameRuntime *runtime);
 void sdl_profile_shutdown(struct SdlGameRuntime *runtime);
 #endif

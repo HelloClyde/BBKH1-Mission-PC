@@ -1,6 +1,7 @@
 #include "platform/bitmap.h"
 #include "platform/runtime.h"
 #include "platform/textures.h"
+#include "platform/gpu_scene.h"
 #include <stdlib.h>
 
 /** 从原图数据中读取一个像素并统一为 ARGB，24 位颜色使用不透明 alpha。 */
@@ -193,9 +194,12 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
             unsigned alpha = (transparent ? color >> 24 : 255) * opacity_percent / 100;
             uint32_t *target = &target_row[column];
             if (alpha == 255)
-                *target = color & 0xffffff;
-            else if (alpha)
-                *target = bitmap_blend(color, *target, alpha);
+                *target = (color & 0xffffff) | (runtime->gpu_overlay ? 0xff000000u : 0);
+            else if (alpha) {
+                unsigned output_alpha = alpha + ((*target >> 24) * (255 - alpha) + 127) / 255;
+                *target = bitmap_blend(color, *target, alpha) |
+                          (runtime->gpu_overlay ? output_alpha << 24 : 0);
+            }
         }
     }
 }
@@ -247,6 +251,26 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
                 decoded =
                     bitmap_decode_tile(runtime, address, tile_width * tile_height, depth, flags);
                 pixels = decoded;
+            }
+            if (runtime->gpu_building && runtime->world_projection) {
+                int left = source_x > column * tile_width ? source_x : column * tile_width;
+                int top = source_y > row * tile_height ? source_y : row * tile_height;
+                int right = source_x + width < (column + 1) * tile_width ? source_x + width : (column + 1) * tile_width;
+                int bottom = source_y + height < (row + 1) * tile_height ? source_y + height : (row + 1) * tile_height;
+                SDL_Rect source = {(left - column * tile_width) * actual_width / tile_width,
+                                   (top - row * tile_height) * actual_height / tile_height,
+                                   (right - left) * actual_width / tile_width,
+                                   (bottom - top) * actual_height / tile_height};
+                int dx = display_x(runtime, x + left - source_x), dy = display_y(runtime, y + top - source_y);
+                SDL_FRect destination = {(float)dx, (float)dy,
+                    (float)(display_x(runtime, x + right - source_x) - dx),
+                    (float)(display_y(runtime, y + bottom - source_y) - dy)};
+                uint32_t resource = sdl_texture_resource_id(runtime, image_address);
+                sdl_gpu_scene_image(runtime, 2, resource, tile_index, replacement == NULL,
+                    pixels, actual_width, actual_height, replacement == NULL, &source, &destination,
+                    transparent, opacity_percent);
+                free(decoded);
+                continue;
             }
             uint64_t profile_start = sdl_profile_clock(runtime);
             bitmap_raster_tile(runtime, pixels, actual_width, actual_height, column * tile_width,

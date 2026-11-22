@@ -189,11 +189,14 @@ int sdl_font_draw_glyph(SdlGameRuntime *runtime, int x, int y, unsigned lead,
                 continue;
             uint32_t *pixel = &runtime->active_pixels[(top + row) * stride + left + column];
             if (!transparent)
-                *pixel = runtime->background_color;
+                *pixel = runtime->background_color | (runtime->gpu_overlay ? 0xff000000u : 0);
             int gx = column - glyph->offset_x, gy = row - glyph->offset_y;
-            if (gx >= 0 && gx < glyph->width && gy >= 0 && gy < glyph->height)
-                *pixel = font_blend(runtime->foreground_color, *pixel,
-                                     glyph->coverage[gy * glyph->width + gx]);
+            if (gx >= 0 && gx < glyph->width && gy >= 0 && gy < glyph->height) {
+                unsigned alpha = glyph->coverage[gy * glyph->width + gx];
+                unsigned output_alpha = alpha + ((*pixel >> 24) * (255 - alpha) + 127) / 255;
+                *pixel = font_blend(runtime->foreground_color, *pixel, alpha) |
+                         (runtime->gpu_overlay ? output_alpha << 24 : 0);
+            }
         }
     }
     return 1;

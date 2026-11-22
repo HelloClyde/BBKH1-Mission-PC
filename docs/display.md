@@ -9,6 +9,7 @@ window_height=1080
 render_width=1920
 render_height=1080
 filter=nearest
+render_fps=60
 
 [assets]
 texture_directory=data/textures
@@ -19,6 +20,7 @@ cache_mb=64
 | --- | --- |
 | `window_width/window_height` | 初始窗口尺寸，可拖动窗口继续调整 |
 | `render_width/render_height` | 所有画布的实际像素尺寸，PC 截图也使用这个尺寸 |
+| `render_fps` | 地图显示帧率目标，30～60，默认 60；不改变 30ms 玩法逻辑步长 |
 | `filter` | 最终画布缩放到窗口时的滤镜：`nearest` 或 `linear` |
 | `texture_directory` | 打包器生成的独立尺寸纹理目录，缺少替换图时使用原素材 |
 | `cache_mb` | 高清图格缓存预算，单位 MiB，范围 1～512，默认 64 |

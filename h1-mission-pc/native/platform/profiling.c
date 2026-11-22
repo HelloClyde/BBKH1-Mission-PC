@@ -58,6 +58,20 @@ void sdl_profile_frame(SdlGameRuntime *runtime)
     p->previous_presents = p->calls[PROFILE_PRESENT]; p->last_frame = now;
 }
 
+/** 记录真正完成的窗口提交，与逻辑事件计数分开，禁止把重复逻辑帧当作显示 FPS。 */
+void sdl_profile_display(SdlGameRuntime *runtime)
+{
+    FrameProfile *profile = &runtime->profile;
+    if (!profile->output) return;
+    uint64_t now = SDL_GetPerformanceCounter();
+    double unit = 1000.0 / profile->frequency;
+    fprintf(profile->output, "DISPLAY,%llu,%.6f,%.6f,%d\n",
+            (unsigned long long)++profile->present_number, (now - profile->start) * unit,
+            profile->last_present ? (now - profile->last_present) * unit : 0,
+            runtime->presenting_world);
+    profile->last_present = now;
+}
+
 /** 退出时写出完整宿主调用统计，不在正常游戏运行中频繁刷盘。 */
 void sdl_profile_shutdown(SdlGameRuntime *runtime)
 {

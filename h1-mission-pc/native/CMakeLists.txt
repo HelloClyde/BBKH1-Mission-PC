@@ -11,6 +11,7 @@ set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/grap
     platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
     platform/ui_digits.c platform/fonts.c platform/terrain.c platform/terrain_world.c platform/map_view.c platform/map_view_skin.c platform/profiling.c platform/minimap.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
+target_sources(mission_platform PRIVATE platform/gpu_scene.c)
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
 target_link_libraries(mission_platform PUBLIC h1_sdl_runtime)
@@ -47,6 +48,19 @@ add_custom_command(TARGET h1_mission POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${MINIMAP_ASSETS}/runtime" "$<TARGET_FILE_DIR:h1_mission>/data/minimaps"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MINIMAP_ASSETS}/minimap-frame.h1tx" "$<TARGET_FILE_DIR:h1_mission>/data/ui/minimap-frame.h1tx")
 if(BUILD_TESTING)
+    add_executable(h1_mission_gpu_probe ../tests/native_gpu_scene.c)
+    target_link_libraries(h1_mission_gpu_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_gpu_probe PRIVATE SDL_MAIN_HANDLED)
+    add_test(NAME mission_gpu_scene COMMAND h1_mission_gpu_probe)
+    set_tests_properties(mission_gpu_scene PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=windows;SDL_AUDIODRIVER=dummy" SKIP_RETURN_CODE 77 TIMEOUT 15)
+    add_executable(h1_mission_presentation_probe ../tests/native_presentation.c $<TARGET_OBJECTS:mission_game>)
+    target_link_libraries(h1_mission_presentation_probe PRIVATE mission_runtime mission_platform)
+    target_compile_definitions(h1_mission_presentation_probe PRIVATE SDL_MAIN_HANDLED)
+    target_link_options(h1_mission_presentation_probe PRIVATE -Wl,--large-address-aware)
+    add_test(NAME mission_presentation COMMAND h1_mission_presentation_probe)
+    set_tests_properties(mission_presentation PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy" TIMEOUT 15)
     add_executable(h1_mission_combat_targeting_probe ../tests/native_combat_targeting.c $<TARGET_OBJECTS:mission_game>)
     target_include_directories(h1_mission_combat_targeting_probe PRIVATE .)
     target_link_libraries(h1_mission_combat_targeting_probe PRIVATE mission_runtime mission_platform)

@@ -19,6 +19,9 @@ typedef struct SdlGameRuntime {
     struct FontState *fonts;
     struct TerrainState *terrain;
     struct MinimapState *minimap;
+    struct GpuScene *gpu_scene;
+    int gpu_building, gpu_overlay, render_only, world_polling, presenting_world;
+    uint64_t next_render_counter;
     uint32_t *legacy_pixels;
     FILE *open_files[64];
     FILE *trace_log;

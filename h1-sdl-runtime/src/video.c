@@ -2,6 +2,12 @@
 
 #include <string.h>
 
+/* 高清场景与原界面共享窗口和输入视口，不另建窗口或绘制线程。 */
+SDL_Renderer *h1_pc_renderer(H1Pc *pc)
+{
+    return pc ? pc->renderer : NULL;
+}
+
 /* 验证矩形的边界，避免用有符号加法处理任意宽高。 */
 static bool valid_region(int x, int y, int w, int h)
 {
