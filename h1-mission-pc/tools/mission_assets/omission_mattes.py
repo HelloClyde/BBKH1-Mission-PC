@@ -15,14 +15,16 @@ def pixels_sha(image):
     return hashlib.sha256(image.mode.encode()+image.tobytes()).hexdigest()
 
 
-def rectangular_guard(image, source, padding=3):
-    """Remove generated crop-border noise outside the padded source rectangle, not its silhouette."""
+def rectangular_guard(image, source, padding=3, round_inward=False):
+    """Keep a loose source rectangle, not its silhouette; optionally stay strictly inside its pixel bounds."""
     box=source.getchannel('A').getbbox()
     if box is None:return Image.new('RGBA',image.size)
     sx,sy=image.width/source.width,image.height/source.height
-    left=max(0,int((box[0]-padding)*sx));top=max(0,int((box[1]-padding)*sy))
-    right=min(image.width,int(np.ceil((box[2]+padding)*sx)))
-    bottom=min(image.height,int(np.ceil((box[3]+padding)*sy)))
+    lower=np.ceil if round_inward else np.floor
+    upper=np.floor if round_inward else np.ceil
+    left=max(0,int(lower((box[0]-padding)*sx)));top=max(0,int(lower((box[1]-padding)*sy)))
+    right=min(image.width,int(upper((box[2]+padding)*sx)))
+    bottom=min(image.height,int(upper((box[3]+padding)*sy)))
     result=Image.new('RGBA',image.size);result.paste(image.crop((left,top,right,bottom)),(left,top))
     return result
 

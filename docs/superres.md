@@ -1,5 +1,7 @@
 # ComfyUI 素材超分与 2K 运行
 
+本页保留早期模型试验和通用流程；当前完整1,232项配置、913项SeedVR补齐与接受范围见 [遗漏素材补齐](asset-omission-completion.md)。
+
 当前新任务默认：普通 RGB 用 SeedVR，树木按 [完整树种清单的 Tile 链路](tree-family.md)；透明边缘从新 RGB 提取，角色动画保留顺序帧 SeedVR。策略在 `workflows/mission-restoration-policy.json`。下文保留历次试验，旧 Qwen／旧 alpha 回套不是默认入口；已确认素材和用户明确保留的 17 张 HUD 不因此自动覆盖。
 
 水面资源 407／图格 1 的旧 AI 结果被否定后，已补充 [GPT Image 连续水面与局部打包流程](../assets/materials/water/README.md)。它只替换 9 个同源水面槽，不将原图回退或局部预览算作全套高清完成。

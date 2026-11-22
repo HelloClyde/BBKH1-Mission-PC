@@ -63,6 +63,6 @@ python h1-mission-pc/tools/upscale_animations.py `
 
 [50 张 PNG 与目录](../assets/experiments/temporal-birefnet/catalog.json) 已保留用于编辑和复查；[机器可读试验记录](../h1-mission-pc/evidence/temporal-birefnet-trial.json) 保存实际图、源文件指纹、prompt ID 和输出哈希。
 
-最初的 20 项相关离线测试通过，其中新增 7 项检查真实 APNG 重复帧往返、输出顺序、时空编码连线、低帧率上下文、运行时网格、固定锚点和新遮罩边缘混色。它们不代替视觉验收。当前三套角色的全方向接入、剑光透明度补正和 Windows 验收见 [补齐记录](hd-completion.md)；其他角色及全游戏美术尚未全量验收。
+最初的 20 项相关离线测试通过，其中新增 7 项检查真实 APNG 重复帧往返、输出顺序、时空编码连线、低帧率上下文、运行时网格、固定锚点和新遮罩边缘混色。它们不代替视觉验收。当前三套角色的全方向接入、剑光透明度补正和 Windows 验收见 [补齐记录](hd-completion.md)；后续75组动画资源已完成 [遗漏批次的离线检查与原生显示验证](asset-omission-completion.md)；全剧情仍未逐场景实玩。
 
 模型资料：[SeedVR 官方说明](https://github.com/ByteDance-Seed/SeedVR)、[BiRefNet 官方说明](https://github.com/ZhengPeng7/BiRefNet)。视频恢复有时间上下文，仍可能虚构低分辨率输入里没有的信息；需要按角色检查发型、服装、武器、轮廓与动作切换。

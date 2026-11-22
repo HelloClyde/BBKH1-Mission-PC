@@ -1,6 +1,8 @@
-# 2K 场景、主角与 NPC 动画母版
+# 2K 完整游戏素材母版
 
-`profile.json` 覆盖 446 张图集：397 张静态场景、31 套完整朝向的角色身体及 18 套独立 NPC 阴影。静态图包含 2,468 个去重 RGBA PNG，角色包含 1,419 个可编辑姿势槽 PNG。保留原图格排列、逻辑尺寸、空槽和落点；目标画布为 2560×1440。`complete` 仅表示该范围的打包输入齐全，不代表全游戏或所有素材已通过人工美术验收。
+`profile.json` 现在覆盖 1,232 项纹理：原始 1,233 张图像中的17号数字由原生C绘制，其余全部接入。本轮新增786项并重做127项，共913项均有真实SeedVR作业，319项既有确认素材保留。原图格、逻辑尺寸、动作顺序和锚点不变；物理像素尺寸与输出分辨率分别配置，当前目标为2560×1440。母版、实际作业和接受记录在 `completion/`；普通回包只读PNG。详见 [遗漏素材补齐](../../docs/asset-omission-completion.md)。
+
+下面的表格保留原446项批次的处理历史，随后重做项以当前 `sources.json` 和 `completion/acceptance.json` 为准；`profile-before-omissions.json`、`sources-before-omissions.json` 保存本轮起点。
 
 | 唯一帧数 | 实际处理 |
 | ---: | --- |
@@ -25,7 +27,7 @@
 
 `sources.json` 记录逐帧方法、轮廓交并比、面积比及作业 ID；`jobs/` 保存初始静态批次实际提交的 BiRefNet 图和输出哈希；`source-identity.json` 保存上游计划、源素材指纹及模型信息；`cached-reviews.json` 保留四个特殊缓存的先前检查。初始静态批次没有执行 Qwen；后续树木 1036 使用了 Qwen 中间图作白底参考，再经过 FLUX.2 Tile、新遮罩和校色。实际图见 `tree-jobs/`，原生 Qwen 中间图不是运行时替换素材。
 
-`actors/` 保存男女主角、一种敌人及 28 套 NPC 的全部 129 张朝向动作表、1,419 个姿势槽；`actor-jobs/` 保存实际 SeedVR/BiRefNet 作业，`actor-completion.json` 记录接入及男主白剑光的新 RGB alpha 补正。`shadows/` 保存 18 套原阴影的 RGBA 联合重采样，不能计为 AI 超分。NPC 清单、完成检查及透明轮廓测量另存于 `npc-coverage.json`、`npc-alpha-review.json`。`ground-held-jobs/` 保留早先 168 份 SeedVR 保持帧的历史作业，现在这 168 张已纳入 450 张统一地表重导出。没有采用被否定的全新生成路面或代码重绘退出菜单。
+`actors/` 保存男女主角、一种敌人及 28 套 NPC 的全部 129 张朝向动作表、1,419 个姿势槽；`actor-jobs/` 保存实际 SeedVR/BiRefNet 作业，`actor-completion.json` 记录接入及男主白剑光的新 RGB alpha 补正。`shadows/` 保存18套旧阴影重采样的历史；当前这些阴影已由 `completion/` 中实际SeedVR结果替代。NPC 清单、完成检查及透明轮廓测量另存于 `npc-coverage.json`、`npc-alpha-review.json`。`ground-held-jobs/` 保留早先 168 份 SeedVR 保持帧的历史作业，现在这 168 张已纳入 450 张统一地表重导出。没有采用被否定的全新生成路面或代码重绘退出菜单。
 
 `ground-context-jobs/`、`ground-init-jobs/` 保存后续 48 个实际地图邻接上下文的工作流与 RGB；最终地表以保形 CNN 结果为结构，仅融合有界的 FLUX 亮度细节。`ui-art-jobs/` 保存首轮 19 个 UI 精修作业；小框 61 的错误生成图未收录，拒绝原因在 `ui-rejected-trials.json`。`surface-completion.json` 记录 471 张母版对 31 张图集、2,601 个引用槽的覆盖，以及原图格和已接受树木、菜单、水面的保护哈希。模型身份在 `surface-model-identity.json`。
 
@@ -33,7 +35,7 @@
 
 初始生成 RGB 使用新推理的 alpha。源 alpha 用于输入合成、矩形放置、配色采样和离线比较；新 UI 还使用原内部布局种子辅助新 RGB 白底连通区提取，固定地形则直接使用几何 alpha，不把旧 mask 放大套回生成图。初始批次以 IoU < 0.7 或面积比不在 0.65～1.5 时联合保留原 RGBA；这种粗筛不能代替视觉检查，对细碎树叶也不够严格。树木后续采用整图／分块 BiRefNet 和新 RGB 白底边缘校正，见 `tree-completion.json`。Color Match 保留这份新 alpha 的每个字节。
 
-静态范围选择资源 ID < 3000 或 8000～8999，排除已由 C 绘制接管的 17；身体另加入 3001、3100、3181 及全部 28 套城镇／剧情 NPC 的完整方向表。其余 74 套敌人、部分技能图标和效果尚未全量高清化；没有混入只有一个方向完成的角色。动态字体已由原生 C 按配置画布大小光栅化，固定字体及许可位于 `../fonts/`。
+静态范围选择资源 ID < 3000 或 8000～8999，排除已由 C 绘制接管的 17；身体另加入 3001、3100、3181 及全部 28 套城镇／剧情 NPC 的完整方向表。该阶段未覆盖的74组敌人、其他图标和效果现已由 `completion/` 批次补齐；所有动作组按完整方向和姿势接入。动态字体已由原生 C 按配置画布大小光栅化，固定字体及许可位于 `../fonts/`。
 
 重新打包无需 ComfyUI：
 

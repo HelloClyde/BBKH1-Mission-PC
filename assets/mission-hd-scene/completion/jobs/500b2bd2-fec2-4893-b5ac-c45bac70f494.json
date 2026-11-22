@@ -1,0 +1,674 @@
+{
+  "identity": {
+    "engine": "seedvr_video",
+    "input_sha256": "347dbe077c9ab8b533cc3df6a5e97d59c5965b59255edbf6816e7157adaa1800",
+    "size": [
+      512,
+      550
+    ],
+    "frames": 41,
+    "steps": 1,
+    "prompt": "",
+    "graph_version": 2,
+    "output_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40
+    ]
+  },
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "seedvr2_7b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_mission_hybrid/506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213.png"
+      }
+    },
+    "3": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "2",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 512,
+        "height": 550,
+        "crop": "disabled"
+      }
+    },
+    "6": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    "7": {
+      "class_type": "SeedVR2Preprocess",
+      "inputs": {
+        "resized_images": [
+          "3",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "VAEEncodeTiled",
+      "inputs": {
+        "pixels": [
+          "7",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "9": {
+      "class_type": "SeedVR2Conditioning",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "vae_conditioning": [
+          "8",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "9",
+          0
+        ],
+        "negative": [
+          "9",
+          1
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 42,
+        "steps": 1,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "11": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "samples": [
+          "10",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "12": {
+      "class_type": "SeedVR2PostProcessing",
+      "inputs": {
+        "images": [
+          "11",
+          0
+        ],
+        "original_resized_images": [
+          "3",
+          0
+        ],
+        "color_correction_method": "lab"
+      }
+    },
+    "4": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "12",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 512,
+        "height": 550,
+        "crop": "disabled"
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "4",
+          0
+        ],
+        "filename_prefix": "h1_mission_hybrid/506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213"
+      }
+    }
+  },
+  "prompt_id": "500b2bd2-fec2-4893-b5ac-c45bac70f494",
+  "submitted": 1795262533.7557468,
+  "status": "complete",
+  "history_poll_seconds": 1,
+  "seconds": 36.223,
+  "server_files": [
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00001_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00002_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00003_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00004_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00005_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00006_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00007_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00008_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00009_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00010_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00011_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00012_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00013_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00014_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00015_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00016_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00017_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00018_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00019_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00020_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00021_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00022_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00023_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00024_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00025_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00026_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00027_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00028_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00029_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00030_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00031_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00032_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00033_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00034_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00035_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00036_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00037_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00038_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00039_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00040_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    },
+    {
+      "filename": "506cb99de781b9299964c5fd9bef9bd6a21b958d92e8a7b037e3bba21a47e213_00041_.png",
+      "subfolder": "h1_mission_hybrid",
+      "type": "output",
+      "metadata": {
+        "kind": "image",
+        "width": 512,
+        "height": 550
+      }
+    }
+  ],
+  "output_sha256": [
+    "344738e859f780c87e54d7a5bbf95d063e27975b83e1f65bc2b23731a42c8273",
+    "4d45e7d67ca624209d17c69af0ae30c5369174fc6230a92ba9b87a3c1f95d49b",
+    "0657871adf359ccc5c47ecda9eef2f8a137c0470b622f0ed1bfb4345aca5ede6",
+    "82cc4a24a4704d2a43cebc6e63003813ed073acdff8864b36ef1803e2bd1a41a",
+    "a0ac3a8dd4d86dbf4f8df034dfd5d4275aa82ec69ee24f50ebdf4bc92dcf46b7",
+    "74baeb6c8020a08268a681591973f13668ab44f493c1882bb5101fb69276bfa2",
+    "775c4c20b528e76146f5311d62e253f00f9bb7c881bbfbc59a9de6f251da2147",
+    "1d4759ce851071594272068bd7d6f435ed104d0ab5bc026365faa759b38404e8",
+    "4c5d0bbfdbbb56d6b9ec72bf4de0859808c4ad327c4f58ad9319214eb62dfddc",
+    "e1ee9e03221e34a3786bd138ac3c8cb2e0329ac2256b0f4e5226a81de7e61547",
+    "c14ea0784e7316db94abeb7f37b3d51f857fede31e583f2a27ceb11f57e275af",
+    "d40c1c99769bd6d0fcd2d97edb1e1c28e597ba14b4a65130767412ab5dd2de51",
+    "3f892b782977a2f489023a44e85857c0ce69a38e38c0aa5091ee369ef575ed33",
+    "474fc94f107bde01cc2da38df45109e52ce1c6e83c10ca3096c862ad6867285a",
+    "42c124e1a66aa2e158057b525a79f304bb9a0470d2d87837a2c8fc8fc2ab3254",
+    "46467fac364b8609fea8d58bf027af6a7c64a7f48710823e39e56be0019dd022",
+    "5d0a303411d9de08872f6a13ac9017d05bdff6e7f32100f10a6c36efc333e89f",
+    "39bf763be06f55ca960b0aeaf57a64fd2f492481c0b31b48247c79ff247afc69",
+    "cf613180578db0f3bab20b611af486e16fdd01131c10e0206acf3e8d1920d10c",
+    "4103a2005b0d9570e4cf29baac9dc44521f99c0ac94207d53995718a46d9c65a",
+    "3b50b3c800d0e80bf14dcb6e55f6526c26be2c7ad8a72f00ee56fbc80ca00a63",
+    "66330f35aa63b35b57af6e059327075b6e59fad3feb6add68fa29e00d0ba605b",
+    "579b2901e0fe05f9c38084848f7f9c363673e4cfa2e8aa2d8ae0e8d822fab16e",
+    "25e933dec4a7e86ed44015c35a343fa7a3e44617aec047a0bc12373150e62bdc",
+    "291c5a7a80928187d7962602b3d4e08e2b95d4de690f0a89edfbf1f5c0212ac4",
+    "2a2546a65210a7e3be7bf20ce7299341bd5f18a9d080c5e43bac5878f4ac7b36",
+    "139b9fcdbdb14024152fb227e12269dd7b70b724d9d4720dad90012f606807c9",
+    "1ab50ff95c4ec590d4886562a13581a4ae17e9de5dc8acac7b164bfe0b91e479",
+    "0d0dd699ad5e208c48c5e33d14565e750bf9d7b32d3f67a49ee47791852a7824",
+    "59e57176a7ee44024e9519fd1d02cefedfbe5fb1e0b363959b5af2d32e47dcaa",
+    "d704484ad3bd4966f70db8bb4f89f78757057d6bf2614d1f5a4163c6218b47f7",
+    "0ad48ee4e1723b3f9e433912e9a2f985b3d6a64b967b1b8814e72091930e0aa5",
+    "05db8feea2327bfa59f8f3474eb35129201c2d8018e71e26927ef7c67f765911",
+    "c40b167ef68a52d7cf5feb8ad3ec5e5af3da1c92a92bcba214278f1489735681",
+    "b5d84a707c503b37bd936439b0c9e90317332f502f2cb4193a11b90f05af0a02",
+    "3d2bc58537575f194e2aa1f8316a4dcb1bd349ba92e5bff849b04f8b9d5fafde",
+    "78db7159dea00fe08c3e099bcc9f124d54b0f9fe79ce4dcc30d76bae9332c042",
+    "6dd7e93f8bad862e87f610f8a3b42cdf23e4ec03323dc32d6ba7d8314712c54b",
+    "b61c9384dbbbaa50130fdd3500a22d42614bda42e4fda47192026d33b4fdd996",
+    "b9b97b17a3c6abbaad0631c8c65cd1e65adb78d48a3ac3975cc04f52c69e6727",
+    "a875e9dbe05da10cecbd3165f8550f749d14e8a999de69c47d2e1c8f85c9f8ec"
+  ],
+  "output_mask_reapplied": false,
+  "source_mask_reapplied": false,
+  "new_mask_generated": false
+}

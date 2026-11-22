@@ -56,6 +56,17 @@ class OmissionTests(unittest.TestCase):
         self.assertEqual(result.getpixel((50,0)),(0,0,0,0))
         self.assertEqual(source.getpixel((6,9))[3],0)
 
+    def test_inward_guard_bounds_at_noninteger_scale_keep_new_detail(self):
+        source=Image.new('RGBA',(30,30));ImageDraw.Draw(source).rectangle((10,10,15,15),fill='red')
+        candidate=Image.new('RGBA',(167,159),(90,70,50,180))
+        result=rectangular_guard(candidate,source,padding=8,round_inward=True)
+        box=result.getchannel('A').getbbox();sx,sy=167/30,159/30
+        self.assertGreaterEqual(box[0]/sx,2);self.assertGreaterEqual(box[1]/sy,2)
+        self.assertLessEqual(box[2]/sx,24);self.assertLessEqual(box[3]/sy,24)
+        # New detail outside the old silhouette remains; the old alpha is not pasted.
+        self.assertEqual(source.getpixel((6,9))[3],0)
+        self.assertEqual(result.getpixel((round(6*sx),round(9*sy))),candidate.getpixel((round(6*sx),round(9*sy))))
+
     def test_shadow_opaque_core_and_clean_white_background(self):
         rgb=Image.new('RGB',(100,100),'white');ImageDraw.Draw(rgb).rectangle((30,30,70,70),fill='black')
         alpha=optical_alpha(rgb)

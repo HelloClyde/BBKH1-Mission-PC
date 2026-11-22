@@ -1,6 +1,6 @@
 # 主角动画、原款退出菜单与地表补齐
 
-本页记录原 400 图集批次的验证。后续[全部 28 套城镇／剧情 NPC](npc-assets.md) 又补入完整身体和 18 套阴影，当前 profile 共 446 张图集；NPC 的独立检查与运行证据见该页。
+本页记录原 400 图集批次的验证。后续[全部 28 套城镇／剧情 NPC](npc-assets.md) 又补入完整身体和 18 套阴影，该阶段 profile 共446项；当前完整1,232项配置见 [遗漏素材补齐](asset-omission-completion.md)。NPC的独立检查与运行证据见该页。
 
 后续[地表与界面精修](surface-ui-detail.md) 已将本页的 168 张保持帧地表纳入 450 张统一上下文处理，并更新 21 张 UI 和动态高清字体。以下保留初批方法与当时的验收边界。
 
@@ -54,7 +54,7 @@ Windows SDL 的标题、读档、移动、42.5 秒八方向路线、原款菜单
 
 程序 SHA-256 为 `74b07e07c17a6cc3933485b95596412d32571d3017f33e711528dfb9ae40837c`。原 DataLib/index 与源档逐字节相同。完整证据见 [运行记录](../h1-mission-pc/evidence/hd-completion-validation.json) 和 [角色轮廓记录](../h1-mission-pc/evidence/hd-completion-actor-coverage.json)。第一轮运行包漏复制测试存档，检查正确地停在主菜单并报失败；显式补复制后以上 6 项通过，没有放宽断言。
 
-此批次原先未包含的 28 套 NPC 已由后续批次补齐。其余 74 套敌人、全部 UI/字体/柔光及全剧情逐场景美术验收仍不在完成范围内。
+此批次原先未包含的 28 套 NPC 已由后续批次补齐。当时未覆盖的74组敌人及其他遗漏素材现已由 [后续批次](asset-omission-completion.md) 补齐；全剧情逐场景验收仍不在本页范围内。
 
 ![原款退出菜单的实际游戏画面](screenshots/completion-menu.jpg)
 ![主角与地表的实际游戏画面](screenshots/completion-city.jpg)
