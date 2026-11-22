@@ -150,13 +150,15 @@ static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resou
 }
 
 /** 丢弃最近最少使用的图格；缓存不保留整个高清动画图集。 */
-static void texture_evict_last(TextureState *state)
+static void texture_evict_last(SdlGameRuntime *runtime, TextureState *state)
 {
+    if (runtime->profile.output) runtime->profile.texture_evictions++;
     TextureTile **link = &state->tiles;
     while ((*link)->next)
         link = &(*link)->next;
     TextureTile *removed = *link;
-    state->cached_bytes -= (size_t)removed->width * removed->height * 4;
+    state->cached_bytes -= removed->cache_bytes;
+    free(removed->alpha_rows);
     free(removed->pixels);
     free(removed);
     *link = NULL;
@@ -196,6 +198,7 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     for (TextureTile **link = &state->tiles; *link; link = &(*link)->next) {
         TextureTile *tile = *link;
         if (tile->resource_id == resource_id && tile->tile_index == tile_index) {
+            if (runtime->profile.output) runtime->profile.texture_hits++;
             *link = tile->next;
             tile->next = state->tiles;
             state->tiles = tile;
@@ -203,14 +206,17 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         }
     }
     size_t bytes = (size_t)header->width * header->height * 4;
+    if (runtime->profile.output) runtime->profile.texture_misses++;
     size_t budget = runtime->display.texture_cache_bytes ? runtime->display.texture_cache_bytes
                                                          : 64u * 1024u * 1024u;
     if (bytes > budget) {
         runtime_fail(runtime, resource_id, "HD tile exceeds configured cache_mb");
         return NULL;
     }
-    while (state->tiles && state->cached_bytes + bytes > budget)
-        texture_evict_last(state);
+    size_t row_bytes = (size_t)header->height * sizeof(TextureAlphaRow);
+    if (row_bytes > budget - bytes) row_bytes = 0;
+    while (state->tiles && state->cached_bytes + bytes + row_bytes > budget)
+        texture_evict_last(runtime, state);
     TextureTile *tile = calloc(1, sizeof(*tile));
     if (!tile) {
         runtime_fail(runtime, resource_id, "HD tile allocation");
@@ -222,6 +228,7 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         runtime_fail(runtime, resource_id, "HD tile pixel allocation");
         return NULL;
     }
+    uint64_t profile_start = sdl_profile_clock(runtime);
     int loaded;
     if (resource_id == 17) {
         ui_digits_render(tile->pixels, header->width, header->height);
@@ -236,6 +243,8 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         if (file)
             fclose(file);
     }
+    sdl_profile_section(runtime, PROFILE_TEXTURE_READ, profile_start);
+    if (loaded && runtime->profile.output) runtime->profile.texture_bytes += bytes;
     if (!loaded) {
         free(tile->pixels);
         free(tile);
@@ -246,9 +255,21 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     tile->tile_index = tile_index;
     tile->width = header->width;
     tile->height = header->height;
+    /* 只缓存新图中实际 alpha 非零的行区间；不透明绘制仍读取整格 RGB。 */
+    if (row_bytes) tile->alpha_rows = malloc(row_bytes);
+    if (tile->alpha_rows) {
+        for (unsigned y = 0; y < tile->height; ++y) {
+            const uint32_t *row = tile->pixels + (size_t)y * tile->width;
+            unsigned first = 0, past_last = tile->width;
+            while (first < past_last && !(row[first] >> 24)) ++first;
+            while (past_last > first && !(row[past_last - 1] >> 24)) --past_last;
+            tile->alpha_rows[y] = (TextureAlphaRow){(uint16_t)first,(uint16_t)past_last};
+        }
+    } else row_bytes = 0;
+    tile->cache_bytes = bytes + row_bytes;
     tile->next = state->tiles;
     state->tiles = tile;
-    state->cached_bytes += bytes;
+    state->cached_bytes += tile->cache_bytes;
     if (runtime->trace_log)
         fprintf(runtime->trace_log, "TEXTURE_TILE %u %u\n", resource_id, tile_index);
     return tile;
@@ -261,7 +282,7 @@ void sdl_textures_shutdown(SdlGameRuntime *runtime)
     if (!state)
         return;
     while (state->tiles)
-        texture_evict_last(state);
+        texture_evict_last(runtime, state);
     while (state->bindings) {
         ImageBinding *binding = state->bindings;
         state->bindings = binding->next;

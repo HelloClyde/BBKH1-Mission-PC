@@ -60,6 +60,7 @@ static void write_frame_capture(const SdlGameRuntime *runtime, const char *captu
 /** 按依赖顺序关闭声音、文件、画布和 SDL 窗口。 */
 static void shutdown_runtime(SdlGameRuntime *runtime)
 {
+    sdl_profile_shutdown(runtime);
     sdl_audio_shutdown(runtime);
     sdl_textures_shutdown(runtime);
     sdl_fonts_shutdown(runtime);
@@ -116,6 +117,7 @@ int main(int argc, char **argv)
         return 1;
     }
     runtime->trace_log = fopen("native-trace.log", "w");
+    sdl_profile_init(runtime);
     runtime->volume_percent = 99;
     runtime->active_pixels = runtime->canvas_pixels[0] = calloc(1, display_canvas_bytes(runtime));
     if (!runtime->active_pixels) {

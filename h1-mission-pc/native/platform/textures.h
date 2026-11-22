@@ -1,14 +1,21 @@
 #ifndef MISSION_TEXTURES_H
 #define MISSION_TEXTURES_H
 #include <stdint.h>
+#include <stddef.h>
 struct SdlGameRuntime;
 /** 查询解码对象对应的稳定资源 ID，供素材和绘图诊断复用。 */
 uint32_t sdl_texture_resource_id(struct SdlGameRuntime *runtime, uint32_t decoded_address);
+typedef struct TextureAlphaRow {
+    uint16_t first, past_last;
+} TextureAlphaRow;
+
 typedef struct TextureTile {
     uint32_t resource_id, tile_index;
     uint32_t width, height;
     uint32_t *pixels;
     struct TextureTile *next;
+    TextureAlphaRow *alpha_rows;
+    size_t cache_bytes;
 } TextureTile;
 
 /** 记录刚加载的资源 ID 与原数据地址；不改变原数据或资源编号。 */

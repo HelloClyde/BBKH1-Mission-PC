@@ -107,10 +107,12 @@ static void canvas_copy_region(SdlGameRuntime *runtime, uint32_t source_canvas, 
 /** 将完整实际分辨率的 RGB888 主画布交给 SDL，保留高清细节。 */
 void sdl_present_frame(SdlGameRuntime *runtime)
 {
+    uint64_t profile_start = sdl_profile_clock(runtime);
     if (runtime->host &&
         h1_pc_present_rgb(runtime->host, runtime->canvas_pixels[0], display_width(runtime),
                           display_height(runtime), runtime->display.linear_filter) < 0)
         runtime_fail(runtime, 0, h1_pc_error());
+    sdl_profile_section(runtime, PROFILE_PRESENT, profile_start);
 }
 
 /** 按 GBK 字节解析汉字与 ASCII，按前景色和背景色绘制字模。 */

@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 project(h1_mission_native_c LANGUAGES C)
+include(CTest)
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "The recovered data ABI currently requires a 32-bit native compiler; use -m32")
 endif()
@@ -8,7 +9,7 @@ add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
     platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
-    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/terrain_world.c platform/map_view.c platform/map_view_skin.c)
+    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/terrain_world.c platform/map_view.c platform/map_view_skin.c platform/profiling.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)

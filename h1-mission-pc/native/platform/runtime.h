@@ -5,11 +5,13 @@
 #include <setjmp.h>
 #include "h1_pc.h"
 #include "platform/display.h"
+#include "platform/profiling.h"
 
 /** SDL 宿主拥有的资源；游戏逻辑通过命名接口访问，不保存模拟 CPU 状态。 */
 typedef struct SdlGameRuntime {
     H1Pc *host;
     DisplaySettings display;
+    FrameProfile profile;
     char display_config_path[512];
     int world_projection;
     int rendered_map_view_percent;

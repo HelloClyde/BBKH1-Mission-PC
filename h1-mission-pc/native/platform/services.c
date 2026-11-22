@@ -394,6 +394,7 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             native_write_u32(runtime, first_argument + 4, 1);
             native_write_u32(runtime, first_argument + 8, 0);
             runtime->next_timer_ms = now + runtime->timer_period_ms;
+            sdl_profile_frame(runtime);
             return_value = 1;
             sdl_present_frame(runtime);
         }

@@ -82,7 +82,9 @@ void native_trap(unsigned reason)
 /** 调用命名的宿主服务；退出请求在调用边界返回应用清理入口。 */
 uint32_t sdl_api_call(unsigned api_namespace, unsigned service_id, const uint32_t *arguments)
 {
+    uint64_t profile_start = sdl_profile_clock(&g_sdl_runtime);
     uint32_t result = sdl_api_dispatch(&g_sdl_runtime, api_namespace, service_id, arguments);
+    sdl_profile_api(&g_sdl_runtime, api_namespace, service_id, profile_start);
     if (g_sdl_runtime.quit_requested)
         longjmp(g_sdl_runtime.exit_point, 1);
     return result;

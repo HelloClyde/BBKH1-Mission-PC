@@ -756,6 +756,7 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
                             camera_y - s->last_camera_y);
     s->last_camera_x = camera_x;
     s->last_camera_y = camera_y;
+    sdl_profile_section(r, PROFILE_TERRAIN, r->profile.output ? wall_start : 0);
     if (r->trace_log)
         fprintf(
             r->trace_log,

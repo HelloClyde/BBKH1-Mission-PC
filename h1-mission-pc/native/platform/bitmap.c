@@ -82,12 +82,24 @@ static void bitmap_sample_bounds(int logical_first, int logical_last, int logica
     *last_sample = past_last - 1;
 }
 
-/** 对一格的实际像素进行采样，独立处理逻辑裁剪和物理目标边界。 */
+/** 在单调采样列中查找边界，不逐像素扫描大片全透明留白。 */
+static int bitmap_sample_lower_bound(const int *samples, int count, int source_column)
+{
+    int first = 0, last = count;
+    while (first < last) {
+        int middle = first + (last - first) / 2;
+        if (samples[middle] < source_column) first = middle + 1;
+        else last = middle;
+    }
+    return first;
+}
+
+/** 对一格采样；复用横坐标，并仅在透明绘制时跳过已证明 alpha 全零的区间。 */
 static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, int texture_width,
                                int texture_height, int tile_x, int tile_y, int tile_width,
                                int tile_height, int x, int y, int width, int height, int source_x,
                                int source_y, int transparent, int color_key,
-                               unsigned opacity_percent)
+                               unsigned opacity_percent, const TextureAlphaRow *alpha_rows)
 {
     int left = source_x > tile_x ? source_x : tile_x;
     int top = source_y > tile_y ? source_y : tile_y;
@@ -114,27 +126,40 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
         last_x = stride;
     if (last_y > rows)
         last_y = rows;
+    if (first_x >= last_x || first_y >= last_y || !opacity_percent) return;
     double step_x = (double)display_logical_width(runtime) * texture_width / ((double)stride * tile_width);
     double step_y = (double)display_logical_height(runtime) * texture_height / ((double)rows * tile_height);
     double origin_x = (double)(source_x + display_left(runtime) - x - tile_x) * texture_width / tile_width;
     double origin_y = (double)(source_y + display_top(runtime) - y - tile_y) * texture_height / tile_height;
+    int sample_count = last_x - first_x;
+    int sample_columns[sample_count]; /* At most 16,384 entries; bounded by display configuration. */
+    for (int column = 0; column < sample_count; ++column) {
+        int sample = (int)(origin_x + (first_x + column + 0.5) * step_x);
+        if (sample < first_sample_x) sample = first_sample_x;
+        if (sample > last_sample_x) sample = last_sample_x;
+        sample_columns[column] = sample;
+    }
     for (int output_y = first_y; output_y < last_y; ++output_y) {
         int sample_y = (int)(origin_y + (output_y + 0.5) * step_y);
         if (sample_y < first_sample_y)
             sample_y = first_sample_y;
         if (sample_y > last_sample_y)
             sample_y = last_sample_y;
-        for (int output_x = first_x; output_x < last_x; ++output_x) {
-            int sample_x = (int)(origin_x + (output_x + 0.5) * step_x);
-            if (sample_x < first_sample_x)
-                sample_x = first_sample_x;
-            if (sample_x > last_sample_x)
-                sample_x = last_sample_x;
-            uint32_t color = pixels[sample_y * texture_width + sample_x];
+        int first_column = 0, past_last_column = sample_count;
+        if (transparent && alpha_rows) {
+            TextureAlphaRow bounds = alpha_rows[sample_y];
+            if (bounds.first == bounds.past_last) continue;
+            first_column = bitmap_sample_lower_bound(sample_columns, sample_count, bounds.first);
+            past_last_column = bitmap_sample_lower_bound(sample_columns, sample_count, bounds.past_last);
+        }
+        const uint32_t *source_row = pixels + (size_t)sample_y * texture_width;
+        uint32_t *target_row = runtime->active_pixels + (size_t)output_y * stride + first_x;
+        for (int column = first_column; column < past_last_column; ++column) {
+            uint32_t color = source_row[sample_columns[column]];
             if (transparent && color_key && (color & 0xffffff) == 0xff00ff)
                 continue;
             unsigned alpha = (transparent ? color >> 24 : 255) * opacity_percent / 100;
-            uint32_t *target = &runtime->active_pixels[output_y * stride + output_x];
+            uint32_t *target = &target_row[column];
             if (alpha == 255)
                 *target = color & 0xffffff;
             else if (alpha)
@@ -191,10 +216,12 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
                     bitmap_decode_tile(runtime, address, tile_width * tile_height, depth, flags);
                 pixels = decoded;
             }
+            uint64_t profile_start = sdl_profile_clock(runtime);
             bitmap_raster_tile(runtime, pixels, actual_width, actual_height, column * tile_width,
                                row * tile_height, tile_width, tile_height, x, y, width, height,
                                source_x, source_y, transparent, replacement == NULL,
-                               opacity_percent);
+                               opacity_percent, replacement ? replacement->alpha_rows : NULL);
+            sdl_profile_section(runtime, PROFILE_BITMAP, profile_start);
             free(decoded);
         }
     }
