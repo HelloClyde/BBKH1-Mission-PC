@@ -53,6 +53,8 @@ static void update_controller_keys(H1Controller *controller)
         controller->keys[H1_PC_KEY_DOWN] = true;
     controller->keys[H1_PC_KEY_D] = controller->trigger_left;
     controller->keys[H1_PC_KEY_F] = controller->trigger_right;
+    /* 右摇杆上推折叠小地图；右摇杆按下仍保留原来的技能快捷键。 */
+    controller->keys[H1_PC_KEY_TAB] = controller->right_stick_y < 0;
 }
 
 /* SDL 添加事件携带设备下标，后续输入与拔出事件使用稳定的 instance ID。 */
@@ -105,7 +107,7 @@ void h1_controllers_clear(H1Pc *pc)
         H1Controller *controller = &pc->controllers[slot];
         memset(controller->buttons, 0, sizeof(controller->buttons));
         memset(controller->keys, 0, sizeof(controller->keys));
-        controller->stick_x = controller->stick_y = 0;
+        controller->stick_x = controller->stick_y = controller->right_stick_y = 0;
         controller->trigger_left = controller->trigger_right = false;
     }
 }
@@ -149,6 +151,9 @@ void h1_controllers_event(H1Pc *pc, const SDL_Event *event)
                 break;
             case SDL_CONTROLLER_AXIS_LEFTY:
                 controller->stick_y = stick_direction(controller->stick_y, value);
+                break;
+            case SDL_CONTROLLER_AXIS_RIGHTY:
+                controller->right_stick_y = stick_direction(controller->right_stick_y, value);
                 break;
             case SDL_CONTROLLER_AXIS_TRIGGERLEFT:
                 controller->trigger_left = value >= (controller->trigger_left ? 8000 : 11000);

@@ -11,7 +11,7 @@ typedef struct H1Controller {
     SDL_GameController *handle;
     SDL_JoystickID instance;
     bool buttons[SDL_CONTROLLER_BUTTON_MAX];
-    int stick_x, stick_y;
+    int stick_x, stick_y, right_stick_y;
     bool trigger_left, trigger_right;
     bool keys[H1_PC_KEY_COUNT];
 } H1Controller;

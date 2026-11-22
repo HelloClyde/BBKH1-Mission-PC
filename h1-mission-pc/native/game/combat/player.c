@@ -2,6 +2,7 @@
  * combat/player：按职责组织的原生 C 实现。
  */
 #include "game/combat/player.h"
+#include "game/combat/targeting.h"
 #include "compat/data_layout.h"
 #include "game/audio/playback.h"
 #include "game/character/progression.h"
@@ -240,115 +241,9 @@ static uint32_t enemy_drop_loot(uint32_t reserved, int enemy_address)
  */
 uint32_t player_find_attack_target(uint32_t actor_slot)
 {
-    /* 共用存储保持原输出记录的重叠字段与字节偏移。 */
-    union {
-        _Alignas(16) uint8_t storage[48];
-        struct __attribute__((packed)) {
-            uint16_t tile_x;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_y[2];
-            uint16_t tile_y;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_column[8];
-            short column;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_saved_value[10];
-            short saved_value;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_saved_value_next[12];
-            short saved_value_next;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_saved_value_previous[14];
-            short saved_value_previous;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_x_next[4];
-            uint16_t tile_x_next;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_y_next[6];
-            uint16_t tile_y_next;
-        };
-    } locals;
-    _Static_assert(offsetof(__typeof__(locals), tile_x) == 0, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_y) == 2, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), column) == 8, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), saved_value) == 10, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), saved_value_next) == 12, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), saved_value_previous) == 14, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_x_next) == 4, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_y_next) == 6, "local record offset");
-    int player_term;
-    uint32_t player_index;
-    int player_term_next;
-    int shifted_value;
-
-    player_index = actor_slot & 0xff;
-    map_world_to_tile((&g_actors_world_x)[player_index * 0x3ec],
-                      (&g_actors_world_y)[player_index * 0x3ec], &locals.tile_x, &locals.tile_y);
-    world_find_entity_at_tile((int *)&locals.column,
-                              (&g_actors_animation_frame)[player_index * 0x7d8], locals.tile_y);
-    locals.tile_x = locals.tile_x + locals.column;
-    shifted_value = (int)(short)locals.tile_x;
-    locals.tile_y = locals.tile_y + locals.saved_value;
-    if (((-1 < shifted_value) &&
-         (player_term_next = (int)(short)locals.tile_y, -1 < player_term_next)) &&
-        (player_index = (uint32_t)FIELD2(g_map_dimensions_word, 2),
-         shifted_value <= (int)(player_index - 1))) {
-        if (player_term_next <= (int)(g_map_rows - 1)) {
-            shifted_value = player_term_next * player_index + shifted_value;
-            player_term_next = shifted_value;
-            if ((*(uint16_t *)(shifted_value * 4 + g_map_tiles + 2) & 0x2000) == 0) {
-                player_term_next = shifted_value + locals.saved_value_next;
-                player_term = player_index * g_map_rows;
-                if (player_term_next < 1) {
-                    return 0xffff;
-                }
-                if (player_term <= player_term_next) {
-                    return 0xffff;
-                }
-                if ((*(uint16_t *)(player_term_next * 4 + g_map_tiles + 2) & 0x2000) == 0) {
-                    player_term_next = shifted_value + locals.saved_value_previous;
-                    if (player_term_next < 1) {
-                        return 0xffff;
-                    }
-                    if (player_term <= player_term_next) {
-                        return 0xffff;
-                    }
-                    if ((*(uint16_t *)(player_term_next * 4 + g_map_tiles + 2) & 0x2000) == 0) {
-                        return 0xffff;
-                    }
-                }
-            }
-            player_index = 0;
-            if (-1 < player_term_next) {
-                shifted_value = 0;
-                do {
-                    shifted_value = shifted_value * 0x10 + player_index * 0x15;
-                    if ((&g_enemies_id)[shifted_value * 4] != 0) {
-                        if (((&g_enemies_health)[shifted_value * 4] != 0) &&
-                            (map_world_to_tile((&g_enemies_world_x)[shifted_value * 4],
-                                               (&g_enemies_world_y)[shifted_value * 4],
-                                               &locals.tile_x_next, &locals.tile_y_next),
-                             player_term_next ==
-                                 (int)(short)locals.tile_y_next *
-                                         (uint32_t)FIELD2(g_map_dimensions_word, 2) +
-                                     (int)(short)locals.tile_x_next)) {
-                            return player_index;
-                        }
-                    }
-                    player_index = player_index + 1 & 0xffff;
-                    shifted_value = player_index << 1;
-                } while (player_index < 0x32);
-            }
-        }
-    }
-    return 0xffff;
+    unsigned actor=actor_slot&0xff;
+    if(actor>=5)return 0xffff;
+    return combat_pick_melee_target(actor,(&g_actors_facing)[actor*0x7d8]);
 }
 
 /**

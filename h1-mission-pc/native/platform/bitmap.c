@@ -62,6 +62,38 @@ static uint32_t bitmap_blend(uint32_t foreground, uint32_t background, unsigned 
     return output;
 }
 
+/** 选怪和实际绘制读取同一图格；透明留白不属于目标，边缘容许一个原逻辑像素。 */
+int sdl_bitmap_frame_hit(SdlGameRuntime *runtime,uint32_t image_address,unsigned frame,
+                          int logical_width,int logical_height,int x,int y)
+{
+    if(!image_address || logical_width<=0 || logical_height<=0)return -1;
+    int tw=native_read_u16(runtime,image_address),th=native_read_u16(runtime,image_address+2);
+    unsigned depth=native_read_u8(runtime,image_address+4),flags=native_read_u8(runtime,image_address+5);
+    if(tw!=logical_width || th!=logical_height || tw>4096 || th>4096 ||
+       (depth!=16 && depth!=24 && depth!=32))return -1;
+    int sw=flags&4?native_read_u16(runtime,image_address+8):tw;
+    int sh=flags&4?native_read_u16(runtime,image_address+10):th;
+    if(sw<=0 || sh<=0 || sw%tw || sh%th || frame>=(unsigned)(sw/tw)*(sh/th))return -1;
+    if(x<0 || y<0 || x>=tw || y>=th)return 0;
+    const TextureTile *tile=sdl_texture_tile(runtime,image_address,frame,tw,th);
+    uint32_t *decoded=NULL;const uint32_t *pixels;int width=tw,height=th;
+    if(tile){pixels=tile->pixels;width=tile->width;height=tile->height;}
+    else {
+        uint32_t address=flags&4?image_address+native_read_u32(runtime,image_address+12+frame*4):image_address+12;
+        decoded=bitmap_decode_tile(runtime,address,(uint32_t)tw*th,depth,flags);pixels=decoded;
+    }
+    if(!pixels)return -1;
+    int hit=0;
+    for(int oy=-1;oy<=1 && !hit;++oy)for(int ox=-1;ox<=1;++ox) {
+        int lx=x+ox,ly=y+oy;if(lx<0 || ly<0 || lx>=tw || ly>=th)continue;
+        int px=(int)(((int64_t)lx*2+1)*width/(2*tw));
+        int py=(int)(((int64_t)ly*2+1)*height/(2*th));
+        uint32_t color=pixels[(size_t)py*width+px];
+        if((color>>24)>=32 && (tile || (color&0xffffff)!=0xff00ff)){hit=1;break;}
+    }
+    free(decoded);return hit;
+}
+
 /** 限定到裁剪区域内的实际像素中心，避免非整数缩放读到相邻图格的分隔线。 */
 static void bitmap_sample_bounds(int logical_first, int logical_last, int logical_size,
                                  int texture_size, int *first_sample, int *last_sample)

@@ -1,4 +1,5 @@
 #include "platform/runtime.h"
+#include "platform/minimap.h"
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,7 +66,7 @@ int main(void)
     SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(index), guid, sizeof(guid));
     snprintf(mapping, sizeof(mapping),
              "%s,Mission virtual gamepad,a:b0,b:b1,dpdown:b12,"
-             "leftx:a0,lefty:a1,lefttrigger:a4,righttrigger:a5,",
+             "leftx:a0,lefty:a1,righty:a3,lefttrigger:a4,righttrigger:a5,",
              guid);
     CHECK(SDL_GameControllerAddMapping(mapping) >= 0);
     CHECK(SDL_JoystickSetVirtualAxis(joystick, 4, -32768) == 0);
@@ -91,6 +92,24 @@ int main(void)
     SDL_JoystickUpdate();
     CHECK(wait_game_event(runtime, event) && event[0] == 0x12 && event[1] == 108);
     puts("PASS controller -> SDL -> native game event ABI and held-key query");
+
+    uint32_t navigation_cells[16*16];for(unsigned i=0;i<16*16;++i)navigation_cells[i]=1;
+    minimap_set_map(runtime,1,1,16,16,navigation_cells);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-18000)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x10 && event[1]==240);
+    CHECK(minimap_handle_event(runtime,event));
+    for(unsigned i=0;i<480*272;++i)runtime->active_pixels[i]=0x0b1020;
+    minimap_draw(runtime,0,272,80,4,32,16);CHECK(runtime->active_pixels[50*480+400]==0x0b1020);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x12 && event[1]==240);CHECK(minimap_handle_event(runtime,event));
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-18000)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x10 && event[1]==240);CHECK(minimap_handle_event(runtime,event));
+    for(unsigned i=0;i<480*272;++i)runtime->active_pixels[i]=0x0b1020;
+    minimap_draw(runtime,0,272,80,4,32,16);CHECK(runtime->active_pixels[50*480+400]!=0x0b1020);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x12 && event[1]==240);CHECK(minimap_handle_event(runtime,event));
+    minimap_shutdown(runtime);
+    puts("PASS right-stick-up -> SDL -> native240 -> actual minimap collapse/restore pixels");
 
     const char title[] = "Name";
     char name[32] = "ABCD";

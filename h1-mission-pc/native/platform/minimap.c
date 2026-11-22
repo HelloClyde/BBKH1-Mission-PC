@@ -225,7 +225,7 @@ void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int playe
             minimap_pixel(runtime,px+x,py+y,side>(size-forward)*.52-1.5?0x21190a:0xffdc55);
     }
     minimap_text(runtime,366,8,"\xd0\xa1\xb5\xd8\xcd\xbc",8,0xf2cf76);
-    minimap_text(runtime,449,8,"Tab -",8,0xd8ba72);
+    minimap_text(runtime,444,8,"Tab/R\xa1\xfc",8,0xd8ba72);
     minimap_text(runtime,365,20,"N",7,0xffe7a0);
     int a=(int)floor(player_x/64.0+player_y/32.0-.5),b=(int)floor(-player_x/64.0+player_y/32.0+.5);
     char location[48];snprintf(location,sizeof(location),"\xce\xbb\xd6\xc3 %d,%d",a-b,2*(a+b));

@@ -142,6 +142,26 @@ static bool verify_axes(H1Pc *pc, SDL_Joystick *joystick)
     return true;
 }
 
+/* 右摇杆上推只触发一次 Tab；回中/反向释放，旧技能按钮和键盘 Tab 独立持有。 */
+static bool verify_minimap_stick(H1Pc *pc,SDL_Joystick *joystick)
+{
+    H1PcEvent events[32];
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-7000)==0);CHECK(drain_events(pc,NULL)==0);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-16000)==0);CHECK(drain_events(pc,events)==1);
+    CHECK(events[0].key==H1_PC_KEY_TAB && events[0].type==H1_PC_EVENT_KEY_DOWN && h1_pc_native_key_down(pc,240));
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-9500)==0);CHECK(drain_events(pc,NULL)==0);
+    CHECK(keyboard(pc,true,SDL_SCANCODE_TAB));CHECK(drain_events(pc,NULL)==0);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);CHECK(drain_events(pc,NULL)==0 && h1_pc_native_key_down(pc,240));
+    CHECK(keyboard(pc,false,SDL_SCANCODE_TAB));CHECK(drain_events(pc,events)==1 && events[0].type==H1_PC_EVENT_KEY_UP);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,18000)==0);CHECK(drain_events(pc,NULL)==0);
+    CHECK(SDL_JoystickSetVirtualButton(joystick,8,1)==0);CHECK(drain_events(pc,events)==1 && events[0].key==H1_PC_KEY_Y);
+    CHECK(SDL_JoystickSetVirtualButton(joystick,8,0)==0);CHECK(drain_events(pc,NULL)==1);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-18000)==0);CHECK(drain_events(pc,NULL)==1);
+    h1_controllers_clear(pc);CHECK(!pc->controllers[0].keys[H1_PC_KEY_TAB]);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);drain_events(pc,NULL);
+    puts("PASS minimap stick,deadzone,hysteresis,keyboard ownership and unchanged stick-click skill");return true;
+}
+
 /* 使用真实设备热插拔确认多手柄共用按键及拔出后的释放事件。 */
 static bool verify_hotplug(H1Pc *pc, SDL_Joystick *first)
 {
@@ -224,7 +244,7 @@ int main(void)
         return 1;
     }
     bool result = pc->controllers[0].handle && drain_events(pc, NULL) == 0 &&
-                  verify_buttons(pc, joystick) && verify_axes(pc, joystick) &&
+                  verify_buttons(pc, joystick) && verify_axes(pc, joystick) && verify_minimap_stick(pc,joystick) &&
                   verify_hotplug(pc, joystick) && verify_focus_and_modal(pc, joystick);
     h1_pc_close(pc);
     SDL_JoystickClose(joystick);

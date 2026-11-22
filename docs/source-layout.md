@@ -21,7 +21,7 @@
 
 首次整理把可达的 624 个原函数整理成 602 个有职责名称的函数，分布于 55 个模块；22 个函数与已有实现完全相同，因此共用实现。排除 63 个入口不可达的函数；分析包含函数取址引用，初始化数据中也未找到这些函数的入口指针。原始对应表在 `h1-mission-pc/tools/native-name-map.json`，迁移记录在 `h1-mission-pc/evidence/source-layout.json`。旧版源码可从 Git 历史取得。
 
-后续维护增加 `game/ui/character_numbers.[ch]`，将完整的等级坐标读取集中到一个有回归验证的接口；当前游戏与数学运行库为 56 个模块。`platform/fonts.[ch]` 独立管理 GBK 映射、按实际画布大小光栅化、字形缓存、透明混合及释放。`platform/terrain.[ch]` 独立管理连续地表及小型 SeedVR 草地细节材质。当前检查覆盖 783 个带注释的维护函数，最新指纹与验证见 `h1-mission-pc/evidence/terrain-surface-validation.json`。
+后续维护增加 `game/ui/character_numbers.[ch]`，将完整的等级坐标读取集中到一个有回归验证的接口。`game/combat/targeting.[ch]` 集中管理近战范围、接近后的朝向和精灵点击选择；当前游戏与数学运行库为 58 个模块。`platform/fonts.[ch]` 独立管理 GBK 映射、按实际画布大小光栅化、字形缓存、透明混合及释放。`platform/terrain.[ch]` 独立管理连续地表及小型 SeedVR 草地细节材质。当前源码检查覆盖 835 个带注释的维护函数，最新检查见 `h1-mission-pc/evidence/combat-controls/source-layout.txt`；地表阶段的指纹与验证保留在 `h1-mission-pc/evidence/terrain-surface-validation.json`。
 
 例如，`actor_rebuild_spirit_attack(actor_address)` 使用 `ActorRecord.spirit_points`、`attack_min` 和 `spirit_attack_max` 等字段；`resource_load(resource_id, byte_count_out)` 负责资源缓存；`savegame_load(save_path)` 负责存档恢复。原来的 `game_83c...`、`param_N`、`uVarN` 不再出现在维护的实现中。模块头文件只声明跨模块接口，私有辅助函数使用 `static`。函数注释说明用途，关键接口补充参数、输出与状态影响。
 

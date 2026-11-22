@@ -2,6 +2,7 @@
  * world/player_target：按职责组织的原生 C 实现。
  */
 #include "game/world/player_target.h"
+#include "game/combat/targeting.h"
 #include "compat/data_layout.h"
 #include "game/combat/player.h"
 #include "runtime/float32.h"
@@ -31,87 +32,43 @@ static uint32_t player_steer_to_target(short source_x, short source_y, uint16_t 
  */
 uint32_t player_select_pointer_target(void)
 {
-    /* 共用存储保持原输出记录的重叠字段与字节偏移。 */
-    union {
-        _Alignas(16) uint8_t storage[32];
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_x[4];
-            uint16_t tile_x;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_y[6];
-            uint16_t tile_y;
-        };
-        struct __attribute__((packed)) {
-            uint16_t tile_x_next;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_y_next[2];
-            uint16_t tile_y_next;
-        };
-    } locals;
-    _Static_assert(offsetof(__typeof__(locals), tile_x) == 4, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_y) == 6, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_x_next) == 0, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_y_next) == 2, "local record offset");
-    uint32_t tile_value;
-    int masked_value;
-    short *player_target_term;
-
-    int target_x = g_camera_x + map_view_input_x(&g_sdl_runtime, g_core_session_state_previous);
-    int target_y = g_camera_y + map_view_input_y(&g_sdl_runtime, g_core_session_state);
-    if (target_x < 0 || target_x > 32767 || target_y < 0 || target_y > 32767)
-        return 0;
-    map_world_to_tile(target_x, target_y, &locals.tile_x_next, &locals.tile_y_next);
-    if ((short)locals.tile_x_next < 0 || locals.tile_x_next >= FIELD2(g_map_dimensions_word, 2) ||
-        (short)locals.tile_y_next < 0 || locals.tile_y_next >= g_map_rows)
-        return 0;
-    if (g_sdl_runtime.trace_log)
-        fprintf(g_sdl_runtime.trace_log, "MAP_PICK screen=%u,%u world=%d,%d tile=%u,%u\n",
-            g_core_session_state_previous, g_core_session_state, target_x, target_y,
-            locals.tile_x_next, locals.tile_y_next);
-    g_actors_record_field_98 = target_x;
-    g_actors_health_regen_amount = target_y;
-    g_actors_record_field_96 = g_actors_world_y;
-    g_world_player_target_state = 1;
-    g_actors_record_field_94 = g_actors_world_x;
-    map_world_to_tile(g_actors_world_x, g_actors_world_y, &locals.tile_x, &locals.tile_y);
-    if ((locals.tile_x == locals.tile_x_next) && (locals.tile_y == locals.tile_y_next)) {
-        return 0;
+    int x=(int16_t)g_camera_x+map_view_input_x(&g_sdl_runtime,g_core_session_state_previous);
+    int y=(int16_t)g_camera_y+map_view_input_y(&g_sdl_runtime,g_core_session_state);
+    if(x< -32768 || x>32767 || y< -32768 || y>32767)return 0;
+    /* 精灵头部可以位于地形边缘外；先检测实体，再约束地面移动坐标。 */
+    uint32_t target=world_pick_entity((short)x,(short)y);
+    uint16_t column=0,row=0,player_column,player_row;
+    map_world_to_tile((short)x,(short)y,&column,&row);
+    if(!target) {
+        if(x<0 || y<0)return 0;
+        if((int16_t)column<0 || column>=FIELD2(g_map_dimensions_word,2) ||
+           (int16_t)row<0 || row>=g_map_rows)return 0;
     }
-    tile_value = world_pick_entity(g_actors_record_field_98, g_actors_health_regen_amount);
-    if ((tile_value & 0x10000) == 0) {
-        if ((tile_value & 0x20000) == 0) {
-            player_target_term = (short *)(((int)(short)locals.tile_y_next *
-                                                (uint32_t)FIELD2(g_map_dimensions_word, 2) +
-                                            (int)(short)locals.tile_x_next) *
-                                               4 +
-                                           g_map_tiles);
-            if (((-1 < *player_target_term) && (-1 < player_target_term[1])) &&
-                ((player_target_term[1] & 0x4000U) == 0)) {
-                g_actors_spirit_regen_amount = 1;
-                g_actors_spirit_regen_period = 1;
-                g_actors_record_field_a0 = 1;
-                return 1;
-            }
-            g_actors_spirit_regen_amount = 4;
-            g_actors_spirit_regen_period = 4;
-            g_actors_record_field_a0 = 1;
-            return 1;
-        }
-        g_actors_health_regen_amount = (&g_enemies_world_y)[(tile_value & 0xffff) * 0xd4];
-        g_actors_record_field_98 = (&g_enemies_world_x)[(tile_value & 0xffff) * 0xd4];
-        g_actors_spirit_regen_amount = 3;
+    if(g_sdl_runtime.trace_log)fprintf(g_sdl_runtime.trace_log,"MAP_PICK screen=%u,%u world=%d,%d tile=%u,%u target=%u\n",
+        g_core_session_state_previous,g_core_session_state,x,y,column,row,target);
+    g_actors_record_field_98=(uint16_t)x;g_actors_health_regen_amount=(uint16_t)y;
+    g_actors_record_field_96=g_actors_world_y;g_actors_record_field_94=g_actors_world_x;
+    g_world_player_target_state=1;
+    if(!target) {
+        map_world_to_tile(g_actors_world_x,g_actors_world_y,&player_column,&player_row);
+        if(player_column==column && player_row==row)return 0;
+        const uint16_t *cell=(const uint16_t *)(uintptr_t)(g_map_tiles+(row*FIELD2(g_map_dimensions_word,2)+column)*4);
+        unsigned mode=((int16_t)cell[0]>=0 && (int16_t)cell[1]>=0 && !(cell[1]&0x4000))?1:4;
+        g_actors_spirit_regen_amount=mode;g_actors_spirit_regen_period=mode;
+        g_actors_record_field_a0=1;return 1;
+    }
+    unsigned index=target&0xffff;
+    if(target&0x20000) {
+        g_actors_record_field_98=(&g_enemies_world_x)[index*0xd4];
+        g_actors_health_regen_amount=(&g_enemies_world_y)[index*0xd4];
+        g_actors_spirit_regen_amount=3;
     } else {
-        masked_value = (tile_value & 0xffff) * 0x5c;
-        g_actors_health_regen_amount = *(short *)(&g_npcs_world_y + masked_value);
-        g_actors_record_field_98 = *(short *)(&g_npcs_world_x + masked_value);
-        g_actors_spirit_regen_amount = 2;
+        g_actors_record_field_98=*(uint16_t *)(&g_npcs_world_x+index*0x5c);
+        g_actors_health_regen_amount=*(uint16_t *)(&g_npcs_world_y+index*0x5c);
+        g_actors_spirit_regen_amount=2;
     }
-    g_actors_record_field_a0 = 1;
-    g_actors_skill_regen_amount = (short)tile_value;
-    g_actors_spirit_regen_period = 1;
-    return 1;
+    g_actors_skill_regen_amount=(uint16_t)index;g_actors_record_field_a0=1;
+    g_actors_spirit_regen_period=1;return 1;
 }
 
 /**
@@ -119,71 +76,18 @@ uint32_t player_select_pointer_target(void)
  */
 static int world_pick_entity(short world_x, short world_y)
 {
-    int shifted_value;
-    uint32_t player_target_index;
-    int world_position;
-    int world_position_next;
-
-    world_position = (int)world_x;
-    world_position_next = (int)world_y;
-    player_target_index = 0;
-    shifted_value = 0;
-    do {
-        shifted_value = shifted_value * 0x10 + player_target_index * 0x15;
-        if ((&g_enemies_id)[shifted_value * 4] != 0) {
-            if (((((int)(((uint16_t)(&g_enemies_world_x)[shifted_value * 4] - 0x14) * 0x10000) >>
-                   0x10 < world_position) &&
-                  ((int)(((uint16_t)(&g_enemies_world_y)[shifted_value * 4] - 0x32) * 0x10000) >>
-                   0x10 < world_position_next)) &&
-                 (world_position <
-                  (int)(((uint16_t)(&g_enemies_world_x)[shifted_value * 4] + 0x14) * 0x10000) >>
-                  0x10)) &&
-                (world_position_next <
-                 (int)(((uint16_t)(&g_enemies_world_y)[shifted_value * 4] + 0x14) * 0x10000) >>
-                 0x10)) {
-                return player_target_index + 0x20000;
-            }
-        }
-        player_target_index = player_target_index + 1 & 0xffff;
-        shifted_value = player_target_index << 1;
-        if (0x31 < player_target_index) {
-            player_target_index = 0;
-            do {
-                shifted_value = player_target_index * 0x5c;
-                if ((&g_npcs_id)[player_target_index * 0x2e] != 0) {
-                    if ((((int)(((uint32_t)*(uint16_t *)(&g_npcs_world_x + shifted_value) -
-                                 (uint32_t)(*(uint16_t *)(&g_npcs_record_field_28 +
-                                                          shifted_value) >>
-                                            1)) *
-                                0x10000) >>
-                          0x10 < world_position) &&
-                         ((int)((((uint32_t)*(uint16_t *)(&g_npcs_world_y + shifted_value) -
-                                  (uint32_t)*(uint16_t *)(&g_npcs_record_field_2a +
-                                                          shifted_value)) +
-                                 0x14) *
-                                0x10000) >>
-                          0x10 < world_position_next)) &&
-                        ((world_position <
-                              (int)(((uint32_t)*(uint16_t *)(&g_npcs_world_x + shifted_value) +
-                                     (uint32_t)(*(uint16_t *)(&g_npcs_record_field_28 +
-                                                              shifted_value) >>
-                                                1)) *
-                                    0x10000) >>
-                              0x10 &&
-                          (world_position_next <
-                           (int)((*(uint16_t *)(&g_npcs_world_y + shifted_value) + 0x14) *
-                                 0x10000) >>
-                           0x10)))) {
-                        return player_target_index + 0x10000;
-                    }
-                }
-                player_target_index = player_target_index + 1 & 0xffff;
-                if (0x13 < player_target_index) {
-                    return 0;
-                }
-            } while (true);
-        }
-    } while (true);
+    int enemy=combat_pick_enemy_sprite(world_x,world_y);
+    if(enemy>=0)return 0x20000|enemy;
+    /* NPC 保留原来的交互区域，避免把本次战斗选怪调整扩散到剧情触发。 */
+    for(unsigned npc=0;npc<20;++npc) {
+        unsigned offset=npc*0x5c;if(!(&g_npcs_id)[npc*0x2e])continue;
+        int x=*(uint16_t *)(&g_npcs_world_x+offset),y=*(uint16_t *)(&g_npcs_world_y+offset);
+        int half_width=*(uint16_t *)(&g_npcs_record_field_28+offset)/2;
+        int height=*(uint16_t *)(&g_npcs_record_field_2a+offset);
+        if(world_x>(int16_t)(x-half_width) && world_x<(int16_t)(x+half_width) &&
+           world_y>(int16_t)(y-height+20) && world_y<(int16_t)(y+20))return 0x10000|npc;
+    }
+    return 0;
 }
 
 /**
@@ -837,6 +741,7 @@ continue_player_target_next:
             g_actors_record_field_7ab = 0;
             return 1;
         }
+        if(!combat_face_melee_target(0,g_actors_skill_regen_amount))return 1;
         locals.saved_value = (uint32_t)g_core_session_state_remaining;
         tile_value = h1_gui->event_post;
     }

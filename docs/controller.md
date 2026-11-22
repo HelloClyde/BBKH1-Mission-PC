@@ -13,6 +13,7 @@
 | Back / Share | P | 背包 |
 | 左摇杆按下 | I | 角色属性 |
 | 右摇杆按下 | Y | 技能 |
+| 右摇杆向上推一次 | Tab | 收起／展开小地图；回中后可再次切换 |
 | LB / RB | PageUp / PageDown | 切换武器 |
 | LT / RT | D / F | 使用快捷生命/法力物品 |
 
@@ -20,7 +21,7 @@
 
 姓名输入框可以用 A 确认、B 取消；录入文字仍使用键盘或系统输入法，退格支持按住连删。操作系统原生消息框遵循系统输入方式。
 
-左摇杆按入阈值为 11000，回中释放阈值为 8000（SDL 轴满幅约 32767）。回差避免摇杆在边缘漂移时反复触发。扳机使用相同阈值。右摇杆的模拟移动和 Guide/Home 键不分配游戏动作。
+摇杆触发阈值为 11000，回中释放阈值为 8000（SDL 轴满幅约 32767）。回差避免摇杆在边缘漂移时反复触发；持续向上推不会反复折叠。扳机使用相同阈值。右摇杆其余模拟方向和 Guide/Home 键不分配游戏动作。
 
 窗口失焦时清除按住状态，失焦期间忽略手柄操作；回到游戏后重新按下按钮或推动摇杆。拔出手柄会释放它持有的键，但不会释放键盘或另一只手柄仍按住的同一个键。同一手柄的十字键和摇杆也独立合并，最多接入四只手柄控制当前单人游戏。
 
@@ -39,4 +40,6 @@ cmake --build build --target h1_controller_probe h1_mission_controller_probe h1_
 ctest --test-dir build -R "h1_controller_input|mission_controller|h1_sdl_runtime" --output-on-failure
 ```
 
-测试使用 SDL 官方虚拟手柄 API，通过真实设备注册、映射和事件队列进入游戏接口，不直接写入成功状态。覆盖启动前连接、热插拔、14 个按钮映射、扳机、摇杆回差/反向/对角线、混用键盘、多个设备、拔出释放、失焦清理和姓名框 A/B 操作。平台测试为 dummy 驱动；另有 Windows/SDL 实际游戏回归。具体结果和限制见 [controller-validation.json](../h1-mission-pc/evidence/controller-validation.json)。本次机器上没有实体手柄，尚未进行实体设备实测。
+测试使用 SDL 官方虚拟手柄 API，通过真实设备注册、映射和事件队列进入游戏接口，不直接写入成功状态。覆盖启动前连接、热插拔、14 个按钮映射、扳机、摇杆回差/反向/对角线、混用键盘、多个设备、拔出释放、失焦清理和姓名框 A/B 操作。平台测试为 dummy 驱动；另有 Windows/SDL 实际游戏回归。具体结果和限制见 [controller-validation.json](../h1-mission-pc/evidence/controller-validation.json)。本轮未操作实体手柄进行实测。
+
+小地图收起键额外覆盖右摇杆上推、回差、持续持有、反向、键盘 Tab 同时持有，以及完整 SDL → 原生事件 240 → 实际小地图折叠／展开像素路径，见 [战斗与手柄修正](combat-targeting.md)。

@@ -9,6 +9,7 @@ set(MISSION_GAME_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/damage.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/enemies.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/player.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/combat/targeting.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/core/configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/core/events.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/core/lifecycle.c
