@@ -1,5 +1,6 @@
 /** 实际宿主计时与真实游戏记录的渲染插值回归；不替换玩法函数。 */
 #include "platform/runtime.h"
+#include "platform/actor_animation.h"
 #include "game/world/presentation.h"
 #include "compat/data_layout.h"
 #include <SDL.h>
@@ -82,13 +83,56 @@ static int verify_positions(void)
     return 0;
 }
 
+/** Observe real render records and reject changes of action state even within one pose range. */
+static int verify_actor_pose_capture(void)
+{
+    uint8_t object[20] = {0}, data[0x24] = {0};
+    uint16_t descriptor[8] = {0}; descriptor[4] = 3001;
+    int saved_objects = g_render_objects; short saved_count = g_render_object_count;
+    object[10] = 2;
+    *(uint16_t **)(object + 12) = descriptor;
+    *(uint8_t **)(object + 16) = data;
+    g_render_objects = (int)(uintptr_t)object; g_render_object_count = 1;
+    data[0] = 6; data[1] = 3; data[0x22] = 2;
+    world_presentation_reset(); world_presentation_tick_end(3000);
+    data[1] = 4; world_presentation_tick_end(3030);
+    world_presentation_prepare(3045);
+    sdl_actor_animation_begin(&g_sdl_runtime,(uint32_t)(uintptr_t)data,3001,6*21+4);
+    CHECK(g_sdl_runtime.animation_resource == 3001);
+    CHECK(g_sdl_runtime.animation_before == 6*21+3 && g_sdl_runtime.animation_fraction == 32768);
+    world_presentation_restore();
+    data[1] = 5; data[0x22] = 4; world_presentation_tick_end(3060);
+    world_presentation_prepare(3075);
+    sdl_actor_animation_begin(&g_sdl_runtime,(uint32_t)(uintptr_t)data,3001,6*21+5);
+    CHECK(!g_sdl_runtime.animation_resource); world_presentation_restore();
+    data[0] = 7; data[1] = 6; world_presentation_tick_end(3090);
+    world_presentation_prepare(3105);
+    sdl_actor_animation_begin(&g_sdl_runtime,(uint32_t)(uintptr_t)data,3001,7*21+6);
+    CHECK(!g_sdl_runtime.animation_resource); world_presentation_restore();
+    /* The 17-column monster family shares pose ranges across actions, so real state flags matter. */
+    object[10] = 6; descriptor[4] = 3590; memset(data,0,sizeof(data));
+    data[0] = 2; data[1] = 3; data[9] = 2; data[0xb] = 3;
+    world_presentation_reset(); world_presentation_tick_end(4000);
+    data[1] = 4; world_presentation_tick_end(4030); world_presentation_prepare(4045);
+    sdl_actor_animation_begin(&g_sdl_runtime,(uint32_t)(uintptr_t)data,3590,2*17+4);
+    CHECK(g_sdl_runtime.animation_resource == 3590 && g_sdl_runtime.animation_before == 2*17+3);
+    world_presentation_restore();
+    data[1] = 5; data[9] = 4; world_presentation_tick_end(4060); world_presentation_prepare(4075);
+    sdl_actor_animation_begin(&g_sdl_runtime,(uint32_t)(uintptr_t)data,3590,2*17+5);
+    CHECK(!g_sdl_runtime.animation_resource); world_presentation_restore();
+    g_render_objects = saved_objects; g_render_object_count = saved_count;
+    world_presentation_reset();
+    puts("PASS actual render-record capture:hero and17-column monster,intermediate pose,action-state/direction boundaries");
+    return 0;
+}
+
 /** 使用原初始化数据地址和实际游戏对象代码执行上述检查。 */
 int main(void)
 {
     void *region = VirtualAlloc((void *)0x83c00000u, 0xe0000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     CHECK(region == (void *)0x83c00000u);
     memcpy((void *)0x83c6a2d0u, game_initial_data, game_initial_data_size);
-    CHECK(!verify_event_clocks()); CHECK(!verify_positions());
+    CHECK(!verify_event_clocks()); CHECK(!verify_positions()); CHECK(!verify_actor_pose_capture());
     VirtualFree(region, 0, MEM_RELEASE);
     return 0;
 }

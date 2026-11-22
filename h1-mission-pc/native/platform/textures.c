@@ -1,6 +1,8 @@
 #include "platform/textures.h"
 #include "platform/runtime.h"
 #include "platform/ui_digits.h"
+#include "platform/animation_pack.h"
+#include "platform/actor_animation.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +15,8 @@ _Static_assert(sizeof(TextureHeader) == 32, "H1TX header size");
 typedef struct TextureResource {
     TextureHeader header;
     int checked, available;
+    int animation_checked;
+    AnimationPack *animation;
 } TextureResource;
 typedef struct ImageBinding {
     uint32_t address, resource_id;
@@ -149,6 +153,29 @@ static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resou
     return resource;
 }
 
+/** Actor metadata reuses the validated HD grid, independent of animation pose count. */
+unsigned sdl_texture_columns(SdlGameRuntime *runtime, unsigned resource_id)
+{
+    if (!resource_id || resource_id > RESOURCE_LIMIT) return 0;
+    TextureResource *resource = texture_resource(runtime, resource_id);
+    return resource ? resource->header.columns : 0;
+}
+
+/** Load only the optional animation directory; intermediate pixels share the existing LRU. */
+static AnimationPack *texture_animation(SdlGameRuntime *runtime, unsigned id, TextureResource *resource)
+{
+    if (!resource->animation_checked) {
+        resource->animation_checked = 1;
+        char path[320];
+        const char *directory = runtime->display.texture_directory[0] ? runtime->display.texture_directory : "data/textures";
+        snprintf(path, sizeof(path), "%s/animations/%05u.h1an", directory, id);
+        TextureHeader *header = &resource->header;
+        resource->animation = animation_pack_open(runtime, path, header->logical_width, header->logical_height,
+            header->columns, header->rows);
+    }
+    return resource->animation;
+}
+
 /** 丢弃最近最少使用的图格；缓存不保留整个高清动画图集。 */
 static void texture_evict_last(SdlGameRuntime *runtime, TextureState *state)
 {
@@ -195,6 +222,16 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         runtime_fail(runtime, resource_id, "HD texture logical grid mismatch");
         return NULL;
     }
+    unsigned animation_frame = 0;
+    int animated = 0;
+    if (runtime->animation_resource == resource_id && tile_index == runtime->animation_after) {
+        AnimationPack *pack = texture_animation(runtime, resource_id, resource);
+        if (animation_pack_frame(pack, runtime->animation_before, tile_index,
+                                 runtime->animation_fraction, &animation_frame)) {
+            if (animation_frame == UINT32_MAX) tile_index = runtime->animation_before;
+            else { animated = 1; tile_index = 0x80000000u | animation_frame; }
+        }
+    }
     for (TextureTile **link = &state->tiles; *link; link = &(*link)->next) {
         TextureTile *tile = *link;
         if (tile->resource_id == resource_id && tile->tile_index == tile_index) {
@@ -205,7 +242,9 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
             return tile;
         }
     }
-    size_t bytes = (size_t)header->width * header->height * 4;
+    unsigned physical_width = header->width, physical_height = header->height;
+    if (animated) animation_pack_dimensions(resource->animation, &physical_width, &physical_height);
+    size_t bytes = (size_t)physical_width * physical_height * 4;
     if (runtime->profile.output) runtime->profile.texture_misses++;
     size_t budget = runtime->display.texture_cache_bytes ? runtime->display.texture_cache_bytes
                                                          : 64u * 1024u * 1024u;
@@ -213,7 +252,7 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         runtime_fail(runtime, resource_id, "HD tile exceeds configured cache_mb");
         return NULL;
     }
-    size_t row_bytes = (size_t)header->height * sizeof(TextureAlphaRow);
+    size_t row_bytes = (size_t)physical_height * sizeof(TextureAlphaRow);
     if (row_bytes > budget - bytes) row_bytes = 0;
     while (state->tiles && state->cached_bytes + bytes + row_bytes > budget)
         texture_evict_last(runtime, state);
@@ -230,7 +269,9 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     }
     uint64_t profile_start = sdl_profile_clock(runtime);
     int loaded;
-    if (resource_id == 17) {
+    if (animated) {
+        loaded = animation_pack_decode(resource->animation, animation_frame, tile->pixels);
+    } else if (resource_id == 17) {
         ui_digits_render(tile->pixels, header->width, header->height);
         loaded = 1;
     } else {
@@ -253,8 +294,8 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     }
     tile->resource_id = resource_id;
     tile->tile_index = tile_index;
-    tile->width = header->width;
-    tile->height = header->height;
+    tile->width = physical_width;
+    tile->height = physical_height;
     /* 只缓存新图中实际 alpha 非零的行区间；不透明绘制仍读取整格 RGB。 */
     if (row_bytes) tile->alpha_rows = malloc(row_bytes);
     if (tile->alpha_rows) {
@@ -278,6 +319,7 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
 /** 集中释放素材文件、图格缓存和地址绑定。 */
 void sdl_textures_shutdown(SdlGameRuntime *runtime)
 {
+    sdl_actor_animation_shutdown(runtime);
     TextureState *state = runtime->textures;
     if (!state)
         return;
@@ -288,6 +330,8 @@ void sdl_textures_shutdown(SdlGameRuntime *runtime)
         state->bindings = binding->next;
         free(binding);
     }
+    for (unsigned id = 0; id <= RESOURCE_LIMIT; ++id)
+        animation_pack_close(state->resources[id].animation);
     free(state);
     runtime->textures = NULL;
 }

@@ -8,6 +8,7 @@
 #include "game/resources/images.h"
 #include "runtime/strings.h"
 #include "game/world/rendering.h"
+#include "platform/actor_animation.h"
 #include <stdio.h>
 
 static uint32_t render_order_add_dependency(short back_object, short front_object);
@@ -740,6 +741,7 @@ uint32_t render_order_draw_objects(short viewport_x, short viewport_y)
     uint32_t world_position;
     int world_position_next;
     int world_position_previous;
+    uint32_t animation_key = 0;
 
     world_position_previous = (int)viewport_x;
     world_position_next = (int)viewport_y;
@@ -796,6 +798,7 @@ uint32_t render_order_draw_objects(short viewport_x, short viewport_y)
     g_render_pending_count = 0;
     locals.cursor = 0;
 continue_render_order:
+    animation_key = 0;
     remainder = render_order_next_object(&locals.cursor);
     if (remainder == -1) {
         return 0xffffffff;
@@ -808,7 +811,7 @@ continue_render_order:
     case 1:
         render_order_term_previous = *(uint8_t **)(remainder * 0x14 + g_render_objects + 0x10);
         world_position = (uint32_t)*render_order_term_previous;
-        if (render_order_term_previous[1] == 0) {
+        if (render_order_term_previous[1] == 0 && !g_sdl_runtime.render_only) {
             world_position = world_position + 1;
             render_order_term_limit = image_count_grid_frames(
                 (uint32_t)render_order_term_part[4], (uint32_t)render_order_term_part[2],
@@ -828,6 +831,7 @@ continue_render_order:
         break;
     case 2:
         render_order_term_previous = *(uint8_t **)(remainder * 0x14 + g_render_objects + 0x10);
+        animation_key = (uint32_t)(uintptr_t)render_order_term_previous;
         locals.world_x = *(uint16_t *)(render_order_term_previous + 0x26);
         locals.world_y[0] = *(uint16_t *)(render_order_term_previous + 0x28);
         world_position = (int)(((int)(char)render_order_term_previous[1] +
@@ -858,6 +862,7 @@ continue_render_order:
         goto continue_render_order_next;
     case 5:
         remainder_next = *(int *)(remainder * 0x14 + g_render_objects + 0x10);
+        animation_key = (uint32_t)remainder_next;
         render_order_term_limit = image_count_grid_frames((uint32_t)render_order_term_part[4],
                                                           (uint32_t)render_order_term_part[2],
                                                           (uint32_t)render_order_term_part[3], 1);
@@ -874,6 +879,7 @@ continue_render_order:
         break;
     case 6:
         render_order_term_previous = *(uint8_t **)(remainder * 0x14 + g_render_objects + 0x10);
+        animation_key = (uint32_t)(uintptr_t)render_order_term_previous;
         if (render_order_term_previous[0xb] == 3) {
             remainder_next = (int)(char)render_order_term_previous[1] +
                              (uint32_t)*render_order_term_previous * 0x11;
@@ -911,9 +917,11 @@ continue_render_order:
                 resource_id = render_order_term_part[4];
             }
             if (resource_id != 0) {
+                sdl_actor_animation_begin(&g_sdl_runtime, animation_key, resource_id, world_position & 0xffff);
                 image_frame_draw((uint32_t)resource_id, render_order_term_part[2],
                                  render_order_term_part[3], world_position & 0xffff, locals.world_x,
                                  locals.world_y[0], g_map_canvas, 1);
+                sdl_actor_animation_end(&g_sdl_runtime);
             }
             goto continue_render_order_candidate;
         }

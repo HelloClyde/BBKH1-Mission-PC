@@ -1,0 +1,115 @@
+{
+  "1": {
+    "class_type": "FrameInterpolationModelLoader",
+    "inputs": {
+      "model_name": "rife_v4.26.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "mission_actor60/03100-d2-rgb.png"
+    },
+    "_meta": {
+      "title": "{'source_sha256': ['7dc703cbb6ab1c828b9ff460eb05954c6dfbe022ed8ed6220dcecccdbded78cc', '8516973d39b7d0aa08688916a164e82209648108ff9f1a03e8618078afd77aab', 'e664f7e27bee589e835e19654deb63ed08579da909e2a1961dd6c0178a6cf25e', 'd7187db4b39b5c255d4a1ec066d3821e2ba6d317cf1763cab6d1ff548791ee3b', '5af9be449ac107ac5f2ac97149ba24f9eac9fc5eddd167cbd117c3faf9e7a5ae', '95f736b9cae2e7900b8012f9bfe898cbb17ad23765d7b05e857f0cf9fa1e6921', 'b10eaa1ed5e9774d4848baa35474221cc2d70f95b94013bcc892b1c18a55ed0d', 'e6e9b6bfdc52e97b2711deec4352f6bea491f127a92b5b40dc6a165ebfa785e8', '7ed316ae72264f46a31f6bee0458b41499e8b5ae2ec969362c188325b326e648', 'a811397736f3e568dde77a649e94c9f9242478829343662035f04cdb677ef18c', 'eada746e657c0b27be3c4f8ba534f5b09d199f2e160a62da46d2ec420493e93d', '65eb21b386be13acb0f9b3229cb4e2efc1a4bd94bfdc66514bc56cb6c9910a52', '39beff1696894e7a4ffb00e1e24369794d88f249d98f199e899799555a05cfec', '03e7801604fa80e9d18ea952a4b3716bec9068e37940f705d01c3208c27ddd2c', '9426a2a080dfb9b91582c003869873f9c5d4f50297d95a4c33ef8aaf8f77da97', '2f2590f2092a39dc96eaf5fbfc05a57a6fe2e911b25c0ac9203a085c5ffddab6', 'fb20d7c693c08e53e322f352db3bd186a8d81ea088465ea101c8e10be6811404', 'ba49807ca04def26d1a471bb595cd3327992e1b9e1a9d322063443867024b045', 'a4c1d0e4863d301a794ca35d34b935caff354c89abfdb4f5479ec1e42f00873a', '30e26492c235dc095c405336904a815d3b23f90cdd4442ba2d2866b784ebf354', 'a423520aba78974d7bb0d1d5aa84b27fae67f6f21e69da53a5295cd4597e4d78'], 'multiplier': 4, 'rife': 'rife_v4.26.safetensors', 'sam': 'sam3.1_multiplex_fp16.safetensors', 'version': 1}"
+    }
+  },
+  "3": {
+    "class_type": "FrameInterpolate",
+    "inputs": {
+      "interp_model": [
+        "1",
+        0
+      ],
+      "images": [
+        "2",
+        0
+      ],
+      "multiplier": 4
+    }
+  },
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "sam3.1_multiplex_fp16.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "mission_actor60/03100-d2-seed.png"
+    }
+  },
+  "6": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "5",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "7": {
+    "class_type": "SAM3_VideoTrack",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ],
+      "model": [
+        "4",
+        0
+      ],
+      "initial_mask": [
+        "6",
+        0
+      ],
+      "detection_threshold": 0.5,
+      "max_objects": 1,
+      "detect_interval": 1
+    }
+  },
+  "8": {
+    "class_type": "SAM3_TrackToMask",
+    "inputs": {
+      "track_data": [
+        "7",
+        0
+      ],
+      "object_indices": "0"
+    }
+  },
+  "9": {
+    "class_type": "InvertMask",
+    "inputs": {
+      "mask": [
+        "8",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "JoinImageWithAlpha",
+    "inputs": {
+      "image": [
+        "3",
+        0
+      ],
+      "alpha": [
+        "9",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "mission_actor60/03100-d2"
+    }
+  }
+}

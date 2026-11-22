@@ -20,6 +20,9 @@ typedef struct SdlGameRuntime {
     struct TerrainState *terrain;
     struct MinimapState *minimap;
     struct GpuScene *gpu_scene;
+    struct ActorAnimationState *actor_animations;
+    uint64_t animation_time_ms;
+    unsigned animation_resource, animation_before, animation_after, animation_fraction;
     int gpu_building, gpu_overlay, render_only, world_polling, presenting_world;
     uint64_t next_render_counter;
     uint32_t *legacy_pixels;

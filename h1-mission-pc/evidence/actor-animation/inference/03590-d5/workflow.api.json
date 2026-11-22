@@ -1,0 +1,115 @@
+{
+  "1": {
+    "class_type": "FrameInterpolationModelLoader",
+    "inputs": {
+      "model_name": "rife_v4.26.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "mission_actor60/03590-d5-rgb.png"
+    },
+    "_meta": {
+      "title": "{'source_sha256': ['2ae1e247a8ace0a38d05dfea6e65e1d7d49230986e6e54fc675c01de92635168', '0b03b1ac977d87bb5a0c16028fad8e1aa0cd353295bb8d6f7c5ab698167f2122', '790ee212e90a78d9e2b8e29cd7bc8adf3e64e7abcdbdb9b5e550095a417cbd51', 'eb5bad9fdd5405693240d55489fae7e20e85dc67ace55084d8f843d206d7c361', '8b5ae87cbc54f79907cc000d45b9b7ed1d598cecf143eb2b79215dfec65fd141', 'c39ce6e3ff10a5f7646b8c5ba3d108c72733e86d2bf80266a823db348fbbd3c2', 'c27159da0587402b4cc5ec361be41a3b6e4a302409898230b90893ee19a66b68', 'ff82bf7662420057508cd65c0ee987694de5b32229aca2b4d539345bba8e0b5f', '3603d71bf8f4d00723df1a6cad82479e3e7389e643ecf336c523a79d17e5edfd', '679fd99405dd53308415b23b1ff4271250daf6819af68cb638bb4e5e217e2083', '43f1dd299e144b136a0f174ad59f8d831d8f128452a21f682b23c73d3b3e1594', '1e93072a4c93368e5b0b4031199546f3928e592f11d9b51b02b63f4aabddfcf0', '47de648cedba30a2453bdf31f5ba0652a90a2a72eef6a883247b123ee718d4f2', '6e75f12d9b320a73bb66a4b696ad175965bceb148ffa1f4c013e8aa7e731a15c', '5aade54096c53cbd84fd57f2830d54ddced0995d7169b76dcdfe70c7c1de336d', 'ac55b40a2143f73acf9503a1f2a282c64a6efb7fe807b5b0f8fb36c08fc9010d', 'c60edaca2a26d62e7eba3a7a1fb8187e368d0a807cfaebe0d63c176e65d4d7be'], 'multiplier': 4, 'rife': 'rife_v4.26.safetensors', 'sam': 'sam3.1_multiplex_fp16.safetensors', 'version': 1}"
+    }
+  },
+  "3": {
+    "class_type": "FrameInterpolate",
+    "inputs": {
+      "interp_model": [
+        "1",
+        0
+      ],
+      "images": [
+        "2",
+        0
+      ],
+      "multiplier": 4
+    }
+  },
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "sam3.1_multiplex_fp16.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "mission_actor60/03590-d5-seed.png"
+    }
+  },
+  "6": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "5",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "7": {
+    "class_type": "SAM3_VideoTrack",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ],
+      "model": [
+        "4",
+        0
+      ],
+      "initial_mask": [
+        "6",
+        0
+      ],
+      "detection_threshold": 0.5,
+      "max_objects": 1,
+      "detect_interval": 1
+    }
+  },
+  "8": {
+    "class_type": "SAM3_TrackToMask",
+    "inputs": {
+      "track_data": [
+        "7",
+        0
+      ],
+      "object_indices": "0"
+    }
+  },
+  "9": {
+    "class_type": "InvertMask",
+    "inputs": {
+      "mask": [
+        "8",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "JoinImageWithAlpha",
+    "inputs": {
+      "image": [
+        "3",
+        0
+      ],
+      "alpha": [
+        "9",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "mission_actor60/03590-d5"
+    }
+  }
+}

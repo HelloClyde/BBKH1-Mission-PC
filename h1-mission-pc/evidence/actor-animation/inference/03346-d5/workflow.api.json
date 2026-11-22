@@ -1,0 +1,115 @@
+{
+  "1": {
+    "class_type": "FrameInterpolationModelLoader",
+    "inputs": {
+      "model_name": "rife_v4.26.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "mission_actor60/03346-d5-rgb.png"
+    },
+    "_meta": {
+      "title": "{'source_sha256': ['cd439e74e33d0129ee27a78bbbfc8aa19fd97cc1e5724bf7a19bbdaa01b8c0b9', 'e1315075fd813a8927acd83ee99fe81a67ec8fe04d28887117188fbde185cff7', '36250d203394f475b0ee2002dbe287fc3e10a842c16f90920b592dae8dea8dd7', 'cc40fe229da5ba8dd53b4ff2b657b9397902117bc62be66980c9f83ea3c6c273', '6ae3a54fcb1c2305133418b675effc34ec6ce09d891c60df641a3d442d1f12d8', 'd6fbb2be11b08ceadf1f1ef4a0ba3e1a0a25679331f8a046b4bef6fcd9953cf1', '6f2c7d301f9c89fc4dc74d4190c8b6e0f5be3b1bf50387e5ec75e87019c08ebf', '0f0e0499d0ce10185a9b6e0d76c5ef69c7f05a7c79fd530df2cf51c6108640db'], 'multiplier': 4, 'rife': 'rife_v4.26.safetensors', 'sam': 'sam3.1_multiplex_fp16.safetensors', 'version': 1}"
+    }
+  },
+  "3": {
+    "class_type": "FrameInterpolate",
+    "inputs": {
+      "interp_model": [
+        "1",
+        0
+      ],
+      "images": [
+        "2",
+        0
+      ],
+      "multiplier": 4
+    }
+  },
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "sam3.1_multiplex_fp16.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "mission_actor60/03346-d5-seed.png"
+    }
+  },
+  "6": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "5",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "7": {
+    "class_type": "SAM3_VideoTrack",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ],
+      "model": [
+        "4",
+        0
+      ],
+      "initial_mask": [
+        "6",
+        0
+      ],
+      "detection_threshold": 0.5,
+      "max_objects": 1,
+      "detect_interval": 1
+    }
+  },
+  "8": {
+    "class_type": "SAM3_TrackToMask",
+    "inputs": {
+      "track_data": [
+        "7",
+        0
+      ],
+      "object_indices": "0"
+    }
+  },
+  "9": {
+    "class_type": "InvertMask",
+    "inputs": {
+      "mask": [
+        "8",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "JoinImageWithAlpha",
+    "inputs": {
+      "image": [
+        "3",
+        0
+      ],
+      "alpha": [
+        "9",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "mission_actor60/03346-d5"
+    }
+  }
+}

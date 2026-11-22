@@ -12,6 +12,7 @@ set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/grap
     platform/ui_digits.c platform/fonts.c platform/terrain.c platform/terrain_world.c platform/map_view.c platform/map_view_skin.c platform/profiling.c platform/minimap.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_sources(mission_platform PRIVATE platform/gpu_scene.c)
+target_sources(mission_platform PRIVATE platform/animation_pack.c platform/actor_animation.c)
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
 target_link_libraries(mission_platform PUBLIC h1_sdl_runtime)
@@ -48,6 +49,10 @@ add_custom_command(TARGET h1_mission POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${MINIMAP_ASSETS}/runtime" "$<TARGET_FILE_DIR:h1_mission>/data/minimaps"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MINIMAP_ASSETS}/minimap-frame.h1tx" "$<TARGET_FILE_DIR:h1_mission>/data/ui/minimap-frame.h1tx")
 if(BUILD_TESTING)
+    add_executable(h1_mission_actor_animation_probe ../tests/native_actor_animation.c)
+    target_link_libraries(h1_mission_actor_animation_probe PRIVATE mission_platform)
+    add_test(NAME mission_actor_animation COMMAND h1_mission_actor_animation_probe)
+    set_tests_properties(mission_actor_animation PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
     add_executable(h1_mission_gpu_probe ../tests/native_gpu_scene.c)
     target_link_libraries(h1_mission_gpu_probe PRIVATE mission_platform)
     target_compile_definitions(h1_mission_gpu_probe PRIVATE SDL_MAIN_HANDLED)

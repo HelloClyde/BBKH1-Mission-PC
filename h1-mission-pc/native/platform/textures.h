@@ -5,6 +5,8 @@
 struct SdlGameRuntime;
 /** 查询解码对象对应的稳定资源 ID，供素材和绘图诊断复用。 */
 uint32_t sdl_texture_resource_id(struct SdlGameRuntime *runtime, uint32_t decoded_address);
+/** Query an accepted texture's logical column count without decoding its pixels. */
+unsigned sdl_texture_columns(struct SdlGameRuntime *runtime, unsigned resource_id);
 typedef struct TextureAlphaRow {
     uint16_t first, past_last;
 } TextureAlphaRow;

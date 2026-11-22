@@ -1,6 +1,8 @@
 #include "game/world/presentation.h"
 #include "compat/data_layout.h"
 #include "platform/runtime.h"
+#include "platform/actor_animation.h"
+#include "platform/textures.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -17,6 +19,31 @@ static struct {
     unsigned map, view, actor;
     int valid, prepared, displayed_valid;
 } presentation;
+
+/** Observe only real actor poses; direction and action changes start a fresh visual interval. */
+static void actor_poses_capture(uint64_t time_ms)
+{
+    if (!g_render_objects || g_render_object_count <= 0) return;
+    for (int index = 0; index < g_render_object_count; ++index) {
+        const uint8_t *object = (const uint8_t *)(uintptr_t)(g_render_objects + index * 0x14);
+        unsigned kind = object[10], columns, direction, pose, action, state;
+        if (kind != 2 && kind != 5 && kind != 6) continue;
+        const uint16_t *descriptor = *(const uint16_t **)(object + 12);
+        const uint8_t *data = *(const uint8_t **)(object + 16);
+        if (!descriptor || !data || descriptor[4] < 3000 || descriptor[4] >= 4000) continue;
+        if (kind == 2) { columns = 21; direction = data[0]; pose = (uint8_t)data[1]; state = data[0x22] & 0x1e; }
+        else if (kind == 6) { columns = data[0xb] == 3 ? 17 : 8; direction = data[0]; pose = data[1]; state = data[9] & 0x0e; }
+        else { columns = sdl_texture_columns(&g_sdl_runtime, descriptor[4]); direction = data[0xc]; pose = data[0xd]; state = data[0x14]; }
+        if (!columns || pose >= columns) continue;
+        if (columns == 21) action = pose < 3 ? 0 : pose < 11 ? 1 : pose < 17 ? 2 : pose < 19 ? 3 : pose + 4;
+        else if (columns == 11) action = pose < 3 ? 0 : 1;
+        else if (columns == 8) action = pose < 4 ? 0 : pose < 7 ? 1 : 2;
+        else if (columns == 17) action = pose < 8 ? 0 : pose < 16 ? 1 : 2;
+        else action = 0;
+        sdl_actor_animation_observe(&g_sdl_runtime, (uint32_t)(uintptr_t)data,
+            descriptor[4], direction * columns + pose, direction * 65536 + action * 256 + state, time_ms);
+    }
+}
 
 /** 只复制玩法记录中的位置与身份，不复制血量、动画、碰撞或随机数状态。 */
 static void positions_read(WorldPositions *positions)
@@ -66,6 +93,7 @@ static PresentedEntity position_between(PresentedEntity before, PresentedEntity 
 void world_presentation_reset(void)
 {
     memset(&presentation, 0, sizeof(presentation));
+    sdl_actor_animation_reset(&g_sdl_runtime);
 }
 
 /** 记录本次真实逻辑更新开始前的位置。 */
@@ -79,8 +107,11 @@ void world_presentation_tick_end(uint64_t time_ms)
 {
     positions_read(&presentation.current);
     if (!presentation.valid || presentation.map != g_map_resource_id ||
-        time_ms - presentation.tick_ms > 120)
+        time_ms - presentation.tick_ms > 120) {
         presentation.previous = presentation.current;
+        sdl_actor_animation_reset(&g_sdl_runtime);
+    }
+    actor_poses_capture(time_ms);
     presentation.map = g_map_resource_id;
     presentation.view = g_sdl_runtime.display.map_view_percent;
     presentation.actor = g_active_actor_slot;
@@ -92,6 +123,7 @@ void world_presentation_tick_end(uint64_t time_ms)
 /** 使用一个逻辑步的延迟插值，不预测碰撞结果，不修改实际移动速度。 */
 void world_presentation_prepare(uint64_t time_ms)
 {
+    g_sdl_runtime.animation_time_ms = time_ms;
     positions_read(&presentation.saved);
     if (!presentation.valid || presentation.map != g_map_resource_id ||
         presentation.view != (unsigned)g_sdl_runtime.display.map_view_percent ||
@@ -102,6 +134,8 @@ void world_presentation_prepare(uint64_t time_ms)
         presentation.actor = g_active_actor_slot;
         presentation.tick_ms = time_ms;
         presentation.valid = 1;
+        sdl_actor_animation_reset(&g_sdl_runtime);
+        actor_poses_capture(time_ms);
     }
     unsigned period = g_sdl_runtime.timer_period_ms ? g_sdl_runtime.timer_period_ms : 30;
     unsigned elapsed = time_ms > presentation.tick_ms + period ? period : time_ms - presentation.tick_ms;
@@ -127,6 +161,7 @@ void world_presentation_prepare(uint64_t time_ms)
 /** 还原真实坐标，确保寻路、命中、触发器和存档不会读到显示插值。 */
 void world_presentation_restore(void)
 {
+    sdl_actor_animation_end(&g_sdl_runtime);
     if (presentation.prepared)
         positions_write(&presentation.saved);
     presentation.prepared = 0;

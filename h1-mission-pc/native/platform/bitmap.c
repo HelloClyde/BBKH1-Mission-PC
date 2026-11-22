@@ -266,7 +266,7 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
                     (float)(display_x(runtime, x + right - source_x) - dx),
                     (float)(display_y(runtime, y + bottom - source_y) - dy)};
                 uint32_t resource = sdl_texture_resource_id(runtime, image_address);
-                sdl_gpu_scene_image(runtime, 2, resource, tile_index, replacement == NULL,
+                sdl_gpu_scene_image(runtime, 2, resource, replacement ? replacement->tile_index : tile_index, replacement == NULL,
                     pixels, actual_width, actual_height, replacement == NULL, &source, &destination,
                     transparent, opacity_percent);
                 free(decoded);

@@ -12,7 +12,7 @@ H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用
 
 地图默认以 [60 FPS 目标独立绘制](docs/rendering-60fps.md)，使用 GPU 合成和移动插值；原版 30ms 逻辑速度保留。同一 2K 城门行走场景实测平均窗口提交约 60 FPS，复杂场景和首次加载仍可能停顿。
 
-另有 [官方 RIFE 动作插帧试做](docs/animation-interpolation.md)：男女主角和两种怪物共 24 组对照，透明度跟随同一光流。4.26 的行走候选优于 Lite，快速攻击仍有手腕／武器瑕疵，目前未替换游戏动作素材。
+角色动作现已接入 [RIFE 4 倍插帧 → SAM 3.1 视频抠图与原生播放](docs/actor-animation-runtime.md)，覆盖 105 套角色的 721 个方向。接受的动作 PNG 与回包清单位于 `assets/mission-animations/`；少量坏相位使用最近的合格姿势，整段不可用时保留原关键帧。游戏运行和普通回包不需要模型或 ComfyUI。此前 [RIFE 初步试做](docs/animation-interpolation.md) 保留为对照记录。
 
 视野控件已按[原菜单画风](docs/map-view-skin.md)替换为 GPT 生成的金色雕花、石纹底板和宋体字样，独立素材及提示词随源码保存。
 

@@ -6,6 +6,7 @@
 #include "game/world/presentation.h"
 #include "platform/bitmap.h"
 #include "platform/runtime.h"
+#include "platform/actor_animation.h"
 #include <stdlib.h>
 #include <limits.h>
 
@@ -148,7 +149,9 @@ int combat_pick_enemy_sprite(int world_x, int world_y)
                 world_y >= top + descriptor[3])
                 continue;
             int frame = (int8_t)record[0x2d] + record[0x2c] * (record[0x37] == 3 ? 17 : 8);
+            sdl_actor_animation_begin(&g_sdl_runtime, (uint32_t)(uintptr_t)(record + 0x2c), descriptor[4], (unsigned)frame);
             hit = enemy_sprite_contains(descriptor, (unsigned)frame, world_x - left, world_y - top) != 0;
+            sdl_actor_animation_end(&g_sdl_runtime);
         } else {
             hit = world_x > enemy_x - 20 && world_x < enemy_x + 20 &&
                   world_y > enemy_y - 50 && world_y < enemy_y + 20;
