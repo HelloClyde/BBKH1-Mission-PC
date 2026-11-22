@@ -18,6 +18,7 @@ typedef struct SdlGameRuntime {
     struct TextureState *textures;
     struct FontState *fonts;
     struct TerrainState *terrain;
+    struct MinimapState *minimap;
     uint32_t *legacy_pixels;
     FILE *open_files[64];
     FILE *trace_log;

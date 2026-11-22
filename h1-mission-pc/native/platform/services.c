@@ -72,7 +72,8 @@ static uint32_t h1_key_code_from_sdl(unsigned host_key)
     static const uint8_t h1_key_codes[H1_PC_KEY_COUNT] = {
         0,   16, 17, 18, 19, 20,  21, 22,  30,  31, 32,  33,  34,  35,  36,
         104, 44, 45, 46, 47, 48,  49, 109, 57,  1,  28,  105, 108, 106, 23,
-        24,  25, 37, 38, 86, 106, 50, 103, 111, 28, 105, 1,   42};
+        24,  25, 37, 38, 86, 106, 50, 103, 111, 28, 105, 1,   42,
+        [H1_PC_KEY_TAB] = 240};
     return host_key < H1_PC_KEY_COUNT ? h1_key_codes[host_key] : 0;
 }
 /** 检查自动退出时间，并把定时测试输入注入 SDL 事件队列。 */

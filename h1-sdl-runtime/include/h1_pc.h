@@ -59,6 +59,7 @@ typedef enum {
     H1_PC_KEY_SHIFT,
     H1_PC_KEY_FN,
     H1_PC_KEY_POWER,
+    H1_PC_KEY_TAB, /* PC-only shortcut, appended to preserve every original key value. */
     H1_PC_KEY_COUNT
 } H1PcKey;
 

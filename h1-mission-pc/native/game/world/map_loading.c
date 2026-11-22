@@ -11,6 +11,8 @@
 #include "game/world/movement.h"
 #include "game/world/render_order.h"
 #include "game/world/rendering.h"
+#include "platform/minimap.h"
+#include "platform/runtime.h"
 
 static uint32_t map_load(uint16_t map_id);
 static uint32_t map_prepare_object_frames(void);
@@ -260,6 +262,8 @@ static uint32_t map_load(uint16_t map_id)
                         (uint8_t *)((int)map_loading_term + g_world_map_loading_state_saved),
                         byte_count);
                 }
+                minimap_set_map(&g_sdl_runtime,map_id,FIELD2(g_core_lifecycle_state_part,2),
+                    FIELD2(g_map_dimensions_word,2),g_map_rows,(const uint32_t *)(uintptr_t)g_map_tiles);
                 resource_release((uint32_t)map_id);
                 byte_count = 1;
             }
@@ -275,6 +279,7 @@ static uint32_t map_load(uint16_t map_id)
  */
 uint32_t map_release(void)
 {
+    minimap_clear_map(&g_sdl_runtime);
     if (g_map_tiles != 0) {
         (*h1_gui->heap_release)(g_map_tiles);
         g_map_tiles = 0;

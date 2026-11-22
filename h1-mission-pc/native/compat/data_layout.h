@@ -124,6 +124,8 @@
 #define g_actors_attack_min (*(uint8_t *)0x83cc6680u)
 #define g_actors_record_field_87 (*(uint8_t *)0x83cc66a7u)
 #define g_actors_animation_frame (*(uint8_t *)0x83cc66a8u)
+/* 玩家移动和渲染描述均使用记录 +0x88 的八方向；旧名字 animation_frame 并非动画相位。 */
+#define g_actors_facing (*(uint8_t *)0x83cc66a8u)
 #define g_actors_record_field_89 (*(uint8_t *)0x83cc66a9u)
 #define g_actors_record_field_8a (*(uint8_t *)0x83cc66aau)
 #define g_actors_record_field_8b (*(uint8_t *)0x83cc66abu)

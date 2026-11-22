@@ -1,6 +1,7 @@
 #include "game/core/lifecycle.h"
 #include "compat/data_layout.h"
 #include "platform/runtime.h"
+#include "platform/minimap.h"
 #include "platform/textures.h"
 #include "platform/fonts.h"
 #include "platform/terrain.h"
@@ -61,6 +62,7 @@ static void write_frame_capture(const SdlGameRuntime *runtime, const char *captu
 static void shutdown_runtime(SdlGameRuntime *runtime)
 {
     sdl_profile_shutdown(runtime);
+    minimap_shutdown(runtime);
     sdl_audio_shutdown(runtime);
     sdl_textures_shutdown(runtime);
     sdl_fonts_shutdown(runtime);

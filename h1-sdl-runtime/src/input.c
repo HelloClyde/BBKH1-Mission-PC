@@ -46,12 +46,14 @@ static const SDL_Scancode pc_scancode[H1_PC_KEY_COUNT] = {
     [H1_PC_KEY_BACK] = SDL_SCANCODE_BACKSPACE,
     [H1_PC_KEY_SHIFT] = SDL_SCANCODE_LSHIFT,
     [H1_PC_KEY_FN] = SDL_SCANCODE_LCTRL,
-    [H1_PC_KEY_POWER] = SDL_SCANCODE_POWER};
+    [H1_PC_KEY_POWER] = SDL_SCANCODE_POWER,
+    [H1_PC_KEY_TAB] = SDL_SCANCODE_TAB};
 
 /* H1 V1.41 的矩阵编号到游戏键码表。来源见 README。 */
 static const uint8_t native_code[H1_PC_KEY_COUNT] = {
     0,   16, 17, 18, 19,  20,  21,  22, 30, 31, 32, 33, 34, 35,  36, 104, 44,  45, 46,  47, 48, 49,
-    109, 57, 1,  28, 105, 108, 106, 23, 24, 25, 37, 38, 86, 106, 50, 103, 111, 28, 105, 1,  42};
+    109, 57, 1,  28, 105, 108, 106, 23, 24, 25, 37, 38, 86, 106, 50, 103, 111, 28, 105, 1,  42,
+    [H1_PC_KEY_TAB] = 240};
 
 /* 从 SDL 的物理键位查到 H1 事件矩阵编号。 */
 static H1PcKey map_scancode(SDL_Scancode scancode)

@@ -24,6 +24,8 @@
 #include "game/world/npcs.h"
 #include "game/world/player_target.h"
 #include "game/world/rendering.h"
+#include "platform/minimap.h"
+#include "platform/runtime.h"
 
 static uint32_t world_session_update(void);
 static uint32_t world_session_update_music(void);
@@ -77,6 +79,10 @@ joined_r0x83c1790c:
                 session_index = 0;
                 (*h1_gui->event_post)(1, locals.event_code, locals.event_position);
             }
+        }
+        if(minimap_handle_event(&g_sdl_runtime,&locals.event)) {
+            world_render_frame();
+            goto joined_r0x83c1790c;
         }
         if (4 < (int)locals.event) {
             if (locals.event == 0x10) {

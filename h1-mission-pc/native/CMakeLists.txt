@@ -9,7 +9,7 @@ add_subdirectory(../../h1-sdl-runtime h1-runtime)
 include(modules.cmake)
 set(MISSION_PLATFORM_SOURCES platform/memory.c platform/services.c platform/graphics.c
     platform/audio.c platform/api_tables.c platform/display.c platform/bitmap.c platform/textures.c
-    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/terrain_world.c platform/map_view.c platform/map_view_skin.c platform/profiling.c)
+    platform/ui_digits.c platform/fonts.c platform/terrain.c platform/terrain_world.c platform/map_view.c platform/map_view_skin.c platform/profiling.c platform/minimap.c)
 add_library(mission_platform STATIC ${MISSION_PLATFORM_SOURCES})
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
@@ -32,11 +32,22 @@ add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_directory "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts" "$<TARGET_FILE_DIR:h1_mission>/data/fonts")
 set(MAP_VIEW_SKIN "${CMAKE_CURRENT_LIST_DIR}/../../assets/mission-ui/map-view/15000.h1tx")
 set_property(TARGET h1_mission APPEND PROPERTY LINK_DEPENDS "${MAP_VIEW_SKIN}")
+set(MINIMAP_ASSETS "${CMAKE_CURRENT_LIST_DIR}/../../assets/mission-ui/minimap")
+set_property(TARGET h1_mission APPEND PROPERTY LINK_DEPENDS "${MINIMAP_ASSETS}/minimap-frame.h1tx" "${MINIMAP_ASSETS}/manifest.json")
 add_custom_command(TARGET h1_mission POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:h1_mission>/data/ui"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MAP_VIEW_SKIN}"
         "$<TARGET_FILE_DIR:h1_mission>/data/ui/map-view.h1tx")
+add_custom_command(TARGET h1_mission POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${MINIMAP_ASSETS}/runtime" "$<TARGET_FILE_DIR:h1_mission>/data/minimaps"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MINIMAP_ASSETS}/minimap-frame.h1tx" "$<TARGET_FILE_DIR:h1_mission>/data/ui/minimap-frame.h1tx")
 if(BUILD_TESTING)
+    add_executable(h1_mission_minimap_probe ../tests/native_minimap.c)
+    target_link_libraries(h1_mission_minimap_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_mission_minimap_probe PRIVATE SDL_MAIN_HANDLED)
+    add_test(NAME mission_minimap COMMAND h1_mission_minimap_probe)
+    set_tests_properties(mission_minimap PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy" TIMEOUT 30)
     add_executable(h1_mission_terrain_world_probe ../tests/native_terrain_world.c)
     target_link_libraries(h1_mission_terrain_world_probe PRIVATE mission_platform)
     add_test(NAME mission_world_terrain COMMAND h1_mission_terrain_world_probe)

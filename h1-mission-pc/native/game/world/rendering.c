@@ -13,6 +13,7 @@
 #include "platform/runtime.h"
 #include "platform/terrain.h"
 #include "platform/map_view.h"
+#include "platform/minimap.h"
 #include <string.h>
 
 static uint32_t player_draw_transition_effect(void);
@@ -695,6 +696,9 @@ uint32_t world_render_frame(void)
     int world_position_next;
 
     g_sdl_runtime.world_projection = 1;
+    if(g_map_redraw_required)
+        minimap_set_map(&g_sdl_runtime,g_map_resource_id,FIELD2(g_core_lifecycle_state_part,2),
+            FIELD2(g_map_dimensions_word,2),g_map_rows,(const uint32_t *)(uintptr_t)g_map_tiles);
     if (g_sdl_runtime.rendered_map_view_percent != g_sdl_runtime.display.map_view_percent) {
         g_sdl_runtime.rendered_map_view_percent = g_sdl_runtime.display.map_view_percent;
         g_map_redraw_required = 1;
@@ -736,6 +740,10 @@ uint32_t world_render_frame(void)
     g_sdl_runtime.world_projection = 0;
     player_draw_transition_effect();
     character_draw_status_panel((int)(&g_actors_id + (uint32_t)g_active_actor_slot * 0x3ec));
+    minimap_draw(&g_sdl_runtime,g_map_canvas,
+        (int16_t)(&g_actors_world_x)[(uint32_t)g_active_actor_slot*0x3ec],
+        (int16_t)(&g_actors_world_y)[(uint32_t)g_active_actor_slot*0x3ec],
+        (&g_actors_facing)[(uint32_t)g_active_actor_slot*0x7d8],(int16_t)g_camera_x,(int16_t)g_camera_y);
     rendering_term = (*h1_gui->canvas_copy)(0, g_map_canvas);
     return rendering_term;
 }
