@@ -5,11 +5,10 @@ import json
 from pathlib import Path
 import struct
 
-import numpy as np
+import re
 from PIL import Image
 
-from mission_assets.actor_sequences import actor_layouts
-from mission_assets.comfy_batch import atomic_json
+from mission_assets.atomic import atomic_json
 
 HEADER = struct.Struct('<4s10I')
 EDGE = struct.Struct('<2I')
@@ -18,15 +17,16 @@ FRAME = struct.Struct('<2I')
 
 def sparse_argb(image):
     """Store transparent spans and verbatim straight-ARGB spans without quantization."""
-    rgba = np.asarray(image.convert('RGBA')).reshape(-1, 4).astype(np.uint32)
-    pixels = rgba[:, 3] << 24 | rgba[:, 0] << 16 | rgba[:, 1] << 8 | rgba[:, 2]
-    visible = rgba[:, 3] != 0
-    boundaries = np.flatnonzero(np.r_[True, visible[1:] != visible[:-1], True])
+    rgba = image.convert('RGBA')
+    pixels = rgba.tobytes('raw', 'BGRA')
+    alpha = rgba.getchannel('A').tobytes()
     chunks = []
-    for start, end in zip(boundaries, boundaries[1:]):
-        count = int(end - start)
-        chunks.append(struct.pack('<I', count if visible[start] else count | 0x80000000))
-        if visible[start]: chunks.append(pixels[start:end].astype('<u4').tobytes())
+    for match in re.finditer(rb'\x00+|[^\x00]+', alpha):
+        start, end = match.span()
+        visible = alpha[start] != 0
+        count = end - start
+        chunks.append(struct.pack('<I', count if visible else count | 0x80000000))
+        if visible: chunks.append(pixels[start * 4:end * 4])
     return b''.join(chunks)
 
 
@@ -88,7 +88,7 @@ def pack_resource(root, output, layout, reviews):
 
 def pack_profile(profile_path, output, selected=None):
     """Rebuild ordinary game packs from editable PNG masters without ComfyUI or a GPU."""
-    profile = json.loads(profile_path.read_text()); output.mkdir(parents=True, exist_ok=True)
+    profile = json.loads(profile_path.read_text(encoding='utf-8')); output.mkdir(parents=True, exist_ok=True)
     resources = []
     for resource in profile['resources']:
         if selected and resource['layout']['image_id'] not in selected: continue
@@ -131,6 +131,7 @@ def main():
             atomic_json(args.profile, profile)
         manifest = pack_profile(args.profile, args.out, args.resources)
     else:
+        from mission_assets.actor_sequences import actor_layouts
         resources, pending = [], []
         review_file = args.baked / 'playback-selection.json'
         if not review_file.exists(): review_file = args.baked / 'quality-review.json'
