@@ -33,8 +33,14 @@ H1Pc *h1_pc_open_window(const char *title, int width, int height)
         return NULL;
     }
 
+    Uint32 window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+#ifdef __ANDROID__
+    /* SDL's resizable-window orientation otherwise overrides the Java manifest. */
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    window_flags = SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
     pc->window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width,
-                                  height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+                                  height, window_flags);
     if (pc->window) {
         pc->renderer = SDL_CreateRenderer(pc->window, -1, 0);
     }

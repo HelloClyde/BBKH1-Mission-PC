@@ -225,9 +225,15 @@ def resource_payload(root, entry, resize_images=False, texture_writer=None):
     return editable.read_bytes()
 
 
-def pack(source_directory, destination, resize_images=False, profile_path=None):
-    """Recalculate every size/offset and write a runtime data directory; preserve existing saves."""
+def pack(source_directory, destination, resize_images=False, profile_path=None, texture_sink=None):
+    """Recalculate every size/offset and preserve existing saves in ordinary directory builds.
+
+    A streaming texture_sink receives each closed temporary atlas and its resource ID;
+    the caller archives it before we release it, instead of assembling a runtime tree.
+    """
     root, destination = Path(source_directory).resolve(), Path(destination).resolve()
+    if texture_sink and destination.exists():
+        raise ValueError("Streaming textures requires a fresh staging directory")
     if destination.is_relative_to(root):
         raise ValueError("Pack output must be outside the editable asset tree")
     manifest = load_manifest(root)
@@ -266,6 +272,9 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
             temporary_paths.append(path)
             metadata = write_texture(texture_file, image, entry["image"])
         texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
+        if texture_sink:
+            texture_sink(path, entry["id"])
+            path.unlink()
 
     def stage_profile(entry, resource):
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as texture_file:
@@ -278,6 +287,9 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
             else:
                 metadata = write_profile_texture(texture_file, resource, entry["image"], profile_root)
         texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
+        if texture_sink:
+            texture_sink(path, entry["id"])
+            path.unlink()
 
     try:
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as data_file:
@@ -321,7 +333,8 @@ def pack(source_directory, destination, resize_images=False, profile_path=None):
         texture_directory.mkdir(exist_ok=True)
         published = []
         for texture in texture_imports:
-            os.replace(texture["temporary"], texture_directory / f'{texture["id"]:05d}.h1tx')
+            if not texture_sink:
+                os.replace(texture["temporary"], texture_directory / f'{texture["id"]:05d}.h1tx')
             published.append({key: value for key, value in texture.items() if key != "temporary"})
         for resource_id in set(previous_ids) - set(hd_ids):
             asset_path(destination, f"textures/{resource_id:05d}.h1tx").unlink(missing_ok=True)

@@ -86,8 +86,8 @@ def pack_resource(root, output, layout, reviews):
     return packed
 
 
-def pack_profile(profile_path, output, selected=None):
-    """Rebuild ordinary game packs from editable PNG masters without ComfyUI or a GPU."""
+def pack_profile(profile_path, output, selected=None, resource_sink=None):
+    """Rebuild accepted PNGs; an optional sink consumes each checksum-verified pack before deletion."""
     profile = json.loads(profile_path.read_text(encoding='utf-8')); output.mkdir(parents=True, exist_ok=True)
     resources = []
     for resource in profile['resources']:
@@ -97,6 +97,10 @@ def pack_profile(profile_path, output, selected=None):
         result = write_pack(output, resource['layout'], resource['size'], resource['multiplier'],
                             [(profile_path.parent, edge) for edge in resource['edges']])
         result['rejected'] = resource.get('rejected', []); resources.append(result)
+        if resource_sink:
+            packed_path = output / result['file']
+            resource_sink(packed_path)
+            packed_path.unlink()
     manifest = dict(format='h1-actor-animation-v1', profile=str(profile_path), resources=resources, pending=profile.get('pending', []),
                     original_grid_unchanged=True, gameplay_timing_unchanged=True)
     atomic_json(output / 'manifest.json', manifest)

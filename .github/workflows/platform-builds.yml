@@ -251,7 +251,8 @@ jobs:
       - name: Reserve space for full-resolution runtime data
         run: |
           # This disposable data-only runner does not compile Android or .NET.
-          # Decoded HD atlases require about 38 GiB before artifact compression.
+          # Free the unused SDKs before checking out all editable PNG masters.
+          # Runtime atlases are streamed to ZIP rather than accumulated on disk.
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /usr/local/swift /opt/ghc /opt/hostedtoolcache
           sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/hostedtoolcache
           df -h /
@@ -261,11 +262,13 @@ jobs:
       - name: Repack accepted HD, ground and RIFE animations
         run: |
           python -m pip install -r requirements-assets.txt
-          python h1-mission-pc/tools/prepare_ci_data.py --quality 2k --out build/ci-data-2k
+          python h1-mission-pc/tools/prepare_ci_data.py --quality 2k --out build/ci-data-2k --archive build/H1-Mission-2K-runtime-data.zip
       - uses: actions/upload-artifact@v6
         with:
           name: H1-Mission-2K-runtime-data
-          path: build/ci-data-2k/
+          path: |
+            build/H1-Mission-2K-runtime-data.zip
+            build/H1-Mission-2K-runtime-data.json
           if-no-files-found: error
-          compression-level: 1
+          compression-level: 0
           retention-days: 7

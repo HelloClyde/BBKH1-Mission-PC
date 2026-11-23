@@ -3,6 +3,8 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import tempfile
+import zipfile
 
 from mission_assets.archive import pack
 from pack_actor_animations import pack_profile
@@ -10,14 +12,14 @@ from pack_actor_animations import pack_profile
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def prepare(destination, quality):
+def prepare(destination, quality, texture_sink=None, animation_sink=None):
     """Stage a fresh distribution tree; never replace a player's runtime or saves."""
     destination = Path(destination).resolve()
     if destination.exists():
         raise ValueError('Use a fresh output directory for CI game data')
     data = destination / 'data'
     profile = ROOT / 'assets/mission-hd-scene/profile.json' if quality == '2k' else None
-    report = pack(ROOT / 'assets/mission', data, profile_path=profile)
+    report = pack(ROOT / 'assets/mission', data, profile_path=profile, texture_sink=texture_sink)
     shutil.copytree(ROOT / 'assets/fonts', data / 'fonts', dirs_exist_ok=True)
     ui = data / 'ui'
     ui.mkdir(exist_ok=True)
@@ -28,7 +30,7 @@ def prepare(destination, quality):
     animation_count = 0
     if quality == '2k':
         animations = pack_profile(ROOT / 'assets/mission-animations/profile.json',
-                                  data / 'textures/animations')
+                                  data / 'textures/animations', resource_sink=animation_sink)
         if animations['pending']:
             raise ValueError('Actor animation masters are incomplete')
         animation_count = len(animations['resources'])
@@ -40,12 +42,45 @@ def prepare(destination, quality):
     else:
         config = (ROOT / 'h1-mission-pc/mission-pc.ini').read_text(encoding='utf-8')
     (destination / 'mission-pc.ini').write_text(config, encoding='utf-8')
-    (destination / 'data-build.json').write_text(json.dumps(dict(
+    identity = dict(
         quality=quality, original_data_matches=report['original_data_matches'],
         original_index_matches=report['original_index_matches'],
         texture_count=len(report['native_texture_resource_ids']),
-        animation_count=animation_count), indent=2) + '\n', encoding='utf-8')
+        animation_count=animation_count)
+    (destination / 'data-build.json').write_text(json.dumps(identity, indent=2) + '\n', encoding='utf-8')
     print(f'Ready: {destination} ({quality})')
+    return identity
+
+
+def prepare_archive(destination, quality, archive):
+    """Compress complete textures immediately, keeping the 38 GiB raw set off the CI disk."""
+    destination, archive = destination.resolve(), archive.resolve()
+    report_path = archive.with_suffix('.json')
+    if archive.is_relative_to(destination) or archive.exists() or report_path.exists():
+        raise ValueError('Use a fresh archive path outside its staging directory')
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=archive.parent, suffix='.zip.tmp', delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+    try:
+        with zipfile.ZipFile(temporary_path, 'w', compression=zipfile.ZIP_DEFLATED,
+                             compresslevel=1, allowZip64=True) as output:
+            identity = prepare(destination, quality,
+                texture_sink=lambda path, resource: output.write(path, f'data/textures/{resource:05d}.h1tx'),
+                animation_sink=lambda path: output.write(path, 'data/textures/animations/' + path.name))
+            for path in sorted(destination.rglob('*')):
+                if path.is_file():
+                    relative = path.relative_to(destination).as_posix()
+                    if path.suffix in ('.lysav', '.tmp'):
+                        raise ValueError('Player saves or partial files must never ship')
+                    output.write(path, relative)
+            identity.update(files=len(output.infolist()),
+                            uncompressed_bytes=sum(item.file_size for item in output.infolist()))
+        temporary_path.replace(archive)
+        identity['archive_bytes'] = archive.stat().st_size
+        report_path.write_text(json.dumps(identity, indent=2) + '\n', encoding='utf-8')
+        print(json.dumps(identity, indent=2))
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
 
 def main():
@@ -53,8 +88,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--quality', choices=('original', '2k'), default='original')
+    parser.add_argument('--archive', type=Path, help='Stream a complete ZIP instead of keeping decoded atlases on disk')
     args = parser.parse_args()
-    prepare(args.out, args.quality)
+    if args.archive:
+        prepare_archive(args.out, args.quality, args.archive)
+    else:
+        prepare(args.out, args.quality)
 
 
 if __name__ == '__main__':

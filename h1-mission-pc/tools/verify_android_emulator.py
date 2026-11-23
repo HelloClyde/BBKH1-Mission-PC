@@ -42,6 +42,7 @@ def verify(apk, output):
         capture = adb('exec-out', 'screencap', '-p', binary=True)
         (output / (name + '.png')).write_bytes(capture)
         with Image.open(io.BytesIO(capture)) as frame:
+            assert frame.width > frame.height, 'The native game must keep the device in landscape'
             assert len(frame.convert('RGB').getcolors(frame.width * frame.height)) > 1000
     assert (output / 'title.png').read_bytes() != (output / 'character.png').read_bytes()
     log = adb('logcat', '-d')
