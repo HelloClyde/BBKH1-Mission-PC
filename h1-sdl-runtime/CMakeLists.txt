@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 project(h1_sdl_runtime LANGUAGES C)
 
-find_package(SDL2 2.0.18 CONFIG REQUIRED)
+if(NOT TARGET SDL2::SDL2)
+    find_package(SDL2 2.0.18 CONFIG REQUIRED)
+endif()
 
 add_library(h1_sdl_runtime STATIC
     src/audio.c
@@ -21,8 +23,10 @@ else()
     target_compile_options(h1_sdl_runtime PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-add_executable(h1_sdl_demo examples/demo.c)
-target_link_libraries(h1_sdl_demo PRIVATE h1_sdl_runtime)
+if(NOT ANDROID)
+    add_executable(h1_sdl_demo examples/demo.c)
+    target_link_libraries(h1_sdl_demo PRIVATE h1_sdl_runtime)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

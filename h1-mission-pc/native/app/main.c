@@ -10,7 +10,7 @@
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
+#include "platform/process.h"
 
 #define GAME_DATA_BASE 0x83c00000u
 #define GAME_DATA_BYTES 0xe0000u
@@ -20,25 +20,11 @@ SdlGameRuntime g_sdl_runtime;
 extern const uint8_t game_initial_data[];
 extern const uint32_t game_initial_data_size;
 
-/** 将无法恢复的系统异常记录到日志，避免进程被崩溃对话框挂起。 */
-static LONG WINAPI report_unhandled_exception(EXCEPTION_POINTERS *exception)
-{
-    fprintf(stderr, "Native exception %08lx at %p\n", exception->ExceptionRecord->ExceptionCode,
-            exception->ExceptionRecord->ExceptionAddress);
-    fflush(NULL);
-    ExitProcess(1);
-    return EXCEPTION_EXECUTE_HANDLER;
-}
-
 /** 保留原存档与资源需要的数据地址，载入常量并绑定命名的 C 接口表。 */
 static void *initialize_game_data(void)
 {
-    void *data_region = VirtualAlloc((void *)GAME_DATA_BASE, GAME_DATA_BYTES,
-                                     MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-    if (data_region != (void *)GAME_DATA_BASE) {
-        fprintf(stderr, "Unable to reserve original data layout: %lu\n", GetLastError());
-        return NULL;
-    }
+    void *data_region = platform_reserve_data((void *)GAME_DATA_BASE, GAME_DATA_BYTES);
+    if (!data_region) return NULL;
     memcpy((void *)GAME_INITIAL_DATA_BASE, game_initial_data, game_initial_data_size);
     loader_gui_api = &native_gui;
     loader_file_api = &native_files;
@@ -86,9 +72,9 @@ static void shutdown_runtime(SdlGameRuntime *runtime)
 /** 建立 SDL 宿主，直接调用 C 游戏入口，并在退出后集中释放资源。 */
 int main(int argc, char **argv)
 {
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    SetUnhandledExceptionFilter(report_unhandled_exception);
+    platform_process_initialize();
     const char *config_path = "mission-pc.ini";
+    const char *data_root = NULL;
     const char *positional[3] = {0};
     unsigned positional_count = 0;
     int explicit_config = 0;
@@ -96,15 +82,18 @@ int main(int argc, char **argv)
         if (!strcmp(argv[argument], "--config") && argument + 1 < argc) {
             config_path = argv[++argument];
             explicit_config = 1;
+        } else if (!strcmp(argv[argument], "--data-root") && argument + 1 < argc) {
+            data_root = argv[++argument];
         } else if (argv[argument][0] == '-' || positional_count == 3) {
             fprintf(
                 stderr,
-                "Usage: h1_mission [duration-ms] [capture.bmp] [input-script] [--config FILE]\n");
+                "Usage: h1_mission [duration-ms] [capture.bmp] [input-script] [--config FILE] [--data-root DIR]\n");
             return 1;
         } else
             positional[positional_count++] = argv[argument];
     }
     SdlGameRuntime *runtime = &g_sdl_runtime;
+    if (data_root && !platform_process_data_root(data_root)) return 1;
     if (!display_settings_load(&runtime->display, config_path, explicit_config))
         return 1;
     if (strlen(config_path) >= sizeof(runtime->display_config_path))
@@ -118,7 +107,7 @@ int main(int argc, char **argv)
                                       runtime->display.window_height);
     if (!runtime->host) {
         fprintf(stderr, "%s\n", h1_pc_error());
-        VirtualFree(data_region, 0, MEM_RELEASE);
+        platform_release_data(data_region, GAME_DATA_BYTES);
         return 1;
     }
     runtime->trace_log = fopen("native-trace.log", "w");
@@ -128,14 +117,14 @@ int main(int argc, char **argv)
     if (!runtime->active_pixels) {
         fprintf(stderr, "Unable to allocate configured render resolution\n");
         shutdown_runtime(runtime);
-        VirtualFree(data_region, 0, MEM_RELEASE);
+        platform_release_data(data_region, GAME_DATA_BYTES);
         return 1;
     }
     if (h1_pc_present_rgb(runtime->host, runtime->active_pixels, display_width(runtime),
                           display_height(runtime), runtime->display.linear_filter) < 0) {
         fprintf(stderr, "%s\n", h1_pc_error());
         shutdown_runtime(runtime);
-        VirtualFree(data_region, 0, MEM_RELEASE);
+        platform_release_data(data_region, GAME_DATA_BYTES);
         return 1;
     }
     for (unsigned canvas = 0; canvas < 64; ++canvas)
@@ -147,7 +136,7 @@ int main(int argc, char **argv)
         if (!runtime->input_script) {
             perror(positional[2]);
             shutdown_runtime(runtime);
-            VirtualFree(data_region, 0, MEM_RELEASE);
+            platform_release_data(data_region, GAME_DATA_BYTES);
             return 1;
         }
     }
@@ -167,6 +156,6 @@ int main(int argc, char **argv)
     if (positional[1])
         write_frame_capture(runtime, positional[1]);
     shutdown_runtime(runtime);
-    VirtualFree(data_region, 0, MEM_RELEASE);
+    platform_release_data(data_region, GAME_DATA_BYTES);
     return runtime->runtime_failed ? 1 : 0;
 }

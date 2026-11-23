@@ -1,4 +1,5 @@
 #include "platform/terrain_world.h"
+#include "platform/file_io.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,8 +36,8 @@ int terrain_world_select(TerrainWorld *world, const char *texture_directory, uin
         (uint64_t)(columns*32u+32u)*header[6] == header[7] &&
         (uint64_t)(rows*8u+32u)*header[6] == header[8];
     if (valid)
-        valid = !_fseeki64(stream, 0, SEEK_END) &&
-            _ftelli64(stream) == WORLD_HEADER_BYTES+(int64_t)header[7]*header[8]*4;
+        valid = !mission_file_seek(stream, 0, SEEK_END) &&
+            mission_file_tell(stream) == WORLD_HEADER_BYTES+(int64_t)header[7]*header[8]*4;
     fclose(stream);
     if (valid) {
         world->density = header[6]; world->width = header[7]; world->height = header[8];
@@ -74,7 +75,7 @@ uint32_t *terrain_world_chunk(const TerrainWorld *world, int chunk_x, int chunk_
         int y = top+row;
         if (y < 0 || y >= (int)world->height) continue;
         int64_t offset = WORLD_HEADER_BYTES+((int64_t)y*world->width+left+first)*4;
-        if (_fseeki64(stream, offset, SEEK_SET) ||
+        if (mission_file_seek(stream, offset, SEEK_SET) ||
             fread(source+(size_t)row*read_width+first,4,last-first,stream) != (size_t)(last-first)) {
             fclose(stream); free(source); free(result); return NULL;
         }

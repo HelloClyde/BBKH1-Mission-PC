@@ -1,5 +1,6 @@
 #include "platform/runtime.h"
 #include "platform/textures.h"
+#include "platform/text_encoding.h"
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
@@ -19,7 +20,7 @@ static char *text_gbk_to_utf8(const char *input_gbk)
     free(wide_text);
     return utf8_text;
 #else
-    return SDL_iconv_string("UTF-8", "GBK", input_gbk, strlen(input_gbk) + 1);
+    return mission_gbk_to_utf8(input_gbk);
 #endif
 }
 /** 将 SDL 输入的 UTF-8 转为原游戏使用的 GBK；调用方释放返回值。 */
@@ -35,7 +36,7 @@ char *text_utf8_to_gbk(const char *input)
     free(wide_text);
     return gbk_text;
 #else
-    return SDL_iconv_string("GBK", "UTF-8", input, strlen(input) + 1);
+    return mission_utf8_to_gbk(input);
 #endif
 }
 /** 取得原数据布局中的零结尾字符串视图。 */

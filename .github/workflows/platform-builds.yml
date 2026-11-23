@@ -1,0 +1,144 @@
+name: Platform builds
+
+on:
+  push:
+    branches: [main, codex/macos-android-ci]
+    paths: ['h1-mission-pc/**', 'h1-sdl-runtime/**', 'platforms/**', 'assets/**', '.github/workflows/platform-builds.yml']
+  pull_request:
+    paths: ['h1-mission-pc/**', 'h1-sdl-runtime/**', 'platforms/**', 'assets/**', '.github/workflows/platform-builds.yml']
+  workflow_dispatch:
+    inputs:
+      quality:
+        description: 'Optional shared data artifact (2k includes accepted HD and RIFE masters)'
+        type: choice
+        options: [original, 2k]
+        default: original
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-armv7:
+    name: Android ARMv7 APK (32-bit devices)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            h1-mission-pc
+            h1-sdl-runtime
+            platforms/android
+            third_party
+            assets/mission
+            assets/fonts
+            assets/mission-ui
+      - uses: actions/checkout@v6
+        with:
+          repository: libsdl-org/SDL
+          ref: release-2.32.10
+          path: .platform-deps/SDL
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - name: Install pinned Android tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Rebuild bootstrap game data
+        run: |
+          python -m pip install -r requirements-assets.txt
+          python h1-mission-pc/tools/prepare_ci_data.py --quality original --out build/ci-data-original
+      - name: Build installable debug APK
+        working-directory: platforms/android
+        run: >-
+          gradle --no-daemon :app:assembleDebug :app:lintDebug
+          -PsdlSource=${{ github.workspace }}/.platform-deps/SDL
+          -PgameDataDirectory=${{ github.workspace }}/build/ci-data-original
+          -PdataRevision=${{ github.sha }}
+      - name: Verify actual APK libraries and bootstrap payload
+        run: |
+          python h1-mission-pc/tools/verify_android_apk.py platforms/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: H1-Mission-Android-ARMv7-debug
+          path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: android-build-diagnostics
+          path: |
+            platforms/android/app/build/reports/
+            platforms/android/app/.cxx/**/build_command.txt
+          retention-days: 7
+
+  macos-host:
+    name: macOS SDL host checks (${{ matrix.runner }}, game ABI pending)
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            h1-sdl-runtime
+            h1-mission-pc/native/platform
+            h1-mission-pc/tests
+            assets/fonts
+      - uses: actions/checkout@v6
+        with:
+          repository: libsdl-org/SDL
+          ref: release-2.32.10
+          path: .platform-deps/SDL
+      - name: Build pinned SDL
+        run: |
+          cmake -S .platform-deps/SDL -B build/sdl -DCMAKE_BUILD_TYPE=Release -DSDL_TEST=OFF -DSDL_SHARED=OFF -DSDL_STATIC=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/sdl-prefix"
+          cmake --build build/sdl --parallel 3
+          cmake --install build/sdl
+      - name: Build and test native SDL host
+        run: |
+          cmake -S h1-sdl-runtime -B build/host -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/sdl-prefix"
+          cmake --build build/host --parallel 3
+          ctest --test-dir build/host --output-on-failure
+      - name: Test portable Chinese encoding on 64-bit macOS
+        run: |
+          mkdir -p build/text/data/fonts
+          cp assets/fonts/gbk-unicode.bin build/text/data/fonts/
+          clang -std=c11 -Wall -Wextra -Werror -Ih1-mission-pc/native h1-mission-pc/native/platform/text_encoding.c h1-mission-pc/tests/native_text_encoding.c -o build/text/probe
+          (cd build/text && ./probe)
+      - name: Report game ABI limitation
+        run: |
+          echo '### macOS status' >> "$GITHUB_STEP_SUMMARY"
+          echo 'SDL host and Chinese codecs are tested natively on this architecture. The complete game still requires a 32-bit data ABI; no playable macOS app is produced by this job.' >> "$GITHUB_STEP_SUMMARY"
+
+  full-2k-data:
+    name: Portable full 2K runtime data
+    if: github.event_name == 'workflow_dispatch' && inputs.quality == '2k'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - name: Repack accepted HD, world ground and all RIFE animations
+        run: |
+          python -m pip install -r requirements-assets.txt
+          python h1-mission-pc/tools/prepare_ci_data.py --quality 2k --out build/ci-data-2k
+      - uses: actions/upload-artifact@v6
+        with:
+          name: H1-Mission-2K-runtime-data
+          path: build/ci-data-2k/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7

@@ -1,0 +1,47 @@
+plugins { id 'com.android.application' }
+
+def sdlSource = providers.gradleProperty('sdlSource').getOrElse('../../.platform-deps/SDL')
+def sdlDirectory = rootProject.file(sdlSource).canonicalFile
+def dataDirectory = file(providers.gradleProperty('gameDataDirectory').getOrElse('../../../build/ci-data-original'))
+def dataRevision = providers.gradleProperty('dataRevision').getOrElse('local')
+if (!(dataRevision ==~ /[A-Za-z0-9._-]+/)) throw new GradleException('Invalid data revision')
+
+android {
+    namespace 'org.bbkh1.mission'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+    defaultConfig {
+        applicationId 'org.bbkh1.mission'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+        // The recovered game ABI is 32-bit. Do not advertise arm64 until it is migrated.
+        ndk { abiFilters 'armeabi-v7a' }
+        buildConfigField 'String', 'DATA_REVISION', '"' + dataRevision + '"'
+        externalNativeBuild {
+            cmake {
+                arguments '-DSDL_SOURCE_DIR=' + sdlDirectory.path, '-DBUILD_TESTING=OFF',
+                          '-DANDROID_STL=c++_static', '-DCMAKE_BUILD_TYPE=Release'
+                targets 'h1_mission', 'SDL2'
+            }
+        }
+    }
+    buildFeatures { buildConfig true }
+    externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.22.1' } }
+    sourceSets.main.java.srcDir new File(sdlDirectory, 'android-project/app/src/main/java')
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('bootstrap-assets')
+    androidResources { noCompress 'zip' }
+    buildTypes { debug { debuggable true }; release { minifyEnabled false } }
+}
+
+def bootstrapData = tasks.register('bootstrapData', Zip) {
+    archiveFileName = 'base-data.zip'
+    destinationDirectory = layout.buildDirectory.dir('bootstrap-assets')
+    from(dataDirectory) { include 'data/**', 'mission-pc.ini'; exclude '**/*.lysav', '**/*.tmp' }
+    doFirst {
+        if (!new File(dataDirectory, 'data/DataLib.dat').isFile())
+            throw new GradleException('Prepare original game data before building the APK')
+    }
+}
+tasks.named('preBuild').configure { dependsOn bootstrapData }
