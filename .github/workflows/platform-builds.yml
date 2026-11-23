@@ -76,7 +76,9 @@ jobs:
         with:
           name: linux-native-evidence
           path: |
-            build/linux-acceptance/
+            build/linux-acceptance/*.json
+            build/linux-acceptance/*.png
+            build/linux-acceptance/*.log
             build/linux/Testing/Temporary/
             build/portable-core/*.log
           retention-days: 7
@@ -132,7 +134,7 @@ jobs:
           python h1-mission-pc/tools/verify_platform_game.py --video cocoa --bundle --executable "$app/Contents/MacOS/h1_mission" --data "$app/Contents/Resources" --out build/macos-bundle-acceptance
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
-          lipo -verify_arch ${{ matrix.arch }} "$app/Contents/MacOS/h1_mission"
+          lipo "$app/Contents/MacOS/h1_mission" -verify_arch ${{ matrix.arch }}
           otool -L "$app/Contents/MacOS/h1_mission" > build/macos-acceptance/libraries.txt
           if find "$app" -name '*.wasm' | grep -q .; then exit 1; fi
           ditto -c -k --sequesterRsrc --keepParent "$app" build/H1-Mission-macOS-${{ matrix.arch }}.zip
@@ -147,8 +149,10 @@ jobs:
         with:
           name: macos-${{ matrix.arch }}-evidence
           path: |
-            build/macos-acceptance/
-            build/macos-bundle-acceptance/
+            build/macos*-acceptance/*.json
+            build/macos*-acceptance/*.png
+            build/macos*-acceptance/*.log
+            build/macos-acceptance/libraries.txt
             build/macos/Testing/Temporary/
           retention-days: 7
   android:
