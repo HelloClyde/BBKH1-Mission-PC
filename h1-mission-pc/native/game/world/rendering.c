@@ -400,7 +400,7 @@ static uint32_t map_sync_viewport(void)
         map_world_to_tile(g_camera_x + map_view_left(&g_sdl_runtime),
                           g_camera_y + map_view_top(&g_sdl_runtime), &column, &row);
         int first_column = (short)column - 3, first_row = ((short)row & ~3) - 6;
-        memset(g_sdl_runtime.canvas_pixels[g_map_canvas], 0, display_canvas_bytes(&g_sdl_runtime));
+        sdl_canvas_clear(&g_sdl_runtime, g_map_canvas);
         map_draw_tile_region(first_column, first_row,
             first_column + (display_logical_width(&g_sdl_runtime) + 63) / 32 + 6,
             first_row + (display_logical_height(&g_sdl_runtime) + 31) / 8 + 12);

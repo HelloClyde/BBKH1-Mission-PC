@@ -14,42 +14,18 @@
 #include "game/ui/settings_layout.h"
 #include "game/ui/dialogs.h"
 #include "platform/map_view.h"
+#include "platform/settings_skin.h"
 
 /** 上移原显示页内容；原图空白背景以连续色调补齐，不拉伸字和按钮。 */
 static void display_settings_relayout(uint32_t canvas, uint32_t page_resource)
 {
     (*h1_gui->canvas_copy_region)(117, 47, 330, 160 - DISPLAY_SETTINGS_RISE,
                                  117, 47 + DISPLAY_SETTINGS_RISE, canvas, canvas);
-    /* Match the replacement strip's boundary colour, then fade that correction
-     * across the margin. Preserve its two-dimensional grain instead of
-     * stretching one pixel row into visible vertical streaks. */
-    SdlGameRuntime *runtime = &g_sdl_runtime;
-    int width = display_width(runtime), height = display_height(runtime);
-    int left = 117 * width / 480, right = 447 * width / 480;
-    int top = (207 - DISPLAY_SETTINGS_RISE) * height / 272, bottom = 207 * height / 272;
-    uint32_t *pixels = runtime->canvas_pixels[canvas];
-    int colour_delta[3] = {0};
-    for (int column = left; column < right; ++column)
-        for (int channel = 0; channel < 3; ++channel)
-            colour_delta[channel] += (pixels[(top - 1) * width + column] >> (channel * 8)) & 255;
+    int colour_delta[3];
+    sdl_settings_margin_sample(&g_sdl_runtime, canvas, colour_delta);
     image_draw(page_resource, 117, 207 - DISPLAY_SETTINGS_RISE, 330,
                DISPLAY_SETTINGS_RISE, 117, 150, canvas, 0);
-    for (int column = left; column < right; ++column)
-        for (int channel = 0; channel < 3; ++channel)
-            colour_delta[channel] -= (pixels[top * width + column] >> (channel * 8)) & 255;
-    for (int row = top; row < bottom; ++row) {
-        for (int column = left; column < right; ++column) {
-            uint32_t colour = pixels[row * width + column], corrected = 0;
-            for (int channel = 0; channel < 3; ++channel) {
-                int value = ((colour >> (channel * 8)) & 255) +
-                    colour_delta[channel] * (bottom - row) / ((right - left) * (bottom - top));
-                if (value < 0) value = 0;
-                if (value > 255) value = 255;
-                corrected |= (uint32_t)value << (channel * 8);
-            }
-            pixels[row * width + column] = corrected;
-        }
-    }
+    sdl_settings_margin_blend(&g_sdl_runtime, canvas, colour_delta);
 }
 
 /**

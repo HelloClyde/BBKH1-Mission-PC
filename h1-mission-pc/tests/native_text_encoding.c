@@ -1,3 +1,4 @@
+#undef NDEBUG
 #include "platform/text_encoding.h"
 #include <assert.h>
 #include <stdlib.h>

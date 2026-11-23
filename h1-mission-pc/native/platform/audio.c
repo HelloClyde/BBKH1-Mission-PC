@@ -64,6 +64,10 @@ void sdl_audio_shutdown(SdlGameRuntime *runtime)
     }
     for (unsigned channel = 0; channel < 8; ++channel)
         audio_discard_voices(&runtime->voices[channel]);
+    if (runtime->audio_initialized) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        runtime->audio_initialized = 0;
+    }
 }
 
 /** 将 H1 音频服务转换为 SDL 设备、音量和声道队列操作。返回是否识别该服务。 */
@@ -75,7 +79,8 @@ int sdl_audio_dispatch(SdlGameRuntime *runtime, unsigned offset, uint32_t *resul
     case 0x58: { /* audio_initialize(format_descriptor) */
         if (runtime->audio_device)
             return 1;
-        SDL_InitSubSystem(SDL_INIT_AUDIO);
+        if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) { *result = 0; return 1; }
+        runtime->audio_initialized = 1;
         SDL_AudioSpec requested = {0};
         requested.freq = (int)native_read_u32(runtime, arguments[0]);
         requested.format = AUDIO_S16SYS;

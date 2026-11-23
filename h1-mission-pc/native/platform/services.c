@@ -1,5 +1,6 @@
 #include "platform/runtime.h"
 #include "platform/textures.h"
+#include "platform/paths.h"
 #include "platform/text_encoding.h"
 #include <stdlib.h>
 #include <string.h>
@@ -53,7 +54,7 @@ static uint32_t data_file_open(SdlGameRuntime *runtime, uint32_t path_address,
     for (const char *cursor = original_path; *cursor; cursor++)
         if (*cursor == '/' || *cursor == '\\')
             basename = cursor + 1;
-    snprintf(path, sizeof(path), "data/%s", basename);
+    if (!paths_game_file(runtime, basename, path, sizeof(path))) return 0;
     for (unsigned file_slot = 1; file_slot < 64; file_slot++)
         if (!runtime->open_files[file_slot]) {
             runtime->open_files[file_slot] = fopen(path, native_string(runtime, mode_address));
@@ -92,14 +93,14 @@ void sdl_pump_events(SdlGameRuntime *runtime)
                 SDL_Event focus_event;
                 SDL_zero(focus_event);
                 focus_event.type = SDL_WINDOWEVENT;
-                focus_event.window.windowID = SDL_GetWindowID(SDL_GetWindowFromID(1));
+                focus_event.window.windowID = SDL_GetWindowID(SDL_GetWindowFromID(h1_pc_window_id(runtime->host)));
                 focus_event.window.event = SDL_WINDOWEVENT_FOCUS_GAINED;
                 SDL_PushEvent(&focus_event);
             }
             SDL_Event key_event;
             SDL_zero(key_event);
             key_event.type = runtime->input_pressed ? SDL_KEYDOWN : SDL_KEYUP;
-            key_event.key.windowID = SDL_GetWindowID(SDL_GetWindowFromID(1));
+            key_event.key.windowID = SDL_GetWindowID(SDL_GetWindowFromID(h1_pc_window_id(runtime->host)));
             key_event.key.keysym.scancode = (SDL_Scancode)runtime->input_scancode;
             SDL_PushEvent(&key_event);
             fprintf(runtime->trace_log, "INPUT %u %u %u\n", elapsed_ms, runtime->input_scancode,
@@ -116,7 +117,7 @@ void sdl_pump_events(SdlGameRuntime *runtime)
                 runtime->quit_requested=1;
                 break;
             }
-            SDL_Window *window=SDL_GetWindowFromID(1);
+            SDL_Window *window=SDL_GetWindowFromID(h1_pc_window_id(runtime->host));
             SDL_Renderer *renderer=SDL_GetRenderer(window);
             SDL_Event pointer;SDL_zero(pointer);
             int down=(runtime->input_pressed & 0x40000000u)!=0;
@@ -206,7 +207,7 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             buttons[1].text = "No";
         }
         SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION,
-                                  SDL_GetWindowFromID(1),
+                                  SDL_GetWindowFromID(h1_pc_window_id(runtime->host)),
                                   title,
                                   message,
                                   kind ? 2 : 1,
@@ -301,7 +302,7 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             if (*s == '/' || *s == '\\')
                 name = s + 1;
         char path[512];
-        snprintf(path, sizeof(path), "data/%s", name);
+        if (!paths_game_file(runtime, name, path, sizeof(path))) return UINT32_MAX;
         return_value = (uint32_t)remove(path);
     } else if (table == 0 && offset == 0x938) {
         return_value =

@@ -1,12 +1,19 @@
 #include "platform/runtime.h"
 #include <stdlib.h>
+#ifdef H1_PORTABLE_NATIVE
+#include "portable/core.h"
+#endif
 
 /** 将原数据格式中的 32 位地址转换为本进程指针；不执行地址指向的数据。 */
 uint8_t *native_pointer(SdlGameRuntime *runtime, uint32_t address, uint32_t byte_count)
 {
     (void)runtime;
+#ifdef H1_PORTABLE_NATIVE
+    return portable_core_pointer(address, byte_count);
+#else
     (void)byte_count;
     return (uint8_t *)(uintptr_t)address;
+#endif
 }
 
 /** 读取原数据格式中的一个字节。 */
@@ -55,14 +62,22 @@ void native_write_u32(SdlGameRuntime *runtime, uint32_t address, uint32_t value)
 uint32_t native_allocate(SdlGameRuntime *runtime, uint32_t byte_count)
 {
     (void)runtime;
+#ifdef H1_PORTABLE_NATIVE
+    return portable_core_allocate(byte_count);
+#else
     return (uint32_t)(uintptr_t)malloc(byte_count);
+#endif
 }
 
 /** 释放原生堆内存；空地址遵循 free 的约定。 */
 void native_release(SdlGameRuntime *runtime, uint32_t allocation)
 {
     (void)runtime;
+#ifdef H1_PORTABLE_NATIVE
+    portable_core_release(allocation);
+#else
     free((void *)(uintptr_t)allocation);
+#endif
 }
 
 /** 记录不可继续的宿主接口错误并返回应用清理入口。 */

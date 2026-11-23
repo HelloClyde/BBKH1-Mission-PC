@@ -13,6 +13,7 @@ typedef struct SdlGameRuntime {
     DisplaySettings display;
     FrameProfile profile;
     char display_config_path[512];
+    char save_directory[512];
     int world_projection;
     int rendered_map_view_percent;
     struct TextureState *textures;
@@ -26,6 +27,7 @@ typedef struct SdlGameRuntime {
     int gpu_building, gpu_overlay, render_only, world_polling, presenting_world;
     uint64_t next_render_counter;
     uint32_t *legacy_pixels;
+    uint32_t legacy_game_pixels, skin_descriptor_address;
     FILE *open_files[64];
     FILE *trace_log;
     uint32_t service_call_counts[5][1024];
@@ -43,6 +45,7 @@ typedef struct SdlGameRuntime {
     FILE *input_script;
     unsigned input_time_ms, input_pressed, input_scancode;
     uint32_t audio_device, volume_percent;
+    int audio_initialized;
     struct AudioVoice *voices[8];
     uint64_t mixed_pcm_samples, nonzero_pcm_samples;
     const uint32_t *service_arguments;
@@ -66,11 +69,15 @@ void native_write_u32(SdlGameRuntime *runtime, uint32_t address, uint32_t value)
 uint32_t native_allocate(SdlGameRuntime *runtime, uint32_t byte_count);
 void native_release(SdlGameRuntime *runtime, uint32_t allocation);
 uint32_t runtime_fail(SdlGameRuntime *runtime, uint32_t location, const char *reason);
+/** Report an original arithmetic trap through the application's cleanup boundary. */
+void native_trap(unsigned reason);
 
 /** 事件输入、图形呈现、文字输入及音频设备生命周期。 */
 void sdl_pump_events(SdlGameRuntime *runtime);
 int sdl_graphics_dispatch(SdlGameRuntime *runtime, unsigned offset, uint32_t *result);
 void sdl_present_frame(SdlGameRuntime *runtime);
+/** Clear an actual-size host canvas without exposing its native pointer to game data. */
+void sdl_canvas_clear(SdlGameRuntime *runtime, unsigned canvas);
 uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t destination,
                                uint32_t capacity);
 char *text_utf8_to_gbk(const char *input);

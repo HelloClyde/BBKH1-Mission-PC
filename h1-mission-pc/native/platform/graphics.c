@@ -117,6 +117,14 @@ void sdl_present_frame(SdlGameRuntime *runtime)
     sdl_profile_display(runtime);
 }
 
+/** Keep actual-resolution canvas storage private to the native SDL host. */
+void sdl_canvas_clear(SdlGameRuntime *runtime, unsigned canvas)
+{
+    if (canvas >= 64 || !runtime->canvas_pixels[canvas])
+        runtime_fail(runtime, 0, "invalid canvas to clear");
+    memset(runtime->canvas_pixels[canvas], 0, display_canvas_bytes(runtime));
+}
+
 /** 按 GBK 字节解析汉字与 ASCII，按前景色和背景色绘制字模。 */
 static void draw_gbk_text(SdlGameRuntime *runtime, int x, int y, uint32_t text_address,
                           int transparent)
@@ -192,7 +200,7 @@ uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t
              (char *)native_pointer(runtime, destination, capacity + 1));
     SDL_StartTextInput();
     SDL_Rect input_rectangle = {100, 125, 280, 28};
-    SDL_Renderer *input_renderer = SDL_GetRenderer(SDL_GetWindowFromID(1));
+    SDL_Renderer *input_renderer = SDL_GetRenderer(SDL_GetWindowFromID(h1_pc_window_id(runtime->host)));
     int input_right, input_bottom;
     SDL_RenderLogicalToWindow(input_renderer, display_x(runtime, 100), display_y(runtime, 125),
                               &input_rectangle.x, &input_rectangle.y);
@@ -210,7 +218,16 @@ uint32_t sdl_text_input_dialog(SdlGameRuntime *runtime, uint32_t title, uint32_t
         runtime->foreground_color = 0xffffff;
         runtime->background_color = 0x111111;
         draw_gbk_text(runtime, 95, 95, title, 1);
+#ifdef H1_PORTABLE_NATIVE
+        uint32_t input_address = native_allocate(runtime, (uint32_t)strlen(input_gbk) + 1);
+        if (!input_address) runtime_fail(runtime, 0, "text input buffer allocation");
+        memcpy(native_pointer(runtime, input_address, (uint32_t)strlen(input_gbk) + 1),
+               input_gbk, strlen(input_gbk) + 1);
+        draw_gbk_text(runtime, 100, 128, input_address, 1);
+        native_release(runtime, input_address);
+#else
         draw_gbk_text(runtime, 100, 128, (uint32_t)(uintptr_t)input_gbk, 1);
+#endif
         sdl_present_frame(runtime);
         sdl_pump_events(runtime);
         SDL_Event event;
@@ -271,12 +288,9 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
         *result = 0;
         for (unsigned canvas_slot = 1; canvas_slot < 64; canvas_slot++)
             if (!runtime->canvas_pixels[canvas_slot]) {
-                uint32_t allocation_address =
-                    native_allocate(runtime, display_canvas_bytes(runtime));
-                if (allocation_address) {
-                    runtime->canvas_pixels[canvas_slot] = (uint32_t *)native_pointer(
-                        runtime, allocation_address, display_canvas_bytes(runtime));
-                    memset(runtime->canvas_pixels[canvas_slot], 0, display_canvas_bytes(runtime));
+                uint32_t *pixels = calloc(1, display_canvas_bytes(runtime));
+                if (pixels) {
+                    runtime->canvas_pixels[canvas_slot] = pixels;
                     runtime->canvas_foreground[canvas_slot] =
                         runtime->canvas_background[canvas_slot] = 0;
                     runtime->canvas_fonts[canvas_slot] = 12;
@@ -287,7 +301,7 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
         return 1;
     case 0x89c:
         if (first_argument && first_argument < 64 && runtime->canvas_pixels[first_argument]) {
-            native_release(runtime, (uint32_t)(uintptr_t)runtime->canvas_pixels[first_argument]);
+            free(runtime->canvas_pixels[first_argument]);
             runtime->canvas_pixels[first_argument] = NULL;
         }
         return 1;
@@ -327,7 +341,16 @@ static int graphics_apply_service(SdlGameRuntime *runtime, unsigned offset, uint
             native_write_u16(runtime, first_argument + 6, 1920);
             native_write_u16(runtime, first_argument + 10, 32);
         }
+#ifdef H1_PORTABLE_NATIVE
+        if (!runtime->legacy_game_pixels)
+            runtime->legacy_game_pixels = native_allocate(runtime, H1_PC_WIDTH * H1_PC_HEIGHT * 4);
+        if (!runtime->legacy_game_pixels) runtime_fail(runtime, 0, "legacy pixel view allocation");
+        memcpy(native_pointer(runtime, runtime->legacy_game_pixels, H1_PC_WIDTH * H1_PC_HEIGHT * 4),
+               display_legacy_pixels(runtime), H1_PC_WIDTH * H1_PC_HEIGHT * 4);
+        *result = runtime->legacy_game_pixels;
+#else
         *result = (uint32_t)(uintptr_t)display_legacy_pixels(runtime);
+#endif
         return 1;
     case 0x8bc:
         fill_rectangle(runtime, 0, 0, 480, 272, 0xffffff);

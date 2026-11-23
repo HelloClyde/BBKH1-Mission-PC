@@ -1,7 +1,13 @@
 #include "runtime/float32.h"
 #include "runtime/float64.h"
 #include "compat/scalar_types.h"
+#ifdef H1_PORTABLE_NATIVE
+#include "portable/core.h"
+#include "platform/runtime.h"
+SdlGameRuntime g_sdl_runtime;
+#else
 #include <windows.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,12 +15,18 @@
 
 extern const uint8_t game_initial_data[];
 extern const uint32_t game_initial_data_size;
+#ifndef H1_PORTABLE_NATIVE
 void native_trap(unsigned reason) { fprintf(stderr,"Arithmetic trap %u\n",reason); exit(1); }
+#endif
 
 int main(void) {
+#ifdef H1_PORTABLE_NATIVE
+    if (!portable_core_initialize()) return 1;
+#else
     void *data=VirtualAlloc((void *)0x83c00000u,0xe0000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
     if(data!=(void *)0x83c00000u)return 1;
     memcpy((void *)0x83c6a2d0u,game_initial_data,game_initial_data_size);
+#endif
     const double inputs[]={0.0,-0.0,1.0,-2.0,0.25,3.5,1024.0,1e-20,1e20};
     uint (*f32[4])(uint,uint)={soft_f32_add,soft_f32_subtract,soft_f32_multiply,soft_f32_divide};
     ulonglong (*f64[4])(uint,uint,uint,uint)={soft_f64_add,soft_f64_subtract,soft_f64_multiply,soft_f64_divide};
@@ -34,5 +46,10 @@ int main(void) {
         checks+=2;
     }
     printf("PASS %u native float/double arithmetic cases, including both return words\n",checks);
-    VirtualFree(data,0,MEM_RELEASE);return 0;
+#ifdef H1_PORTABLE_NATIVE
+    portable_core_shutdown();
+#else
+    VirtualFree(data,0,MEM_RELEASE);
+#endif
+    return 0;
 }

@@ -11,6 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform/process.h"
+#include "platform/paths.h"
+#ifdef H1_PORTABLE_NATIVE
+#include "portable/core.h"
+#endif
 
 #define GAME_DATA_BASE 0x83c00000u
 #define GAME_DATA_BYTES 0xe0000u
@@ -23,6 +27,10 @@ extern const uint32_t game_initial_data_size;
 /** 保留原存档与资源需要的数据地址，载入常量并绑定命名的 C 接口表。 */
 static void *initialize_game_data(void)
 {
+#ifdef H1_PORTABLE_NATIVE
+    if (!portable_core_initialize()) return NULL;
+    return portable_core_pointer(GAME_DATA_BASE, GAME_DATA_BYTES);
+#else
     void *data_region = platform_reserve_data((void *)GAME_DATA_BASE, GAME_DATA_BYTES);
     if (!data_region) return NULL;
     memcpy((void *)GAME_INITIAL_DATA_BASE, game_initial_data, game_initial_data_size);
@@ -31,6 +39,18 @@ static void *initialize_game_data(void)
     loader_system_api = &native_sys;
     loader_resource_api = &native_resources;
     return data_region;
+#endif
+}
+
+/** Release the data ABI through its owner after all native host users have stopped. */
+static void release_game_data(void *data_region)
+{
+#ifdef H1_PORTABLE_NATIVE
+    (void)data_region;
+    portable_core_shutdown();
+#else
+    platform_release_data(data_region, GAME_DATA_BYTES);
+#endif
 }
 
 /** 导出完整实际分辨率画布，截图不经过原逻辑分辨率的中间缩图。 */
@@ -72,6 +92,8 @@ static void shutdown_runtime(SdlGameRuntime *runtime)
 /** 建立 SDL 宿主，直接调用 C 游戏入口，并在退出后集中释放资源。 */
 int main(int argc, char **argv)
 {
+    /* SDLActivity can invoke main again without unloading the native library. */
+    memset(&g_sdl_runtime, 0, sizeof(g_sdl_runtime));
     platform_process_initialize();
     const char *config_path = "mission-pc.ini";
     const char *data_root = NULL;
@@ -93,12 +115,9 @@ int main(int argc, char **argv)
             positional[positional_count++] = argv[argument];
     }
     SdlGameRuntime *runtime = &g_sdl_runtime;
-    if (data_root && !platform_process_data_root(data_root)) return 1;
-    if (!display_settings_load(&runtime->display, config_path, explicit_config))
+    if (!paths_initialize(runtime, data_root, config_path, explicit_config)) return 1;
+    if (!display_settings_load(&runtime->display, runtime->display_config_path, explicit_config))
         return 1;
-    if (strlen(config_path) >= sizeof(runtime->display_config_path))
-        return 1;
-    strcpy(runtime->display_config_path, config_path);
     void *data_region = initialize_game_data();
     if (!data_region)
         return 1;
@@ -107,24 +126,27 @@ int main(int argc, char **argv)
                                       runtime->display.window_height);
     if (!runtime->host) {
         fprintf(stderr, "%s\n", h1_pc_error());
-        platform_release_data(data_region, GAME_DATA_BYTES);
+        release_game_data(data_region);
         return 1;
     }
-    runtime->trace_log = fopen("native-trace.log", "w");
+    char trace_path[sizeof(runtime->save_directory) + 32];
+    snprintf(trace_path, sizeof(trace_path), "%s%s", runtime->save_directory,
+             runtime->save_directory[0] ? "/../native-trace.log" : "native-trace.log");
+    runtime->trace_log = fopen(trace_path, "w");
     sdl_profile_init(runtime);
     runtime->volume_percent = 99;
     runtime->active_pixels = runtime->canvas_pixels[0] = calloc(1, display_canvas_bytes(runtime));
     if (!runtime->active_pixels) {
         fprintf(stderr, "Unable to allocate configured render resolution\n");
         shutdown_runtime(runtime);
-        platform_release_data(data_region, GAME_DATA_BYTES);
+        release_game_data(data_region);
         return 1;
     }
     if (h1_pc_present_rgb(runtime->host, runtime->active_pixels, display_width(runtime),
                           display_height(runtime), runtime->display.linear_filter) < 0) {
         fprintf(stderr, "%s\n", h1_pc_error());
         shutdown_runtime(runtime);
-        platform_release_data(data_region, GAME_DATA_BYTES);
+        release_game_data(data_region);
         return 1;
     }
     for (unsigned canvas = 0; canvas < 64; ++canvas)
@@ -136,16 +158,17 @@ int main(int argc, char **argv)
         if (!runtime->input_script) {
             perror(positional[2]);
             shutdown_runtime(runtime);
-            platform_release_data(data_region, GAME_DATA_BYTES);
+            release_game_data(data_region);
             return 1;
         }
     }
     if (!setjmp(runtime->exit_point))
         game_entry();
 
+    const char *video_driver = SDL_GetCurrentVideoDriver(), *audio_driver = SDL_GetCurrentAudioDriver();
+    fprintf(stderr, "SDL video=%s audio=%s\n", video_driver ? video_driver : "none",
+            audio_driver ? audio_driver : "none");
     sdl_audio_shutdown(runtime);
-    fprintf(stderr, "SDL video=%s audio=%s\n", SDL_GetCurrentVideoDriver(),
-            SDL_GetCurrentAudioDriver());
     fprintf(stderr, "Display: window=%dx%d render=%dx%d logical=%dx%d\n",
             runtime->display.window_width, runtime->display.window_height, display_width(runtime),
             display_height(runtime), H1_PC_WIDTH, H1_PC_HEIGHT);
@@ -156,6 +179,6 @@ int main(int argc, char **argv)
     if (positional[1])
         write_frame_capture(runtime, positional[1]);
     shutdown_runtime(runtime);
-    platform_release_data(data_region, GAME_DATA_BYTES);
+    release_game_data(data_region);
     return runtime->runtime_failed ? 1 : 0;
 }

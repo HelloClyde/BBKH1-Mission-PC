@@ -12,6 +12,8 @@ typedef struct H1Pc H1Pc;
 struct SDL_Renderer;
 /* 提供同一窗口的 SDL 绘制器，供原生高清合成使用；所有调用限主线程。 */
 struct SDL_Renderer *h1_pc_renderer(H1Pc *pc);
+/* Return the live window ID, including when an Android activity reopens in one process. */
+uint32_t h1_pc_window_id(const H1Pc *pc);
 typedef struct SDL_RWops H1PcFile;
 union SDL_Event;
 

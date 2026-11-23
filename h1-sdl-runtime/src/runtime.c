@@ -80,6 +80,12 @@ void h1_pc_close(H1Pc *pc)
     SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_TIMER);
 }
 
+/* 每次窗口重建后查询当前 ID，避免把输入发给已经关闭的窗口。 */
+uint32_t h1_pc_window_id(const H1Pc *pc)
+{
+    return pc && pc->window ? SDL_GetWindowID(pc->window) : 0;
+}
+
 /* 返回 SDL 保存在当前线程上的诊断消息。 */
 const char *h1_pc_error(void)
 {
