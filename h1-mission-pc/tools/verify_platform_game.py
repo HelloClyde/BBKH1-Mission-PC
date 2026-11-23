@@ -60,7 +60,9 @@ def verify(executable, data, output, bundle=False):
             report['save'] = dict(bytes=len(saved), camera=camera,
                                   sha256=hashlib.sha256(saved).hexdigest())
         if name == 'load':
-            restored = re.search(r'WORLD load camera=(\d+,\d+)', trace)[1]
+            # Slot previews also open/close the save; the final close follows
+            # the actual complete load, before gameplay advances again.
+            restored = re.findall(r'WORLD load camera=(\d+,\d+)', trace)[-1]
             assert restored == camera, (restored, camera)
             report['restored_camera'] = restored
         report['scenarios'].append(dict(name=name, nonzero_pcm_samples=pcm, camera=position))
