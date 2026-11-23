@@ -15,6 +15,7 @@
 #include "game/world/movement.h"
 #include "game/world/render_order.h"
 #include "game/world/rendering.h"
+#include "platform/runtime.h"
 
 static uint32_t savegame_write(uint32_t file_handle);
 static int savegame_read_header(uint32_t file_handle);
@@ -430,6 +431,7 @@ static int savegame_read_header(uint32_t file_handle)
         bytes_copy_forward((uint8_t *)&g_camera_y, allocation + 0x38, 2);
         bytes_copy_forward((uint8_t *)&g_previous_camera_x, allocation + 0x3a, 2);
         bytes_copy_forward((uint8_t *)&g_previous_camera_y, allocation + 0x3c, 2);
+        sdl_trace_save_restore(&g_sdl_runtime, g_camera_x, g_camera_y);
         bytes_copy_forward((uint8_t *)&g_world_rendering_state, allocation + 0x3e, 2);
         bytes_copy_forward((uint8_t *)&g_world_rendering_state_next, allocation + 0x40, 2);
         (*h1_gui->heap_release)((uint32_t)allocation);

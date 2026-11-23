@@ -14,7 +14,6 @@ typedef struct SdlGameRuntime {
     FrameProfile profile;
     char display_config_path[512];
     char save_directory[512];
-    unsigned char reading_save[64];
     int world_projection;
     int rendered_map_view_percent;
     struct TextureState *textures;
@@ -72,6 +71,8 @@ void native_release(SdlGameRuntime *runtime, uint32_t allocation);
 uint32_t runtime_fail(SdlGameRuntime *runtime, uint32_t location, const char *reason);
 /** Report an original arithmetic trap through the application's cleanup boundary. */
 void native_trap(unsigned reason);
+/** Record decoded save coordinates before map entry snaps the viewport to a tile. */
+void sdl_trace_save_restore(SdlGameRuntime *runtime, unsigned x, unsigned y);
 
 /** 事件输入、图形呈现、文字输入及音频设备生命周期。 */
 void sdl_pump_events(SdlGameRuntime *runtime);

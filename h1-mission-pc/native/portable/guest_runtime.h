@@ -28,4 +28,5 @@ uint32_t sdl_api_call(unsigned table, unsigned offset, const uint32_t *arguments
 void sdl_present_frame(SdlGameRuntime *runtime);
 void sdl_canvas_clear(SdlGameRuntime *runtime, unsigned canvas);
 void native_trap(unsigned reason);
+void sdl_trace_save_restore(SdlGameRuntime *runtime, unsigned x, unsigned y);
 #endif
