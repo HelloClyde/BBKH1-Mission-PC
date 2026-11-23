@@ -58,6 +58,10 @@ static uint32_t data_file_open(SdlGameRuntime *runtime, uint32_t path_address,
     for (unsigned file_slot = 1; file_slot < 64; file_slot++)
         if (!runtime->open_files[file_slot]) {
             runtime->open_files[file_slot] = fopen(path, native_string(runtime, mode_address));
+            size_t basename_length = strlen(basename);
+            runtime->reading_save[file_slot] = runtime->open_files[file_slot] &&
+                basename_length >= 6 && !SDL_strcasecmp(basename + basename_length - 6, ".lysav") &&
+                native_string(runtime, mode_address)[0] == 'r';
             if (runtime->trace_log) {
                 fprintf(runtime->trace_log, "FILE %s %s -> %u\n", path,
                         native_string(runtime, mode_address),
@@ -324,8 +328,15 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             return_value = 0xffffffffu;
     } else if (table == 0 && offset == 0x924) {
         if (first_argument < 64 && runtime->open_files[first_argument]) {
+            /* Capture the restored data before world rendering resumes movement. */
+            if (runtime->reading_save[first_argument] && runtime->trace_log) {
+                fprintf(runtime->trace_log, "WORLD load camera=%u,%u\n",
+                        native_read_u16(runtime, 0x83c7941c), native_read_u16(runtime, 0x83c7946a));
+                fflush(runtime->trace_log);
+            }
             return_value = fclose(runtime->open_files[first_argument]);
             runtime->open_files[first_argument] = NULL;
+            runtime->reading_save[first_argument] = 0;
         }
     } else if (table == 0 && offset == 0x948) {
         return_value = first_argument < 64 && runtime->open_files[first_argument]

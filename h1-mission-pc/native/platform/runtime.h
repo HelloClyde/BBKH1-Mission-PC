@@ -14,6 +14,7 @@ typedef struct SdlGameRuntime {
     FrameProfile profile;
     char display_config_path[512];
     char save_directory[512];
+    unsigned char reading_save[64];
     int world_projection;
     int rendered_map_view_percent;
     struct TextureState *textures;
