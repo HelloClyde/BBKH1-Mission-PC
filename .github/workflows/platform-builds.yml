@@ -120,7 +120,7 @@ jobs:
       - name: Unit and actual gameplay checks
         run: |
           ctest --test-dir build/macos --output-on-failure
-          python h1-mission-pc/tools/verify_platform_game.py --executable build/macos/native/h1_mission.app/Contents/MacOS/h1_mission --data build/ci-data-original --out build/macos-acceptance
+          python h1-mission-pc/tools/verify_platform_game.py --video cocoa --executable build/macos/native/h1_mission.app/Contents/MacOS/h1_mission --data build/ci-data-original --out build/macos-acceptance
       - name: Package self-contained app and test read-only resources
         run: |
           app=build/macos/native/h1_mission.app
@@ -129,7 +129,7 @@ jobs:
           cp -R third_party/licenses "$app/Contents/Resources/licenses"
           cp DATA_NOTICE.md "$app/Contents/Resources/"
           chmod -R a-w "$app/Contents/Resources"
-          python h1-mission-pc/tools/verify_platform_game.py --bundle --executable "$app/Contents/MacOS/h1_mission" --data "$app/Contents/Resources" --out build/macos-bundle-acceptance
+          python h1-mission-pc/tools/verify_platform_game.py --video cocoa --bundle --executable "$app/Contents/MacOS/h1_mission" --data "$app/Contents/Resources" --out build/macos-bundle-acceptance
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           lipo -verify_arch ${{ matrix.arch }} "$app/Contents/MacOS/h1_mission"

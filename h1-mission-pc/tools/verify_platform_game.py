@@ -12,7 +12,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def verify(executable, data, output, bundle=False):
+def verify(executable, data, output, bundle=False, video='dummy'):
     """Use real SDL key scripts and never touch an existing player's test directory."""
     executable, data, output = executable.resolve(), data.resolve(), output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -25,9 +25,9 @@ def verify(executable, data, output, bundle=False):
         game_root = output / 'game'
         shutil.copytree(data, game_root)
         save_root = game_root / 'data'
-    env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
+    env = dict(os.environ, SDL_VIDEODRIVER=video, SDL_AUDIODRIVER='dummy')
     report = dict(executable_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
-                  bundle_paths=bundle, scenarios=[])
+                  bundle_paths=bundle, video_driver=video, scenarios=[])
     camera = None
     for name, duration, script in [('title', 600, None), ('character', 1000, 'new-game'),
                                    ('save', 7400, 'save'), ('load', 2800, 'load'),
@@ -80,5 +80,6 @@ if __name__ == '__main__':
     parser.add_argument('--data', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--bundle', action='store_true')
+    parser.add_argument('--video', default='dummy', help='Use cocoa for actual Mac windows in CI')
     args = parser.parse_args()
-    verify(args.executable, args.data, args.out, args.bundle)
+    verify(args.executable, args.data, args.out, args.bundle, args.video)
