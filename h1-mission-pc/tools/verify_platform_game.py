@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 from PIL import Image
 
@@ -52,7 +53,9 @@ def verify(executable, data, output, bundle=False):
         if name == 'save':
             saved = (save_root / 'lyxz1.lysav').read_bytes()
             assert saved[:11] == b'VERSION-2.0' and len(saved) == 16798
-            camera = position
+            # Saving returns to the title, which clears the live camera. Read the
+            # original two uint16 fields from the actual VERSION-2.0 save record.
+            camera = ','.join(map(str, struct.unpack_from('<HH', saved, 16 + 0x7d8 * 5 + 0x36)))
             report['save'] = dict(bytes=len(saved), camera=camera,
                                   sha256=hashlib.sha256(saved).hexdigest())
         if name == 'load':
