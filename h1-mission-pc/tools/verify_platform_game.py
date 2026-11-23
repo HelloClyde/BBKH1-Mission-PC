@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import struct
 import subprocess
 from PIL import Image
 
@@ -42,6 +41,8 @@ def verify(executable, data, output, bundle=False):
         run = subprocess.run(command, cwd=output, env=env, capture_output=True, timeout=60)
         log = (run.stdout + run.stderr).decode('utf-8', errors='replace')
         (output / (name + '.log')).write_text(log, encoding='utf-8')
+        trace = ((preferences if bundle else game_root) / 'native-trace.log').read_text(encoding='utf-8')
+        (output / (name + '-trace.log')).write_text(trace, encoding='utf-8')
         assert run.returncode == 0 and 'failed=0' in log, log
         pcm = int(re.search(r'nonzero=(\d+)', log)[1])
         assert pcm > 0, log
@@ -53,9 +54,9 @@ def verify(executable, data, output, bundle=False):
         if name == 'save':
             saved = (save_root / 'lyxz1.lysav').read_bytes()
             assert saved[:11] == b'VERSION-2.0' and len(saved) == 16798
-            # Saving returns to the title, which clears the live camera. Read the
-            # original two uint16 fields from the actual VERSION-2.0 save record.
-            camera = ','.join(map(str, struct.unpack_from('<HH', saved, 16 + 0x7d8 * 5 + 0x36)))
+            # Saving returns to title and clears the camera; the native file
+            # service records its live value before writing the encoded save.
+            camera = re.search(r'WORLD save camera=(\d+,\d+)', trace)[1]
             report['save'] = dict(bytes=len(saved), camera=camera,
                                   sha256=hashlib.sha256(saved).hexdigest())
         if name == 'load':

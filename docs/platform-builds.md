@@ -1,39 +1,86 @@
-# 平台构建
+# macOS 与 Android 原生构建
 
-`Platform builds` 工作流对主干、平台适配分支和 PR 执行检查，也支持手动运行。编译使用固定 SDL 2.32.10；模型、ComfyUI 和 Windows 本地绝对路径不属于构建依赖。
+`Platform builds` 在主干、平台适配分支和 PR 上编译完整游戏，手动运行也可生成独立 2K 数据。Mac 与 Android 使用固定 SDL 2.32.10；普通构建不需要模型、ComfyUI 或原始固件。
 
-## 当前范围
+## 产物
 
-| 项目 | 构建范围 | 产物／限制 |
-| --- | --- | --- |
-| Windows x86 | 既有原生构建和本地回归 | 仍使用原游戏 32 位数据 ABI |
-| Android ARMv7 | 完整原生 C 游戏、SDL Java 入口、原版资源准备 | 可侧载的开发 APK；只适用于支持 32 位 ARM 应用的设备 |
-| macOS Apple Silicon／Intel | SDL 平台和便携 GBK 编码检查 | 当前不输出完整游戏 App，游戏 64 位数据 ABI 仍需移植 |
-| 2K 资源 | 手动选择 `quality=2k`，从接受的 PNG 普通回包 | 独立 `H1-Mission-2K-runtime-data` artifact，包含高清纹理、连续地面和 RIFE 动作 |
+| Artifact | 内容 |
+| --- | --- |
+| `H1-Mission-macOS-arm64` | Apple Silicon 原生 `.app` ZIP，最低 macOS 11 |
+| `H1-Mission-macOS-x86_64` | Intel 原生 `.app` ZIP，最低 macOS 11 |
+| `H1-Mission-Android-ARM64-debug` | ARM64 和 x86_64 的通用 APK，Android 8／API 26 起 |
+| `H1-Mission-2K-runtime-data` | 手动运行时选择 `quality=2k`，包含已接受的高清纹理、连续地表和全部 RIFE 动作 |
 
-原生核心 `h1-mission-pc/native/CMakeLists.txt` 强制要求 32 位编译器。恢复的数据中包含紧邻的四字节指针字段，玩法代码也在四字节整数中传递堆／栈地址。删除尺寸检查或仅替换 Windows API 不构成 macOS／Android ARM64 支持；需要先分离数据地址与宿主指针并验证原档、动作和战斗行为。macOS 的 SDL 检查通过也不能称为完整游戏已经通过。
+在仓库 **Actions → Platform builds → 成功运行 → Artifacts** 下载。Mac 应用是临时签名，尚无 Apple Developer ID 公证；APK 使用开发签名，未发布商店。基础应用内置原版资源与字体，可以直接运行；多 GB 的 2K 数据独立提供，避免每次平台检查重新下载高清母版。Artifact 默认保留 7 天。
+
+## 64 位数据 ABI
+
+维护的游戏代码使用四字节数据地址，并在紧密排列的原记录和存档中保存这些值。直接把宿主指针改成八字节会破坏布局。本次将数据地址与 SDL 宿主指针分离：
+
+1. 构建时，固定 WASI SDK 34 将命名、分模块的游戏 C 按四字节 ABI 编译。
+2. 固定 WABT 1.0.42 将中间表示转换为 C；仅将原常量区的地址访问映射到明确的 backing 区，所有访问保持边界检查。没有扫描并猜测哪些整数是指针。
+3. Clang／NDK 将生成的 C 编译为本机 ARM64／x86_64 机器码，与原生 SDL 平台模块链接。35 个类型明确的服务适配器传递数据地址和数值，宿主窗口、文件、画布、音频句柄留在 64 位平台中。
+
+运行时不包含 `.wasm` 文件、JIT、字节码解释器或 MIPS 执行器。WABT 的小型 C 支持库仅提供内存、函数表和边界异常辅助。地址空间初始提交 32 MiB、上限 1 GiB，采用不搬动的映射；原始常量和 VERSION-2.0 存档格式保持兼容。原 Windows x86 的直接 C 后端继续保留。
+
+生成器：`h1-mission-pc/tools/build_portable_core.py`。CI 的 Linux 任务生成共享 C 产物，Mac 与 Android 只使用本平台编译器编译它；可查看 `core-build.json` 的源码指纹、工具构建日志和检查证据。构建工具的下载校验值固定在工作流中，许可证随产物保存。
+
+```sh
+python h1-mission-pc/tools/build_portable_core.py \
+  --wasi-sdk /absolute/path/to/wasi-sdk-34 \
+  --wabt /absolute/path/to/wabt-1.0.42 --out build/portable-core
+python -m pip install -r requirements-assets.txt
+python h1-mission-pc/tools/prepare_ci_data.py --quality original --out build/ci-data-original
+```
+
+## macOS
+
+Mac ZIP 解压后包含完整 `.app`，SDL 静态链接，不依赖本地 Homebrew。应用内的资源保持只读，首次启动将默认设置复制到：
+
+`~/Library/Application Support/BBKH1/Mission/`
+
+其中 `mission-pc.ini` 是显示配置，`data/` 中保存 `LyxzConfigInf.txt` 和 `lyxz*.lysav`。再次启动保留这些文件。终端的 `--data-root /absolute/path/to/runtime` 则使用指定的完整资源、配置和存档目录，便于加载原有 2K 运行目录。
+
+源码编译需先安装本机架构 SDL 2.32.10，并完成上述 C 核心生成：
+
+```sh
+cmake -S h1-mission-pc -B build/macos -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_PREFIX_PATH=/path/to/SDL-prefix \
+  -DH1_PORTABLE_CORE_DIR="$PWD/build/portable-core" -DH1_WABT_ROOT=/path/to/wabt-1.0.42 \
+  -DH1_TEST_DATA_DIR="$PWD/build/ci-data-original"
+cmake --build build/macos --parallel 3
+ctest --test-dir build/macos --output-on-failure
+```
+
+将准备的资源目录内容放入 `build/macos/native/h1_mission.app/Contents/Resources/`。完整打包、签名、只读资源测试步骤见工作流。
 
 ## Android
 
-工作流生成 `H1-Mission-Android-ARMv7-debug`。APK 包含原版游戏资源和必要字体，首次启动在应用自己的可写目录准备资源并显示等待文字，后续按构建版本复用。更新资源时保留 `mission-pc.ini`、`data/LyxzConfigInf.txt` 和玩家存档。当前使用开发签名，未接入正式发行密钥，不发布 Google Play。
-
-SDL 支持触摸映射鼠标和现有手柄输入；手柄映射沿用 [现有说明](controller.md)。APK 构建与 lint、ELF ABI／资源完整性检查不等同于安卓真机或全流程试玩通过。
-
-资源目录为应用外部私有目录的 `game/`，通常是 `/sdcard/Android/data/org.bbkh1.mission/files/game/`；外部私有目录不可用时使用应用内部目录。不申请全盘存储权限。运行时通过 `--data-root` 进入该目录，资源、配置和存档使用同一个根。
-
-手动编译需要 JDK 17、Gradle 8.11.1、Android SDK 35、NDK 27.2.12479018、CMake 3.22.1，以及 SDL `release-2.32.10` 源码。先运行：
+需要 JDK 17、Gradle 8.11.1、SDK 35、NDK 27.2.12479018、CMake 3.22.1 和 SDL `release-2.32.10` 源码。完成 C 核心和原版数据生成后：
 
 ```sh
-python -m pip install -r requirements-assets.txt
-python h1-mission-pc/tools/prepare_ci_data.py --quality original --out build/ci-data-original
 cd platforms/android
-gradle :app:assembleDebug -PsdlSource=/absolute/path/to/SDL -PgameDataDirectory=/absolute/path/to/ci-data-original -PdataRevision=local-1
+gradle :app:assembleDebug :app:lintDebug \
+  -PsdlSource=/absolute/path/to/SDL \
+  -PportableCore=/absolute/path/to/portable-core \
+  -PwabtRoot=/absolute/path/to/wabt-1.0.42 \
+  -PgameDataDirectory=/absolute/path/to/ci-data-original -PdataRevision=local-1
 ```
 
-2K 动画单独就有数 GB，完整高清资源不塞入基础 APK。手动运行工作流生成独立资源 artifact 后，停止游戏，将其 `data/` 内容放入上述 `game/data/`，按需修改现有 `mission-pc.ini` 的实际绘图分辨率和缓存；不要覆盖玩家存档或用户配置。尚未对安卓设备的 2K 显存／内存占用做实测，基础 APK 默认使用原版资源。
+首次启动在应用自己的目录异步解压并显示准备进度；按构建版本复用，更新时保留配置和存档。不申请全盘存储权限。目录通常是 `/sdcard/Android/data/org.bbkh1.mission/files/game/`，外部私有目录不可用时退回内部目录。触摸映射原鼠标操作，外接手柄沿用 [现有映射](controller.md)。
 
-## 依据
+开启 NDK 的 16 KB 页支持，并检查 APK 内两个架构的 ELF 类型、加载段对齐、实际游戏与 SDL 库、必要资源和不含玩家存档。SDL 2.32.10 的旧 USB 广播注册在构建时补上 Android 13 及以上需要的 receiver flags；lint 仅对有上游权限检查的 SDL 蓝牙／音频类作范围明确的兼容处理，应用代码检查保持开启。
 
-- [SDL2 Android 原生接入](https://wiki.libsdl.org/SDL2/README-android)
-- [Android Gradle Plugin 8.9 的 Gradle／JDK 兼容表](https://developer.android.com/build/releases/agp-8-9-0-release-notes)
-- [GitHub 托管 runner 的架构和标签](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)
+## 2K 数据
+
+高清母版已在主干。手动运行工作流选择 `quality=2k`，只普通回包，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。
+
+Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime`，使用数据包内的 2560×1440 配置。Android 停止游戏后，将高清数据合并到应用 `game/data/`，按需修改现有 `mission-pc.ini`；不要覆盖玩家配置或存档。Android 2K 内存占用和设备帧率仍需真机试玩。
+
+## 验证边界
+
+工作流包含 64 位数据区／堆增长／边界拒绝、612 项浮点算术、GBK 中文、SDL 输入与手柄、同进程两次完整启动，以及真实标题、创建角色、保存退出、重启读档、设置菜单和非静音 PCM 检查。Mac 分别在 Intel 与 Apple Silicon runner 上运行，并额外测试只读 App 资源与用户目录存档。Android 构建两个真实 64 位 ELF，运行 lint，再在 x86_64 Android 35 模拟器上安装、准备资源、截图、输入确认键和切回应用。
+
+这些自动检查不等同于 ARM64 安卓真机、完整剧情、全部战斗或全地图验收。Windows 64 位已额外验证既有存档、2560×1440 地图、175% 视野和实际 RIFE 资源加载；Windows 32 位 23 项回归通过。平台运行的截图、日志和 JSON 随对应 evidence artifact 保存。
+
+参考：[SDL2 App 资源路径](https://wiki.libsdl.org/SDL2/SDL_GetBasePath)、[Wasm2C 原生编译说明](https://github.com/WebAssembly/wabt/blob/1.0.42/wasm2c/README.md)、[SDL Android 接入](https://wiki.libsdl.org/SDL2/README-android)。

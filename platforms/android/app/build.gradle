@@ -25,6 +25,7 @@ android {
             cmake {
                 arguments '-DSDL_SOURCE_DIR=' + sdlDirectory.path, '-DBUILD_TESTING=OFF',
                           '-DANDROID_STL=c++_static', '-DCMAKE_BUILD_TYPE=Release',
+                          '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON',
                           '-DH1_PORTABLE_CORE_DIR=' + portableDirectory.path,
                           '-DH1_WABT_ROOT=' + wabtDirectory.path
                 targets 'h1_mission', 'SDL2'
@@ -61,6 +62,8 @@ def bootstrapData = tasks.register('bootstrapData', Zip) {
     archiveFileName = 'base-data.zip'
     destinationDirectory = layout.buildDirectory.dir('bootstrap-assets')
     from(dataDirectory) { include 'data/**', 'mission-pc.ini'; exclude '**/*.lysav', '**/*.tmp' }
+    from(rootProject.file('../../third_party/licenses')) { into 'licenses' }
+    from(rootProject.file('../../DATA_NOTICE.md'))
     doFirst {
         if (!new File(dataDirectory, 'data/DataLib.dat').isFile())
             throw new GradleException('Prepare original game data before building the APK')

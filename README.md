@@ -2,7 +2,7 @@
 
 H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用 C 函数**：没有 MIPS 指令执行器、寄存器数组、PC 调度循环，也不加载 `mission.bin`。此前保留 CPU 状态的静态翻译版移到了 `h1-mission-pc/legacy/`，默认不编译。
 
-当前使用 Windows 原生 32 位程序保存原游戏的 32 位数据结构，可在 Windows x64 上运行。游戏及数学运行库源码按玩法、界面、资源和脚本等职责划分为 59 个模块，维护的函数均使用职责名称并添加注释；SDL 平台另有独立模块。角色关键字段使用结构体，原数据布局兼容层仍保留。模块索引见 [源码结构](docs/source-layout.md)，来源和验证边界见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
+Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel 和 Android ARM64 的完整原生构建](docs/platform-builds.md)。64 位版在构建时将四字节游戏数据 ABI 转为有边界的内存地址，生成 C 再由目标平台编译器编译；运行时使用本机机器码与 SDL，不分发字节码或解释器，保持原存档布局。游戏及数学运行库源码按玩法、界面、资源和脚本等职责划分为 59 个模块，维护的函数均使用职责名称并添加注释；SDL 平台另有独立模块。模块索引见 [源码结构](docs/source-layout.md)，来源见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
 
 ## 快速开始
 
@@ -27,7 +27,7 @@ H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用
 - 手柄：左摇杆/十字键移动，A 确认，B 返回，Start 菜单；支持热插拔，完整映射见 [手柄操作](docs/controller.md)。
 - 游戏内选择“保存退出”；重启后选择“载入存档”。存档为 `data/lyxz*.lysav`。
 
-尚未发布线上安装包。源码构建需要一个支持 `-m32` 的 MinGW GCC、CMake 3.21+、Ninja、Python 3.10+ 和 **i686/32 位 SDL2** 开发包。已验证 w64devkit 的 GCC 多架构工具链和 SDL2 2.32.10。不要混用 64 位 SDL2 库。
+GitHub Actions 的 `Platform builds` 提供 Mac `.app` ZIP、Android 开发签名 APK，以及可选的完整 2K 数据包，下载和 64 位构建方法见 [平台说明](docs/platform-builds.md)。下面是既有 Windows x86 构建方法，需要支持 `-m32` 的 MinGW GCC、CMake 3.21+、Ninja、Python 3.10+ 和 **i686/32 位 SDL2** 开发包；不要与 64 位 SDL 库混用。
 
 ```powershell
 git clone https://github.com/HelloClyde/BBKH1-Mission-PC.git

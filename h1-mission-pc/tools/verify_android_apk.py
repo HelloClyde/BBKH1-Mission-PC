@@ -16,6 +16,14 @@ def verify(path):
                     raise ValueError(f'{name} is not the expected little-endian 64-bit ELF')
                 if len(elf) < 65536:
                     raise ValueError(f'{name} is unexpectedly small')
+                program_offset = struct.unpack_from('<Q', elf, 32)[0]
+                entry_size, entry_count = struct.unpack_from('<HH', elf, 54)
+                for index in range(entry_count):
+                    offset = program_offset + index * entry_size
+                    if struct.unpack_from('<I', elf, offset)[0] == 1:
+                        alignment = struct.unpack_from('<Q', elf, offset + 48)[0]
+                        if alignment < 16384:
+                            raise ValueError(f'{name} lacks 16 KB load segment alignment')
         if any(name.endswith('.wasm') for name in apk.namelist()):
             raise ValueError('Build-time bytecode must not ship in the native APK')
         with zipfile.ZipFile(io.BytesIO(apk.read('assets/base-data.zip'))) as data:
