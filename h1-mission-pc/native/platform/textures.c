@@ -1,3 +1,5 @@
+#include <errno.h>
+#include "platform/asset_file.h"
 #include "platform/textures.h"
 #include "platform/runtime.h"
 #include "platform/ui_digits.h"
@@ -123,12 +125,14 @@ static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resou
     }
     char path[320];
     texture_path(runtime, resource_id, path);
-    FILE *file = fopen(path, "rb");
-    if (!file)
+    AssetFile *file = asset_file_open(path, "rb");
+    if (!file) {
+        if (errno != ENOENT) runtime_fail(runtime, resource_id, "HD resource open");
         return NULL;
+    }
     TextureHeader *header = &resource->header;
     int valid =
-        fread(header, 1, sizeof(*header), file) == sizeof(*header) &&
+        asset_file_read(header, 1, sizeof(*header), file) == sizeof(*header) &&
         !memcmp(header->magic, "H1TX", 4) && header->version == 1 && header->logical_width &&
         header->logical_height && header->width && header->height && header->columns &&
         header->rows && header->columns <= 65535 && header->rows <= 65535 &&
@@ -136,11 +140,11 @@ static TextureResource *texture_resource(SdlGameRuntime *runtime, uint32_t resou
         (uint64_t)header->width * header->height * header->columns * header->rows <= 512000000u;
     uint64_t expected = sizeof(*header) + (uint64_t)header->width * header->height *
                                               header->columns * header->rows * 4;
-    if (valid && !fseek(file, 0, SEEK_END))
-        valid = (uint64_t)ftell(file) == expected;
+    if (valid && !asset_file_seek(file, 0, SEEK_END))
+        valid = (uint64_t)asset_file_tell(file) == expected;
     else
         valid = 0;
-    fclose(file);
+    asset_file_close(file);
     if (!valid) {
         runtime_fail(runtime, resource_id, "invalid or truncated HD texture");
         return NULL;
@@ -277,12 +281,12 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     } else {
         char path[320];
         texture_path(runtime, resource_id, path);
-        FILE *file = fopen(path, "rb");
+        AssetFile *file = asset_file_open(path, "rb");
         loaded = file &&
-                 !fseek(file, (long)(sizeof(*header) + (uint64_t)tile_index * bytes), SEEK_SET) &&
-                 fread(tile->pixels, 1, bytes, file) == bytes;
+                 !asset_file_seek(file, (int64_t)(sizeof(*header) + (uint64_t)tile_index * bytes), SEEK_SET) &&
+                 asset_file_read(tile->pixels, 1, bytes, file) == bytes;
         if (file)
-            fclose(file);
+            asset_file_close(file);
     }
     sdl_profile_section(runtime, PROFILE_TEXTURE_READ, profile_start);
     if (loaded && runtime->profile.output) runtime->profile.texture_bytes += bytes;

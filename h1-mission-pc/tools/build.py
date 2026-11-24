@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import json
+from mission_assets.compression import compress_generated_asset, RUNTIME_SUFFIXES
 
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser()
@@ -44,9 +45,17 @@ if a.data:
 else:
     asset_source=a.assets or ROOT.parent/'assets/mission'
     pack_command=[sys.executable,str(ROOT/'tools/asset_tool.py'),'pack',
-                  '--assets',str(asset_source),'--out',str(target)]
+                  '--assets',str(asset_source),'--out',str(target),'--compressed']
     if a.profile:pack_command+=['--profile',str(a.profile)]
     subprocess.run(pack_command,check=True)
+# CMake also stages UI/minimap resources; keep those generated copies compressed.
+for resource in target.rglob('*'):
+    if resource.is_file() and resource.suffix in RUNTIME_SUFFIXES:
+        with resource.open('rb') as stream:
+            compressed=stream.read(4)==b'H1CZ'
+        if not compressed:compress_generated_asset(resource)
+shutil.copytree(ROOT.parent/'third_party/licenses',a.build/'licenses',dirs_exist_ok=True)
+
 display_config=a.build/'mission-pc.ini'
 if not display_config.exists():
     if a.profile:

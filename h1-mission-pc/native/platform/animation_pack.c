@@ -1,3 +1,5 @@
+#include <errno.h>
+#include "platform/asset_file.h"
 #include "platform/animation_pack.h"
 #include "platform/runtime.h"
 #include <stdio.h>
@@ -24,12 +26,15 @@ struct AnimationPack {
 AnimationPack *animation_pack_open(SdlGameRuntime *runtime, const char *path,
     unsigned logical_width, unsigned logical_height, unsigned columns, unsigned rows)
 {
-    FILE *file = fopen(path, "rb");
-    if (!file) return NULL;
+    AssetFile *file = asset_file_open(path, "rb");
+    if (!file) {
+        if (errno != ENOENT) runtime_fail(runtime, 0, "animation resource open");
+        return NULL;
+    }
     AnimationPack *pack = calloc(1, sizeof(*pack));
-    if (!pack) { fclose(file); runtime_fail(runtime, 0, "animation directory allocation"); return NULL; }
+    if (!pack) { asset_file_close(file); runtime_fail(runtime, 0, "animation directory allocation"); return NULL; }
     AnimationHeader *header = &pack->header;
-    int valid = fread(header, 1, sizeof(*header), file) == sizeof(*header) &&
+    int valid = asset_file_read(header, 1, sizeof(*header), file) == sizeof(*header) &&
         !memcmp(header->magic, "H1AN", 4) && header->version == 1 &&
         header->logical_width == logical_width && header->logical_height == logical_height &&
         header->columns == columns && header->rows == rows &&
@@ -37,17 +42,17 @@ AnimationPack *animation_pack_open(SdlGameRuntime *runtime, const char *path,
         (uint64_t)header->width * header->height <= 16000000 &&
         header->multiplier >= 2 && header->multiplier <= 16 && header->edge_count <= 4096 &&
         header->frame_count == header->edge_count * (header->multiplier - 1);
-    long file_bytes = 0;
-    if (valid && !fseek(file, 0, SEEK_END)) file_bytes = ftell(file); else valid = 0;
+    int64_t file_bytes = 0;
+    if (valid && !asset_file_seek(file, 0, SEEK_END)) file_bytes = asset_file_tell(file); else valid = 0;
     uint64_t directory_end = sizeof(*header) + (uint64_t)header->edge_count * sizeof(AnimationEdge) +
         (uint64_t)header->frame_count * sizeof(AnimationFrame);
     if (file_bytes < 0 || directory_end > (uint64_t)file_bytes) valid = 0;
     if (valid) {
         pack->edges = calloc(header->edge_count + 1, sizeof(AnimationEdge));
         pack->frames = calloc(header->frame_count + 1, sizeof(AnimationFrame));
-        valid = pack->edges && pack->frames && !fseek(file, sizeof(*header), SEEK_SET) &&
-            fread(pack->edges, sizeof(AnimationEdge), header->edge_count, file) == header->edge_count &&
-            fread(pack->frames, sizeof(AnimationFrame), header->frame_count, file) == header->frame_count;
+        valid = pack->edges && pack->frames && !asset_file_seek(file, sizeof(*header), SEEK_SET) &&
+            asset_file_read(pack->edges, sizeof(AnimationEdge), header->edge_count, file) == header->edge_count &&
+            asset_file_read(pack->frames, sizeof(AnimationFrame), header->frame_count, file) == header->frame_count;
     }
     for (unsigned index = 0; valid && index < header->edge_count; ++index)
         valid = pack->edges[index].before < columns * rows && pack->edges[index].after < columns * rows;
@@ -56,7 +61,7 @@ AnimationPack *animation_pack_open(SdlGameRuntime *runtime, const char *path,
         valid = frame.offset >= directory_end && frame.bytes >= 4 &&
             (uint64_t)frame.offset + frame.bytes <= (uint64_t)file_bytes;
     }
-    fclose(file);
+    asset_file_close(file);
     if (!valid || strlen(path) >= sizeof(pack->path)) {
         animation_pack_close(pack);
         runtime_fail(runtime, 0, "invalid or truncated actor animation pack");
@@ -91,26 +96,26 @@ int animation_pack_decode(const AnimationPack *pack, unsigned frame, uint32_t *p
 {
     if (!pack || frame >= pack->header.frame_count) return 0;
     AnimationFrame entry = pack->frames[frame];
-    FILE *file = fopen(pack->path, "rb");
+    AssetFile *file = asset_file_open(pack->path, "rb");
     if (!file) return 0;
     unsigned consumed = 0, written = 0, count = pack->header.width * pack->header.height;
-    int valid = !fseek(file, entry.offset, SEEK_SET);
+    int valid = !asset_file_seek(file, entry.offset, SEEK_SET);
     while (valid && consumed < entry.bytes && written < count) {
         uint32_t command;
-        if (entry.bytes - consumed < 4 || fread(&command, 4, 1, file) != 1) { valid = 0; break; }
+        if (entry.bytes - consumed < 4 || asset_file_read(&command, 4, 1, file) != 1) { valid = 0; break; }
         consumed += 4;
         unsigned run = command & 0x7fffffff;
         if (!run || run > count - written) { valid = 0; break; }
         if (command & 0x80000000) memset(pixels + written, 0, (size_t)run * 4);
         else {
-            if ((uint64_t)run * 4 > entry.bytes - consumed || fread(pixels + written, 4, run, file) != run) {
+            if ((uint64_t)run * 4 > entry.bytes - consumed || asset_file_read(pixels + written, 4, run, file) != run) {
                 valid = 0; break;
             }
             consumed += run * 4;
         }
         written += run;
     }
-    fclose(file);
+    asset_file_close(file);
     return valid && consumed == entry.bytes && written == count;
 }
 

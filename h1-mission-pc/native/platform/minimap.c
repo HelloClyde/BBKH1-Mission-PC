@@ -1,3 +1,4 @@
+#include "platform/asset_file.h"
 #include "platform/minimap.h"
 #include "platform/runtime.h"
 #include "platform/map_view.h"
@@ -35,20 +36,20 @@ static void minimap_load_frame(MinimapState *state)
 {
     if(state->frame_checked)return;
     state->frame_checked=1;
-    FILE *stream=fopen("data/ui/minimap-frame.h1tx","rb");
+    AssetFile *stream=asset_file_open("data/ui/minimap-frame.h1tx","rb");
     if(!stream)return;
     uint32_t header[8];
-    int valid=fread(header,4,8,stream)==8 && !memcmp(header,"H1TX",4) && header[1]==1 &&
+    int valid=asset_file_read(header,4,8,stream)==8 && !memcmp(header,"H1TX",4) && header[1]==1 &&
         header[2]==PANEL_WIDTH && header[3]==PANEL_HEIGHT && header[4]>0 && header[4]<=1024 &&
         header[5]>0 && header[5]<=1024 && header[6]==1 && header[7]==1;
     if(valid) {
         size_t bytes=(size_t)header[4]*header[5]*4;
         uint32_t *pixels=malloc(bytes);
-        if(pixels && fread(pixels,1,bytes,stream)==bytes && fgetc(stream)==EOF) {
+        if(pixels && asset_file_read(pixels,1,bytes,stream)==bytes && asset_file_getc(stream)==EOF) {
             state->frame=pixels;state->frame_width=header[4];state->frame_height=header[5];
         } else free(pixels);
     }
-    fclose(stream);
+    asset_file_close(stream);
 }
 
 /** 仅接受与当前原地图完全绑定的缩略图，截断或旧布局安全回退。 */
@@ -57,20 +58,20 @@ static int minimap_load_overview(SdlGameRuntime *runtime, MinimapState *state)
     char path[512];
     snprintf(path,sizeof(path),"%s/../minimaps/%05u.h1mm",runtime->display.texture_directory[0]?
         runtime->display.texture_directory:"data/textures",state->map_id);
-    FILE *stream=fopen(path,"rb");if(!stream)return 0;
+    AssetFile *stream=asset_file_open(path,"rb");if(!stream)return 0;
     uint32_t header[11];
-    int valid=fread(header,4,11,stream)==11 && !memcmp(header,"H1MM",4) && header[1]==1 &&
+    int valid=asset_file_read(header,4,11,stream)==11 && !memcmp(header,"H1MM",4) && header[1]==1 &&
         header[2]==state->map_id && header[3]==state->terrain_id && header[4]==state->columns &&
         header[5]==state->rows && header[6]==state->map_hash && header[7]==(unsigned)state->world_width &&
         header[8]==(unsigned)state->world_height && header[9]>0 && header[9]<=1024 && header[10]>0 && header[10]<=1024;
     if(valid) {
         size_t bytes=(size_t)header[9]*header[10]*4;
         uint32_t *pixels=malloc(bytes);
-        if(pixels && fread(pixels,1,bytes,stream)==bytes && fgetc(stream)==EOF) {
+        if(pixels && asset_file_read(pixels,1,bytes,stream)==bytes && asset_file_getc(stream)==EOF) {
             state->pixels=pixels;state->width=header[9];state->height=header[10];
         } else {free(pixels);valid=0;}
     }
-    fclose(stream);return valid;
+    asset_file_close(stream);return valid;
 }
 
 /** 无预制文件或剧情改图时，依照真实格子生成可通行/阻挡简图，不展示过期底图。 */

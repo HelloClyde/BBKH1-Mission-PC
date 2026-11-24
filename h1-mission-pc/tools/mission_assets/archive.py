@@ -225,7 +225,7 @@ def resource_payload(root, entry, resize_images=False, texture_writer=None):
     return editable.read_bytes()
 
 
-def pack(source_directory, destination, resize_images=False, profile_path=None, texture_sink=None):
+def pack(source_directory, destination, resize_images=False, profile_path=None, texture_sink=None, compressed=False):
     """Recalculate every size/offset and preserve existing saves in ordinary directory builds.
 
     A streaming texture_sink receives each closed temporary atlas and its resource ID;
@@ -266,15 +266,22 @@ def pack(source_directory, destination, resize_images=False, profile_path=None, 
     temporary_paths = []
     texture_imports = []
 
+    def finish_texture(entry, path, metadata):
+        """Compress a completed atlas before publication, keeping the editing inputs read-only."""
+        if compressed:
+            from .compression import compress_generated_asset
+            metadata['storage'] = compress_generated_asset(path)
+        texture_imports.append(dict(id=entry['id'], temporary=path, **metadata))
+        if texture_sink:
+            texture_sink(path, entry['id'])
+            path.unlink()
+
     def stage_texture(entry, image):
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as texture_file:
             path = Path(texture_file.name)
             temporary_paths.append(path)
             metadata = write_texture(texture_file, image, entry["image"])
-        texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
-        if texture_sink:
-            texture_sink(path, entry["id"])
-            path.unlink()
+        finish_texture(entry, path, metadata)
 
     def stage_profile(entry, resource):
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as texture_file:
@@ -286,10 +293,7 @@ def pack(source_directory, destination, resize_images=False, profile_path=None, 
                                                      original_atlas=original_atlas)
             else:
                 metadata = write_profile_texture(texture_file, resource, entry["image"], profile_root)
-        texture_imports.append(dict(id=entry["id"], temporary=path, **metadata))
-        if texture_sink:
-            texture_sink(path, entry["id"])
-            path.unlink()
+        finish_texture(entry, path, metadata)
 
     try:
         with tempfile.NamedTemporaryFile(dir=destination, delete=False) as data_file:
@@ -328,6 +332,9 @@ def pack(source_directory, destination, resize_images=False, profile_path=None, 
                       resized_images=resize_images)
         report["original_data_matches"] = report["data_sha256"] == manifest["archive"]["data_sha256"]
         report["original_index_matches"] = report["index_sha256"] == manifest["archive"]["index_sha256"]
+        report['texture_storage'] = dict(files=sum('storage' in t for t in texture_imports),
+            raw_bytes=sum(t.get('storage', {}).get('raw_bytes', 0) for t in texture_imports),
+            stored_bytes=sum(t.get('storage', {}).get('stored_bytes', 0) for t in texture_imports))
         os.replace(data_path, destination / "DataLib.dat")
         os.replace(index_path, destination / "DataLibIndex.dat")
         texture_directory.mkdir(exist_ok=True)

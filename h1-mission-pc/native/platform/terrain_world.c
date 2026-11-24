@@ -1,3 +1,4 @@
+#include "platform/asset_file.h"
 #include "platform/terrain_world.h"
 #include "platform/file_io.h"
 #include <math.h>
@@ -25,10 +26,10 @@ int terrain_world_select(TerrainWorld *world, const char *texture_directory, uin
     int length = snprintf(world->path, sizeof(world->path), "%s/../terrain/world-%05u.h1wg",
                           texture_directory, resource);
     if (length < 0 || length >= (int)sizeof(world->path)) return 0;
-    FILE *stream = fopen(world->path, "rb");
+    AssetFile *stream = asset_file_open(world->path, "rb");
     if (!stream) return 0;
     uint32_t header[11];
-    int valid = fread(header, 4, 11, stream) == 11 && !memcmp(header, "H1WG", 4) &&
+    int valid = asset_file_read(header, 4, 11, stream) == 11 && !memcmp(header, "H1WG", 4) &&
         header[1] == 1 && header[2] == resource && header[3] == hash &&
         header[4] == columns && header[5] == rows && header[6] >= 1 && header[6] <= 8 &&
         header[7] > 0 && header[7] <= 65536 && header[8] > 0 && header[8] <= 65536 &&
@@ -36,9 +37,9 @@ int terrain_world_select(TerrainWorld *world, const char *texture_directory, uin
         (uint64_t)(columns*32u+32u)*header[6] == header[7] &&
         (uint64_t)(rows*8u+32u)*header[6] == header[8];
     if (valid)
-        valid = !mission_file_seek(stream, 0, SEEK_END) &&
-            mission_file_tell(stream) == WORLD_HEADER_BYTES+(int64_t)header[7]*header[8]*4;
-    fclose(stream);
+        valid = !asset_file_seek(stream, 0, SEEK_END) &&
+            asset_file_tell(stream) == WORLD_HEADER_BYTES+(int64_t)header[7]*header[8]*4;
+    asset_file_close(stream);
     if (valid) {
         world->density = header[6]; world->width = header[7]; world->height = header[8];
         world->available = 1;
@@ -65,9 +66,9 @@ uint32_t *terrain_world_chunk(const TerrainWorld *world, int chunk_x, int chunk_
     int read_height = world_floor_ratio(sy+(int64_t)2*(height-1)*world->density,denominator)-top+2;
     uint32_t *source = calloc((size_t)read_width*read_height, 4);
     uint32_t *result = calloc((size_t)width*height, 4);
-    FILE *stream = fopen(world->path, "rb");
+    AssetFile *stream = asset_file_open(world->path, "rb");
     if (!source || !result || !stream) {
-        free(source); free(result); if (stream) fclose(stream); return NULL;
+        free(source); free(result); if (stream) asset_file_close(stream); return NULL;
     }
     int first = left < 0 ? -left : 0, last = read_width;
     if ((int64_t)left+last > world->width) last = (int)world->width-left;
@@ -75,12 +76,12 @@ uint32_t *terrain_world_chunk(const TerrainWorld *world, int chunk_x, int chunk_
         int y = top+row;
         if (y < 0 || y >= (int)world->height) continue;
         int64_t offset = WORLD_HEADER_BYTES+((int64_t)y*world->width+left+first)*4;
-        if (mission_file_seek(stream, offset, SEEK_SET) ||
-            fread(source+(size_t)row*read_width+first,4,last-first,stream) != (size_t)(last-first)) {
-            fclose(stream); free(source); free(result); return NULL;
+        if (asset_file_seek(stream, offset, SEEK_SET) ||
+            asset_file_read(source+(size_t)row*read_width+first,4,last-first,stream) != (size_t)(last-first)) {
+            asset_file_close(stream); free(source); free(result); return NULL;
         }
     }
-    fclose(stream); *complete = 1;
+    asset_file_close(stream); *complete = 1;
     for (int y = 0; y < height; ++y) {
         int64_t numerator_y = sy+(int64_t)2*y*world->density;
         int py = world_floor_ratio(numerator_y,denominator), iy = py-top;

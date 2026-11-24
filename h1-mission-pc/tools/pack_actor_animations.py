@@ -86,7 +86,7 @@ def pack_resource(root, output, layout, reviews):
     return packed
 
 
-def pack_profile(profile_path, output, selected=None, resource_sink=None):
+def pack_profile(profile_path, output, selected=None, resource_sink=None, compressed=False):
     """Rebuild accepted PNGs; an optional sink consumes each checksum-verified pack before deletion."""
     profile = json.loads(profile_path.read_text(encoding='utf-8')); output.mkdir(parents=True, exist_ok=True)
     resources = []
@@ -97,6 +97,12 @@ def pack_profile(profile_path, output, selected=None, resource_sink=None):
         result = write_pack(output, resource['layout'], resource['size'], resource['multiplier'],
                             [(profile_path.parent, edge) for edge in resource['edges']])
         result['rejected'] = resource.get('rejected', []); resources.append(result)
+        if compressed:
+            from mission_assets.compression import compress_generated_asset
+            packed_path = output / result['file']
+            result['storage'] = compress_generated_asset(packed_path)
+            result['bytes'] = packed_path.stat().st_size
+            result['sha256'] = hashlib.file_digest(packed_path.open('rb'), 'sha256').hexdigest()
         if resource_sink:
             packed_path = output / result['file']
             resource_sink(packed_path)

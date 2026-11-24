@@ -1,3 +1,4 @@
+#include "platform/asset_file.h"
 #include "platform/terrain.h"
 #include "platform/runtime.h"
 #include "platform/terrain_world.h"
@@ -136,25 +137,25 @@ static int terrain_load_atlas(SdlGameRuntime *r, TerrainState *s, unsigned id)
         return 0;
     char path[512];
     snprintf(path, sizeof(path), "%s/%05u.h1tx", r->display.texture_directory, id);
-    FILE *f = fopen(path, "rb");
+    AssetFile *f = asset_file_open(path, "rb");
     uint32_t h[8];
     if (!f)
         return 0;
-    int valid = fread(h, 4, 8, f) == 8 && !memcmp(h, "H1TX", 4) && h[1] == 1 && h[2] == 64 &&
+    int valid = asset_file_read(h, 4, 8, f) == 8 && !memcmp(h, "H1TX", 4) && h[1] == 1 && h[2] == 64 &&
                 h[3] == 32 && h[4] >= 64 && h[4] <= 1024 && h[5] >= 32 && h[5] <= 512 && h[6] > 0 &&
                 h[7] > 0 && (uint64_t)h[6] * h[7] <= 32768;
     uint64_t count = valid ? (uint64_t)h[4] * h[5] * h[6] * h[7] : 0;
     if (!valid || count > 64u * 1024u * 1024u) {
-        fclose(f);
+        asset_file_close(f);
         return 0;
     }
     uint32_t *pixels = malloc((size_t)count * 4);
-    if (!pixels || fread(pixels, 4, (size_t)count, f) != count || fgetc(f) != EOF) {
+    if (!pixels || asset_file_read(pixels, 4, (size_t)count, f) != count || asset_file_getc(f) != EOF) {
         free(pixels);
-        fclose(f);
+        asset_file_close(f);
         return 0;
     }
-    fclose(f);
+    asset_file_close(f);
     float *grass = calloc((size_t)h[6] * h[7], sizeof(float));
     if (!grass) {
         free(pixels);
@@ -634,23 +635,23 @@ static TerrainState *terrain_state(SdlGameRuntime *r)
     s->checked = 1;
     char path[512];
     snprintf(path, sizeof(path), "%s/../terrain/grass-detail.h1td", r->display.texture_directory);
-    FILE *f = fopen(path, "rb");
+    AssetFile *f = asset_file_open(path, "rb");
     uint32_t h[7];
     if (!f)
         return s;
-    int valid = fread(h, 4, 7, f) == 7 && !memcmp(h, "H1TD", 4) && h[1] == 1 && h[2] > 0 &&
+    int valid = asset_file_read(h, 4, 7, f) == 7 && !memcmp(h, "H1TD", 4) && h[1] == 1 && h[2] > 0 &&
                 h[2] <= 4096 && h[3] > 0 && h[3] <= 4096 && h[4] > 0 && h[5] > 0 && h[6] == 256 &&
                 (uint64_t)h[2] * h[3] <= 8388608;
     size_t count = valid ? (size_t)h[2] * h[3] : 0;
     if (valid)
         s->detail = malloc(count * 2);
-    if (!s->detail || fread(s->detail, 2, count, f) != count || fgetc(f) != EOF) {
+    if (!s->detail || asset_file_read(s->detail, 2, count, f) != count || asset_file_getc(f) != EOF) {
         free(s->detail);
         s->detail = NULL;
-        fclose(f);
+        asset_file_close(f);
         return s;
     }
-    fclose(f);
+    asset_file_close(f);
     s->material_width = h[2];
     s->material_height = h[3];
     s->logical_width = h[4];

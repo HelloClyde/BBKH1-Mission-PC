@@ -73,7 +73,7 @@ gradle :app:assembleDebug :app:lintDebug \
 
 ## 2K 数据
 
-高清母版已在主干。手动运行工作流选择 `quality=2k`，只普通回包，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。产物中的 `H1-Mission-2K-runtime-data.zip` 解压后是完整运行数据；解压占用约 38 GiB。CI 按图集逐项写入 ZIP，避免同时保留全部未压缩图集，旁边的 JSON 记录纹理、动画数量和包大小。普通目录回包方式仍可使用。
+高清母版已在主干。手动运行工作流选择 `quality=2k`，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。成品默认使用 H1CZ 分块 Zstd 无损压缩；同套 2K 数据的安装占用从约 37.7 GiB 降到 5.6 GiB，解压 ZIP 后仍保持压缩，游戏按需解码。CI 按图集压缩后逐项写入 ZIP，避免同时保留全部未压缩图集，旁边的 JSON 记录纹理、动画数量和包大小。普通目录回包也默认压缩；工具参数及兼容边界见 [运行资源压缩](runtime-compression.md)。
 
 Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime`，使用数据包内的 2560×1440 配置。Android 停止游戏后，将高清数据合并到应用 `game/data/`，按需修改现有 `mission-pc.ini`；不要覆盖玩家配置或存档。Android 2K 内存占用和设备帧率仍需真机试玩。
 
@@ -81,6 +81,6 @@ Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-run
 
 工作流包含 64 位数据区／堆增长／边界拒绝、612 项浮点算术、GBK 中文、SDL 输入与手柄、同进程两次完整启动，以及真实标题、创建角色、保存退出、重启读档、设置菜单和非静音 PCM 检查。Mac 分别在 Intel 与 Apple Silicon runner 上运行，并额外测试只读 App 资源与用户目录存档。Android 构建两个真实 64 位 ELF，运行 lint，再在 x86_64 Android 35 模拟器上安装、准备资源、截图、输入确认键和切回应用。
 
-这些自动检查不等同于 ARM64 安卓真机、完整剧情、全部战斗或全地图验收。Windows 64 位已额外验证既有存档、2560×1440 地图、175% 视野和实际 RIFE 资源加载；Windows 32 位 23 项回归通过。平台运行的截图、日志和 JSON 随对应 evidence artifact 保存。
+这些自动检查不等同于 ARM64 安卓真机、完整剧情、全部战斗或全地图验收。Windows 64 位已额外验证既有存档、2560×1440 地图、175% 视野和实际 RIFE 资源加载，压缩版同场景也已运行；Windows 32 位 24 项、64 位 7 项回归通过。平台运行的截图、日志和 JSON 随对应 evidence artifact 保存。
 
 参考：[SDL2 App 资源路径](https://wiki.libsdl.org/SDL2/SDL_GetBasePath)、[Wasm2C 原生编译说明](https://github.com/WebAssembly/wabt/blob/1.0.42/wasm2c/README.md)、[SDL Android 接入](https://wiki.libsdl.org/SDL2/README-android)。

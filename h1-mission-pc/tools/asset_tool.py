@@ -17,6 +17,7 @@ def main():
     build.add_argument("--assets", type=Path, required=True)
     build.add_argument("--out", type=Path, required=True)
     build.add_argument("--profile", type=Path, help="Completed ComfyUI/native-resolution per-frame profile")
+    build.add_argument("--compressed", action="store_true", help="Store HD atlases in seekable lossless runtime blocks")
     build.add_argument("--resize-images", action="store_true",
                        help="Explicitly downsample edited HD masters to original logical sizes")
     check = commands.add_parser("verify", help="Verify an unmodified byte-identical rebuild")
@@ -34,7 +35,7 @@ def main():
         if args.command == "unpack":
             report = archive.unpack(args.data, args.out)
         elif args.command == "pack":
-            report = archive.pack(args.assets, args.out, args.resize_images, args.profile)
+            report = archive.pack(args.assets, args.out, args.resize_images, args.profile, compressed=args.compressed)
         elif args.command == "verify":
             report = archive.verify(args.assets, args.data)
         else:
