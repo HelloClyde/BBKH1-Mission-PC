@@ -42,7 +42,7 @@ cd build
 ./h1_mission.exe
 ```
 
-恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。仓库保留完整素材母版，成品使用 [分块无损压缩资源](docs/runtime-compression.md)，安装后仍保持压缩，按需解码。
+恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。仓库保留完整素材母版，成品提供 [无损及 1 GB 压缩选项](docs/runtime-compression.md)，安装后仍保持压缩、按需解码。完整 2K 有损包为 993.6 MB，安装 999.8 MB；保留全部分辨率和动画帧，UI 与透明通道无损。
 
 界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
 
