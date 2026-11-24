@@ -1,0 +1,20 @@
+name: Upload checked installers to Release
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing draft version tag at this source commit'
+        type: string
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: release-installers-${{ inputs.release_tag }}
+  cancel-in-progress: false
+jobs:
+  installers:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/platform-common.yml
+    with:
+      release_tag: ${{ inputs.release_tag }}

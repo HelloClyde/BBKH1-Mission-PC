@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 from publish_runtime_release import stage_assets, publish
 from join_release_archive import join
+from upload_draft_assets import upload
 
 
 class ReleaseAssetTests(unittest.TestCase):
@@ -59,3 +60,24 @@ class ReleaseAssetTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'403'):
                 publish([], 'owner/repository','tag','commit','2k',Path('.'))
             self.assertEqual(command.call_count,1)
+
+    def test_installer_cannot_change_a_published_or_different_source_release(self):
+        for state in ({'isDraft':False,'targetCommitish':'correct'},
+                      {'isDraft':True,'targetCommitish':'different'}):
+            with patch('upload_draft_assets.subprocess.run',return_value=subprocess.CompletedProcess([],0,json.dumps(state),'')) as command:
+                with self.assertRaisesRegex(ValueError,'exact source commit'):
+                    upload('owner/repository','v0.1.0-beta.1','correct',[])
+                self.assertEqual(command.call_count,1)
+
+    def test_checked_installer_gets_a_checksum_sidecar(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);asset=root/'installer.apk';asset.write_bytes(b'checked installer')
+            state=subprocess.CompletedProcess([],0,'{"isDraft":true,"targetCommitish":"correct"}','')
+            with patch('upload_draft_assets.subprocess.run',return_value=state) as command:
+                upload('owner/repository','v0.1.0-beta.1','correct',[asset])
+                self.assertEqual(command.call_count,2)
+                self.assertIn(str(asset),command.call_args.args[0])
+                self.assertIn(str(asset)+'.sha256',command.call_args.args[0])
+            import hashlib
+            self.assertEqual((root/'installer.apk.sha256').read_text(),
+                             hashlib.sha256(asset.read_bytes()).hexdigest()+'  installer.apk\n')

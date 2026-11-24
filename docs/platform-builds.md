@@ -23,6 +23,8 @@ python join_release_archive.py download-manifest.json --out H1-Mission-2K-runtim
 
 Mac 应用是临时签名，尚无 Apple Developer ID 公证；APK 使用开发签名，未发布商店。基础应用内置原版资源与字体，可以直接运行；2K 数据独立提供，避免每次平台检查重新下载高清母版。
 
+正式提供下载时先建立指定源码提交的 Release 草稿，再手动运行 `Upload checked installers to Release` 并填写版本标签。该流程复用普通 CI 的完整 Linux、Mac 和 Android 检查，安装包通过后才直接附加到该草稿，不经过 Actions Artifact。普通检查只拿只读 token；只有手动发布入口授予写权限。脚本核对草稿绑定的源码提交，拒绝修改已发布版本。维护者收齐并检查附件后发布草稿。
+
 ## 64 位数据 ABI
 
 维护的游戏代码使用四字节数据地址，并在紧密排列的原记录和存档中保存这些值。直接把宿主指针改成八字节会破坏布局。本次将数据地址与 SDL 宿主指针分离：
