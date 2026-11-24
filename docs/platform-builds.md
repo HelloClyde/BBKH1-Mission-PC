@@ -4,14 +4,24 @@
 
 ## 产物
 
-| Artifact | 内容 |
-| --- | --- |
-| `H1-Mission-macOS-arm64` | Apple Silicon 原生 `.app` ZIP，最低 macOS 11 |
-| `H1-Mission-macOS-x86_64` | Intel 原生 `.app` ZIP，最低 macOS 11 |
-| `H1-Mission-Android-ARM64-debug` | ARM64 和 x86_64 的通用 APK，Android 8／API 26 起 |
-| `H1-Mission-2K-runtime-data` | 手动运行时选择 `quality=2k`，包含已接受的高清纹理、连续地表和全部 RIFE 动作 |
+| 下载项 | 内容 | 保存位置 |
+| --- | --- | --- |
+| `H1-Mission-macOS-arm64` | Apple Silicon 原生 `.app` ZIP，最低 macOS 11 | 手动勾选 `upload_installers` 后的 Actions Artifact，保留 1 天 |
+| `H1-Mission-macOS-x86_64` | Intel 原生 `.app` ZIP，最低 macOS 11 | 同上 |
+| `H1-Mission-Android-ARM64-debug` | ARM64 和 x86_64 的通用 APK，Android 8／API 26 起 | 同上 |
+| 完整 2K 运行数据 | 高清纹理、连续地表和全部 RIFE 动作；`quality=2k` 无损，`2k-compact` 压缩 RGB | 手动任务生成的 Release 草稿 |
 
-在仓库 **Actions → Platform builds → 成功运行 → Artifacts** 下载。Mac 应用是临时签名，尚无 Apple Developer ID 公证；APK 使用开发签名，未发布商店。基础应用内置原版资源与字体，可以直接运行；多 GB 的 2K 数据独立提供，避免每次平台检查重新下载高清母版。Artifact 默认保留 7 天。
+普通 push、PR 和默认手动运行只编译验证，不保存安装包；成功运行的结果保留在 job 日志中。需要安装包时，在 **Actions → Platform builds → Run workflow** 勾选 `upload_installers`，随后从该运行的 **Artifacts** 下载。失败诊断只在失败时上传，保留 1 天，诊断上传失败不会掩盖原来的构建／测试结果。
+
+完整 2K 数据在手动选择 `quality=2k` 或 `2k-compact` 时构建，写入 **Releases → `runtime-data-运行编号` 草稿**，不再重复占用 Actions Artifact 空间。超过单附件限制的 ZIP 自动分成每片最多 1.9 GB 的 `.zip.001` 等文件；下载全部分片、`download-manifest.json` 和 `join_release_archive.py` 后运行：
+
+```sh
+python join_release_archive.py download-manifest.json --out H1-Mission-2K-runtime-data.zip
+```
+
+合并时逐片及整体核对 SHA256，已有文件和损坏下载都不会被覆盖。脚本只创建或继续当前运行的草稿，拒绝修改已经发布的 Release。生成 C 核心仍通过独立构建缓存传给 Mac／Android；该缓存不与 Artifact 共用额度。
+
+Mac 应用是临时签名，尚无 Apple Developer ID 公证；APK 使用开发签名，未发布商店。基础应用内置原版资源与字体，可以直接运行；2K 数据独立提供，避免每次平台检查重新下载高清母版。
 
 ## 64 位数据 ABI
 

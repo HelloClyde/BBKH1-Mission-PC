@@ -19,7 +19,7 @@ python h1-mission-pc/tools/prepare_ci_data.py --quality 2k --compact \
 python h1-mission-pc/tools/verify_runtime_package.py build/H1-Mission-2K-compact-data.zip --max-bytes 1000000000
 ```
 
-Windows 成品使用 `tools/package_compact.py`，指定 `--runtime`、`--binaries`、全新的 `--out` 和 `--archive`；可用 `--strip` 移除可执行文件中不参与运行的符号。打包只带运行输入、许可证和简要构建身份；详细构建清单留在生成目录。该工具同时限制安装文件总和及 ZIP 均不得超过 **1,000,000,000 字节**。GitHub Actions 的手动选项 `2k-compact` 使用相同编码链路，并检查数据包预算。
+Windows 成品使用 `tools/package_compact.py`，指定 `--runtime`、`--binaries`、全新的 `--out` 和 `--archive`；可用 `--strip` 移除可执行文件中不参与运行的符号。打包只带运行输入、许可证和简要构建身份；详细构建清单留在生成目录。该工具同时限制安装文件总和及 ZIP 均不得超过 **1,000,000,000 字节**。GitHub Actions 的手动选项 `2k-compact` 使用相同编码链路，检查数据包预算并保存到 Release 草稿；无损大包自动分片，避免占用 Actions Artifact 额度。
 
 已有无损生成目录可以通过 `tools/compact_runtime_data.py SOURCE DESTINATION --decoder NATIVE_ASSET_PROBE` 转换。原生 probe 以流式方式一次导出一个资源，不需要同时保存约 40 GB 原始布局；它只用于构建，不随游戏运行。压缩版需要配套的新程序，不能只把数据复制给旧版可执行文件。
 

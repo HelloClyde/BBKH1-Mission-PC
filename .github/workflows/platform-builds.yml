@@ -8,10 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       quality:
-        description: 'Optional data artifact: 2k is lossless; 2k-compact keeps 2K/frames with lossy RGB and exact UI/alpha'
+        description: 'Optional draft Release data: 2k is lossless; 2k-compact keeps 2K/frames with lossy RGB and exact UI/alpha'
         type: choice
         options: [original, 2k, 2k-compact]
         default: original
+      upload_installers:
+        description: 'Keep macOS/APK downloads for one day (normal runs only validate)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -73,10 +77,11 @@ jobs:
       - name: Run native and actual Linux gameplay checks
         run: |
           python -m unittest discover -s h1-mission-pc/tests -p test_compression.py
+          python -m unittest discover -s h1-mission-pc/tests -p test_release_assets.py
           ctest --test-dir build/linux --output-on-failure
           python h1-mission-pc/tools/verify_platform_game.py --executable build/linux/native/h1_mission --data build/ci-data-original --out build/linux-acceptance
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: failure()
         continue-on-error: true
         with:
           name: linux-native-evidence
@@ -86,7 +91,8 @@ jobs:
             build/linux-acceptance/*.log
             build/linux/Testing/Temporary/
             build/portable-core/*.log
-          retention-days: 7
+          compression-level: 9
+          retention-days: 1
   macos:
     name: macOS ${{ matrix.arch }} full native app
     needs: native-core
@@ -152,13 +158,16 @@ jobs:
           if find "$app" -name '*.wasm' | grep -q .; then exit 1; fi
           ditto -c -k --sequesterRsrc --keepParent "$app" build/H1-Mission-macOS-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v6
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_installers
         with:
           name: H1-Mission-macOS-${{ matrix.arch }}
           path: build/H1-Mission-macOS-${{ matrix.arch }}.zip
           if-no-files-found: error
-          retention-days: 7
+          compression-level: 0
+          retention-days: 1
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: failure()
+        continue-on-error: true
         with:
           name: macos-${{ matrix.arch }}-evidence
           path: |
@@ -167,7 +176,8 @@ jobs:
             build/macos*-acceptance/*.log
             build/macos-acceptance/libraries.txt
             build/macos/Testing/Temporary/
-          retention-days: 7
+          compression-level: 9
+          retention-days: 1
   android:
     name: Android ARM64 APK and emulator
     needs: native-core
@@ -249,23 +259,29 @@ jobs:
           disable-animations: true
           script: python h1-mission-pc/tools/verify_android_emulator.py platforms/android/app/build/outputs/apk/debug/app-debug.apk --out build/android-acceptance
       - uses: actions/upload-artifact@v6
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_installers
         with:
           name: H1-Mission-Android-ARM64-debug
           path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          compression-level: 0
+          retention-days: 1
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: failure()
+        continue-on-error: true
         with:
           name: android-native-evidence
           path: |
             build/android-acceptance/
             platforms/android/app/build/reports/
             platforms/android/app/.cxx/**/build_command.txt
-          retention-days: 7
+          compression-level: 9
+          retention-days: 1
   full-2k-data:
     name: Portable full 2K runtime data
     if: github.event_name == 'workflow_dispatch' && (inputs.quality == '2k' || inputs.quality == '2k-compact')
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -289,12 +305,15 @@ jobs:
           python h1-mission-pc/tools/prepare_ci_data.py --quality 2k "${compact[@]}" --out build/ci-data-2k --archive build/H1-Mission-2K-runtime-data.zip
           python h1-mission-pc/tools/verify_runtime_package.py build/H1-Mission-2K-runtime-data.zip "${budget[@]}"
           git diff --exit-code -- assets
-      - uses: actions/upload-artifact@v6
-        with:
-          name: H1-Mission-2K-runtime-data
-          path: |
-            build/H1-Mission-2K-runtime-data.zip
-            build/H1-Mission-2K-runtime-data.json
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
+      - name: Save large data in a draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: runtime-data-${{ github.run_id }}
+          DATA_QUALITY: ${{ inputs.quality }}
+        run: |
+          python h1-mission-pc/tools/publish_runtime_release.py \
+            --archive build/H1-Mission-2K-runtime-data.zip \
+            --report build/H1-Mission-2K-runtime-data.json \
+            --out build/release-assets --tag "$RELEASE_TAG" \
+            --commit "$GITHUB_SHA" --quality "$DATA_QUALITY" --repo "$GH_REPO"
