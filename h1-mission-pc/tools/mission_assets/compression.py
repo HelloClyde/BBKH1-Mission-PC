@@ -88,7 +88,7 @@ def decode_block(payload, codec, expected):
     return decoded
 
 
-def compress_asset(source, destination, block_size=None, level=19):
+def _compress_asset_blocks(source, destination, block_size=None, level=19):
     """Encode independently checksummed Zstd frames for bounded random-access reads."""
     source, destination = Path(source), Path(destination)
     if source.resolve() == destination.resolve() or destination.exists() and os.path.samefile(source, destination):
@@ -141,6 +141,22 @@ def compress_asset(source, destination, block_size=None, level=19):
                 raw_bytes=raw_bytes, stored_bytes=destination.stat().st_size,
                 raw_sha256=digest.hexdigest(), duplicate_blocks=duplicate_blocks,
                 codecs={str(codec):sum(entry[2]==codec for entry in directory) for codec in (1,2,3)})
+
+
+def compress_asset(source, destination, block_size=None, level=19):
+    """Publish only a complete container; a failed build preserves any previous output."""
+    source, destination = Path(source), Path(destination)
+    if source.resolve() == destination.resolve() or destination.exists() and os.path.samefile(source, destination):
+        raise ValueError('Never replace the source resource')
+    with tempfile.NamedTemporaryFile(dir=destination.parent, suffix='.imagepack.tmp', delete=False) as temporary:
+        staged = Path(temporary.name)
+    try:
+        report = _compress_asset_blocks(source, staged, block_size, level)
+        staged.chmod(0o644)
+        staged.replace(destination)
+        return report
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def compress_generated_asset(path):

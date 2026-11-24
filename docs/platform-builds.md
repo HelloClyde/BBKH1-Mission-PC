@@ -73,7 +73,7 @@ gradle :app:assembleDebug :app:lintDebug \
 
 ## 2K 数据
 
-高清母版已在主干。手动运行工作流选择 `quality=2k`，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。成品默认使用 H1CZ 分块 Zstd 无损压缩；同套 2K 数据的安装占用从约 37.7 GiB 降到 5.6 GiB，解压 ZIP 后仍保持压缩，游戏按需解码。CI 按图集压缩后逐项写入 ZIP，避免同时保留全部未压缩图集，旁边的 JSON 记录纹理、动画数量和包大小。普通目录回包也默认压缩；工具参数及兼容边界见 [运行资源压缩](runtime-compression.md)。
+高清母版已在主干。手动运行工作流选择 `quality=2k`，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。成品默认使用 H1CZ v2 图像预测／无损 WebP／Zstd 分块压缩；同套 2K 数据的安装占用从约 37.7 GiB 降到 3.37 GiB，比第一版 5.6 GiB 再减少约 40%，解压 ZIP 后仍保持压缩，游戏按需解码。CI 按图集压缩后逐项写入 ZIP，避免同时保留全部未压缩图集，旁边的 JSON 记录纹理、动画数量和包大小。普通目录回包也默认压缩；工具参数及兼容边界见 [运行资源压缩](runtime-compression.md)。
 
 Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime`，使用数据包内的 2560×1440 配置。Android 停止游戏后，将高清数据合并到应用 `game/data/`，按需修改现有 `mission-pc.ini`；不要覆盖玩家配置或存档。Android 2K 内存占用和设备帧率仍需真机试玩。
 
