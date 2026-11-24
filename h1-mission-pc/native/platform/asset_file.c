@@ -1,6 +1,7 @@
 #include "platform/asset_file.h"
 #include "platform/file_io.h"
 #include "zstd.h"
+#include "webp/decode.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,9 +11,9 @@ enum { ASSET_HEADER_BYTES = 24, ASSET_ENTRY_BYTES = 16, MAX_BLOCK_BYTES = 1024 *
 struct AssetFile {
     FILE *source;
     uint64_t physical_bytes, logical_bytes, position;
-    uint32_t block_size, block_count, cached_block;
+    uint32_t block_size, block_count, cached_block, version;
     int compressed;
-    unsigned char *decoded, *stored;
+    unsigned char *decoded, *stored, *intermediate;
     size_t stored_capacity;
     ZSTD_DCtx *decoder;
 };
@@ -46,7 +47,8 @@ AssetFile *asset_file_open(const char *path, const char *mode)
     unsigned char header[ASSET_HEADER_BYTES];
     size_t bytes = fread(header, 1, sizeof(header), source);
     if (bytes >= 4 && !memcmp(header, "H1CZ", 4)) {
-        if (bytes != sizeof(header) || read_u32(header + 4) != 1) goto invalid;
+        if (bytes != sizeof(header) || (read_u32(header + 4) != 1 && read_u32(header + 4) != 2)) goto invalid;
+        file->version = read_u32(header + 4);
         file->block_size = read_u32(header + 8);
         file->block_count = read_u32(header + 12);
         file->logical_bytes = read_u64(header + 16);
@@ -83,8 +85,9 @@ static int load_block(AssetFile *file, uint32_t index)
     if (file->logical_bytes - (uint64_t)index * file->block_size < expected)
         expected = (size_t)(file->logical_bytes - (uint64_t)index * file->block_size);
     if (offset < directory_end || offset > file->physical_bytes ||
-        !bytes || bytes > file->block_size + 1024 || bytes > file->physical_bytes - offset || codec != 1) return 0;
-    if (!file->decoded) file->decoded = malloc(file->block_size);
+        !bytes || bytes > file->block_size + 65536 || bytes > file->physical_bytes - offset ||
+        codec < 1 || codec > (file->version == 1 ? 1u : 3u)) return 0;
+    if (!file->decoded) file->decoded = malloc(file->block_size + 65536);
     if (!file->decoded) return 0;
     if (mission_file_seek(file->source, offset, SEEK_SET)) return 0;
     {
@@ -95,8 +98,38 @@ static int load_block(AssetFile *file, uint32_t index)
         }
         if (!file->decoder) file->decoder = ZSTD_createDCtx();
         if (!file->decoder || fread(file->stored, 1, bytes, file->source) != bytes) return 0;
-        size_t decoded = ZSTD_decompressDCtx(file->decoder, file->decoded, expected, file->stored, bytes);
-        if (ZSTD_isError(decoded) || decoded != expected) return 0;
+        if (codec == 1) {
+            size_t decoded = ZSTD_decompressDCtx(file->decoder, file->decoded, expected, file->stored, bytes);
+            if (ZSTD_isError(decoded) || decoded != expected) return 0;
+        } else {
+            if (!file->intermediate) file->intermediate = malloc(file->block_size + 65536);
+            if (!file->intermediate) return 0;
+            size_t decoded = ZSTD_decompressDCtx(file->decoder, file->intermediate,
+                file->block_size + 65536, file->stored, bytes);
+            if (ZSTD_isError(decoded)) return 0;
+            if (codec == 2) {
+                if (decoded != expected) return 0;
+                size_t pixels = expected / 4;
+                unsigned blue = 0, green = 0, red = 0, alpha = 0;
+                for (size_t pixel = 0; pixel < pixels; ++pixel) {
+                    blue += file->intermediate[pixel]; green += file->intermediate[pixels+pixel];
+                    red += file->intermediate[2*pixels+pixel]; alpha += file->intermediate[3*pixels+pixel];
+                    file->decoded[4*pixel] = (unsigned char)(blue+green);
+                    file->decoded[4*pixel+1] = (unsigned char)green;
+                    file->decoded[4*pixel+2] = (unsigned char)(red+green);
+                    file->decoded[4*pixel+3] = (unsigned char)alpha;
+                }
+                memcpy(file->decoded+pixels*4, file->intermediate+pixels*4, expected-pixels*4);
+            } else {
+                WebPBitstreamFeatures features;
+                if (WebPGetFeatures(file->intermediate, decoded, &features) != VP8_STATUS_OK ||
+                    features.format != 2 || features.width <= 0 || features.height <= 0 ||
+                    (uint64_t)features.width*features.height*4 < expected ||
+                    (uint64_t)features.width*features.height*4 > expected+65536 ||
+                    !WebPDecodeBGRAInto(file->intermediate, decoded, file->decoded,
+                        file->block_size+65536, features.width*4)) return 0;
+            }
+        }
     }
     file->cached_block = index;
     return 1;
@@ -154,6 +187,6 @@ int asset_file_close(AssetFile *file)
     if (!file) return 0;
     int result = fclose(file->source);
     ZSTD_freeDCtx(file->decoder);
-    free(file->stored); free(file->decoded); free(file);
+    free(file->stored); free(file->decoded); free(file->intermediate); free(file);
     return result;
 }

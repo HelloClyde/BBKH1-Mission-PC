@@ -48,7 +48,7 @@ with zipfile.ZipFile(source_zip,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
                 z.write(f,Path(folder.name)/rel)
     for name in ['README.md','LICENSE','DATA_NOTICE.md','.gitignore','.gitattributes']:
         z.write(ROOT.parent/name,name)
-    for name in ['docs','third_party/licenses','third_party/zstd']:
+    for name in ['docs','third_party/licenses','third_party/zstd','third_party/libwebp']:
         for f in sorted((ROOT.parent/name).rglob('*')):
             if f.is_file():z.write(f,f.relative_to(ROOT.parent))
     for f in sorted((ROOT.parent/'assets/mission-ui').rglob('*')):

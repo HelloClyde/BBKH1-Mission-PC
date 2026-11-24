@@ -4,7 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-from mission_assets.compression import compress_asset, RUNTIME_SUFFIXES, HEADER
+import tempfile
+from mission_assets.compression import compress_asset, decompress_asset, RUNTIME_SUFFIXES, HEADER, FORMAT
 
 
 def convert(source, destination):
@@ -28,10 +29,18 @@ def convert(source, destination):
         if path.suffix in RUNTIME_SUFFIXES:
             with path.open('rb') as stream:
                 header = stream.read(HEADER.size)
-            if header[:4] == b'H1CZ':
+            if header[:4] == b'H1CZ' and HEADER.unpack(header)[1] == 2:
                 shutil.copy2(path, target)
                 info = dict(raw_bytes=HEADER.unpack(header)[4], stored_bytes=target.stat().st_size,
-                            format='h1cz-v1', copied=True)
+                            format=FORMAT, copied=True)
+            elif header[:4] == b'H1CZ':
+                with tempfile.NamedTemporaryFile(dir=target.parent, suffix=path.suffix, delete=False) as temporary:
+                    raw_path = Path(temporary.name)
+                try:
+                    decompress_asset(path, raw_path)
+                    info = compress_asset(raw_path, target)
+                finally:
+                    raw_path.unlink(missing_ok=True)
             else:
                 info = compress_asset(path, target)
             resources[relative.as_posix()] = info
@@ -59,7 +68,7 @@ def convert(source, destination):
     identity_path = destination / 'data-build.json'
     if identity_path.is_file():
         identity = json.loads(identity_path.read_text(encoding='utf-8'))
-        identity.update(runtime_format='h1cz-v1', runtime_storage=dict(files=len(resources),
+        identity.update(runtime_format=FORMAT, runtime_storage=dict(files=len(resources),
             raw_bytes=sum(item['raw_bytes'] for item in resources.values()),
             stored_bytes=sum(item['stored_bytes'] for item in resources.values())))
         identity_path.write_text(json.dumps(identity, indent=2) + '\n', encoding='utf-8')

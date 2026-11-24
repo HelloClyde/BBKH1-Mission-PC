@@ -49,6 +49,28 @@ int main(int argc, char **argv)
     CHECK(asset_file_seek(packed,INT64_MIN,SEEK_CUR)!=0);
     CHECK(asset_file_seek(packed,1,SEEK_END)!=0);
     CHECK(!asset_file_close(packed));
+    const char *versions[]={"predicted.h1cz","webp.h1cz"};
+    for(unsigned version=0;version<2;++version) {
+        snprintf(path,sizeof(path),"%s/%s",argv[1],versions[version]);
+        packed=asset_file_open(path,"rb"); CHECK(packed);
+        CHECK(asset_file_read(actual,1,sizeof(actual),packed)==sizeof(actual) && !memcmp(actual,expected,sizeof(actual)));
+        CHECK(!asset_file_seek(packed,4090,SEEK_SET));
+        CHECK(asset_file_read(actual,1,500,packed)==500 && !memcmp(actual,expected+4090,500));
+        CHECK(!asset_file_seek(packed,-17,SEEK_END));
+        CHECK(asset_file_read(actual,1,17,packed)==17 && !memcmp(actual,expected+12288,17));
+        asset_file_close(packed);
+        snprintf(path,sizeof(path),"%s/corrupt-%s",argv[1],versions[version]);
+        packed=asset_file_open(path,"rb"); CHECK(packed);
+        CHECK(!asset_file_seek(packed,-17,SEEK_END) && asset_file_read(actual,1,17,packed)==0);
+        CHECK(!asset_file_seek(packed,0,SEEK_SET) && asset_file_read(actual,1,8,packed)==8 && !memcmp(actual,expected,8));
+        asset_file_close(packed);
+    }
+    const char *rejected[]={"lossy-webp.h1cz","oversized-webp.h1cz"};
+    for(unsigned i=0;i<2;++i) {
+        snprintf(path,sizeof(path),"%s/%s",argv[1],rejected[i]);
+        packed=asset_file_open(path,"rb"); CHECK(packed);
+        CHECK(asset_file_read(actual,1,8,packed)==0); asset_file_close(packed);
+    }
     snprintf(path,sizeof(path),"%s/reference.raw",argv[1]);
     packed=asset_file_open(path,"rb"); CHECK(packed);
     CHECK(asset_file_read(actual,1,sizeof(actual),packed)==sizeof(actual) && !memcmp(actual,expected,sizeof(actual)));
@@ -88,6 +110,6 @@ int main(int argc, char **argv)
     CHECK(asset_file_tell(packed)==UINT64_C(4294967296));
     CHECK(asset_file_read(actual,1,17,packed)==17 && !memcmp(actual,expected+12288,17));
     asset_file_close(packed); remove("asset-large-probe.tmp");
-    puts("PASS raw and checked Zstd blocks, random seeks, corruption recovery and >4 GiB offsets");
+    puts("PASS raw, v1/v2 prediction and exact WebP, random seeks, corruption/lossy rejection and >4 GiB offsets");
     return 0;
 }

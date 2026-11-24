@@ -8,7 +8,7 @@ import zipfile
 
 from mission_assets.archive import pack
 from pack_actor_animations import pack_profile
-from mission_assets.compression import compress_generated_asset, RUNTIME_SUFFIXES
+from mission_assets.compression import compress_generated_asset, RUNTIME_SUFFIXES, FORMAT
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,7 +66,7 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
         original_index_matches=report['original_index_matches'],
         texture_count=len(report['native_texture_resource_ids']),
         animation_count=animation_count, runtime_storage=storage,
-        runtime_format='h1cz-v1' if compressed else 'legacy-raw')
+        runtime_format=FORMAT if compressed else 'legacy-raw')
     (destination / 'data-build.json').write_text(json.dumps(identity, indent=2) + '\n', encoding='utf-8')
     print(f'Ready: {destination} ({quality})')
     return identity
