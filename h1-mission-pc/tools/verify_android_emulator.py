@@ -10,28 +10,48 @@ import xml.etree.ElementTree as ET
 from PIL import Image
 
 PACKAGE = 'org.bbkh1.mission'
+TRACE_LOCATIONS = (('/sdcard/Android/data/'+PACKAGE+'/files/game/native-trace.log', False),
+                   ('/sdcard/Android/data/'+PACKAGE+'/files/game/native-trace.log', True),
+                   ('files/game/native-trace.log', True))
+
+
+def trace_command(operation, path, as_app):
+    """Support shell access to external storage and app-UID access to private internal files."""
+    return ('shell', *(('run-as', PACKAGE) if as_app else ()), *operation, path)
+
+
+def clear_old_trace_logs():
+    """A fresh install has no external directory yet; remove only logs that actually exist."""
+    for path, as_app in TRACE_LOCATIONS:
+        try:
+            adb(*trace_command(('test', '-f'), path, as_app))
+        except subprocess.CalledProcessError:
+            continue
+        adb(*trace_command(('rm', '-f'), path, as_app))
 
 
 def title_event_loop_ready(trace):
     """Resource loading alone is insufficient: Enter must wait until the real menu polls input."""
+    trace = trace.replace('\r\n', '\n')
     return all(marker in trace for marker in ('IMAGE_RESOURCE 1\n', 'IMAGE_RESOURCE 2\n', 'API 0+854 '))
 
 
 def wait_for_title(output, timeout=120):
     """Wait for native initialization instead of dropping the only Enter key during a slow launch."""
     deadline = time.monotonic() + timeout
-    paths = ('/sdcard/Android/data/'+PACKAGE+'/files/game/native-trace.log', 'files/game/native-trace.log')
+    errors = {}
     while time.monotonic() < deadline:
-        for path in paths:
+        for path, as_app in TRACE_LOCATIONS:
             try:
-                trace = adb('shell', 'run-as', PACKAGE, 'cat', path)
-            except subprocess.CalledProcessError:
+                trace = adb(*trace_command(('cat',), path, as_app))
+            except subprocess.CalledProcessError as error:
+                errors[str((path, as_app))] = (error.stderr or b'').decode('utf-8', errors='replace')[-500:]
                 continue
             (output/'startup-trace.log').write_text(trace, encoding='utf-8')
             if title_event_loop_ready(trace):
                 return
         time.sleep(1)
-    raise AssertionError('The native title event loop did not become ready')
+    raise AssertionError('The native title event loop did not become ready: '+json.dumps(errors))
 
 
 def character_gold_pixels(capture):
@@ -57,7 +77,11 @@ def wait_for_character(output, name, timeout=20):
 
 def adb(*arguments, binary=False):
     """Keep command failures visible, including device-side activity errors."""
-    result = subprocess.run(['adb', *arguments], capture_output=True, check=True, timeout=180)
+    try:
+        result = subprocess.run(['adb', *arguments], capture_output=True, check=True, timeout=180)
+    except subprocess.CalledProcessError as error:
+        error.add_note((error.stderr or b'').decode('utf-8', errors='replace')[-2000:])
+        raise
     return result.stdout if binary else result.stdout.decode('utf-8', errors='replace')
 
 
@@ -67,8 +91,7 @@ def verify(apk, output):
     adb('install', '-r', str(apk))
     adb('shell', 'am', 'force-stop', PACKAGE)
     # Remove only diagnostic logs so an earlier session cannot satisfy startup readiness.
-    for trace in ('/sdcard/Android/data/'+PACKAGE+'/files/game/native-trace.log', 'files/game/native-trace.log'):
-        adb('shell', 'run-as', PACKAGE, 'rm', '-f', trace)
+    clear_old_trace_logs()
     # Match Android CTS's legal fullscreen precondition on a fresh emulator.
     adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
     adb('logcat', '-c')
