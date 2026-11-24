@@ -97,7 +97,7 @@ def _compress_asset_blocks(source, destination, block_size=None, level=19):
         signature = incoming.read(32)
     if block_size is None:
         block_size = 4096 if signature[:4] == b'H1WG' else 65536 if signature[:4] == b'H1AN' else 262144
-    if block_size < 4096 or block_size > 1048576 or block_size & (block_size - 1):
+    if block_size < 4096 or block_size > 16*1048576 or block_size & (block_size - 1):
         raise ValueError('Invalid runtime block size')
     raw_bytes = source.stat().st_size
     count = (raw_bytes + block_size - 1) // block_size
@@ -108,7 +108,7 @@ def _compress_asset_blocks(source, destination, block_size=None, level=19):
     digest, directory, seen = hashlib.sha256(), [], {}
     duplicate_blocks = 0
     with source.open('rb') as incoming, destination.open('wb') as output:
-        if incoming.read(4) == b'H1CZ':
+        if incoming.read(4) in (b'H1CZ', b'H1IP'):
             raise ValueError('Runtime resource is already compressed')
         incoming.seek(0)
         output.write(HEADER.pack(b'H1CZ', 2, block_size, count, raw_bytes))
@@ -159,13 +159,13 @@ def compress_asset(source, destination, block_size=None, level=19):
         staged.unlink(missing_ok=True)
 
 
-def compress_generated_asset(path):
+def compress_generated_asset(path, block_size=None):
     """Atomically replace only a freshly generated runtime file after its encoder has closed it."""
     path = Path(path)
     with tempfile.NamedTemporaryFile(dir=path.parent, suffix='.compressed.tmp', delete=False) as temporary:
         staged = Path(temporary.name)
     try:
-        report = compress_asset(path, staged)
+        report = compress_asset(path, staged, block_size=block_size)
         staged.chmod(0o644)
         staged.replace(path)
         return report
@@ -181,7 +181,7 @@ def decompress_asset(source, destination):
     physical = source.stat().st_size
     with source.open('rb') as incoming, destination.open('wb') as output:
         magic, version, block, count, logical = HEADER.unpack(incoming.read(HEADER.size))
-        if magic != b'H1CZ' or version not in (1, 2) or not 4096 <= block <= 1048576 or block & (block-1) or count > 1048576 or count != (logical+block-1)//block:
+        if magic != b'H1CZ' or version not in (1, 2) or not 4096 <= block <= 16*1048576 or block & (block-1) or count > 1048576 or count != (logical+block-1)//block:
             raise ValueError('Invalid compressed resource')
         for index in range(count):
             incoming.seek(HEADER.size+index*ENTRY.size)

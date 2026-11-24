@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       quality:
-        description: 'Optional shared data artifact (2k includes accepted HD and RIFE masters)'
+        description: 'Optional data artifact: 2k is lossless; 2k-compact keeps 2K/frames with lossy RGB and exact UI/alpha'
         type: choice
-        options: [original, 2k]
+        options: [original, 2k, 2k-compact]
         default: original
 permissions:
   contents: read
@@ -265,7 +265,7 @@ jobs:
           retention-days: 7
   full-2k-data:
     name: Portable full 2K runtime data
-    if: github.event_name == 'workflow_dispatch' && inputs.quality == '2k'
+    if: github.event_name == 'workflow_dispatch' && (inputs.quality == '2k' || inputs.quality == '2k-compact')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -283,8 +283,11 @@ jobs:
       - name: Repack accepted HD, ground and RIFE animations
         run: |
           python -m pip install -r requirements-assets.txt
-          python h1-mission-pc/tools/prepare_ci_data.py --quality 2k --out build/ci-data-2k --archive build/H1-Mission-2K-runtime-data.zip
-          python h1-mission-pc/tools/verify_runtime_package.py build/H1-Mission-2K-runtime-data.zip
+          compact=()
+          budget=()
+          if [ '${{ inputs.quality }}' = '2k-compact' ]; then compact=(--compact); budget=(--max-bytes 1000000000); fi
+          python h1-mission-pc/tools/prepare_ci_data.py --quality 2k "${compact[@]}" --out build/ci-data-2k --archive build/H1-Mission-2K-runtime-data.zip
+          python h1-mission-pc/tools/verify_runtime_package.py build/H1-Mission-2K-runtime-data.zip "${budget[@]}"
           git diff --exit-code -- assets
       - uses: actions/upload-artifact@v6
         with:

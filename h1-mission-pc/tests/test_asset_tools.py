@@ -98,6 +98,24 @@ class ArchiveTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
+    def test_compact_archive_sink_keeps_base_archive_and_hd_tile_geometry(self):
+        import io
+        from verify_runtime_package import first_logical_bytes
+        path = self.assets / 'images/00001.png'
+        with Image.open(path) as image:
+            image.resize((8, 4), Image.Resampling.NEAREST).save(path)
+        published = []
+        report = archive.pack(self.assets, self.output, compressed='compact',
+                              texture_sink=lambda path, rid: published.append((rid, path.read_bytes())))
+        self.assertTrue(report['original_data_matches'] and report['original_index_matches'])
+        self.assertEqual([item[0] for item in published], [1])
+        packed = published[0][1]
+        self.assertEqual(packed[:4], b'H1IP')
+        prefix, logical = first_logical_bytes(io.BytesIO(packed), len(packed))
+        self.assertEqual(struct.unpack('<4s7I', prefix), (b'H1TX', 1, 2, 2, 4, 4, 2, 1))
+        self.assertEqual(logical, 32+4*4*2*4)
+        self.assertEqual(report['texture_storage'], dict(files=1, raw_bytes=logical, stored_bytes=len(packed)))
+
     def test_unchanged_rebuild_is_byte_identical(self):
         result = archive.pack(self.assets, self.output)
         self.assertTrue(result["original_data_matches"])

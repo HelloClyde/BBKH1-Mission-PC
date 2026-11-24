@@ -83,7 +83,7 @@ static void shutdown_runtime(SdlGameRuntime *runtime)
         fclose(runtime->input_script);
     for (unsigned slot = 0; slot < 64; ++slot) {
         if (runtime->open_files[slot])
-            fclose(runtime->open_files[slot]);
+            game_file_close(runtime->open_files[slot]);
         free(runtime->canvas_pixels[slot]);
     }
     h1_pc_close(runtime->host);

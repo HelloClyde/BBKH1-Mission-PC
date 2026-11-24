@@ -52,7 +52,7 @@ else:
 for resource in target.rglob('*'):
     if resource.is_file() and resource.suffix in RUNTIME_SUFFIXES:
         with resource.open('rb') as stream:
-            compressed=stream.read(4)==b'H1CZ'
+            compressed=stream.read(4) in (b'H1CZ', b'H1IP')
         if not compressed:compress_generated_asset(resource)
 shutil.copytree(ROOT.parent/'third_party/licenses',a.build/'licenses',dirs_exist_ok=True)
 

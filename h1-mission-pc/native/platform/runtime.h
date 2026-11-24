@@ -6,6 +6,7 @@
 #include "h1_pc.h"
 #include "platform/display.h"
 #include "platform/profiling.h"
+#include "platform/game_file.h"
 
 /** SDL 宿主拥有的资源；游戏逻辑通过命名接口访问，不保存模拟 CPU 状态。 */
 typedef struct SdlGameRuntime {
@@ -28,7 +29,7 @@ typedef struct SdlGameRuntime {
     uint64_t next_render_counter;
     uint32_t *legacy_pixels;
     uint32_t legacy_game_pixels, skin_descriptor_address;
-    FILE *open_files[64];
+    GameFile *open_files[64];
     FILE *trace_log;
     uint32_t service_call_counts[5][1024];
     uint64_t execution_limit_ms;

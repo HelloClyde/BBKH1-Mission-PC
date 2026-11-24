@@ -268,7 +268,10 @@ def pack(source_directory, destination, resize_images=False, profile_path=None, 
 
     def finish_texture(entry, path, metadata):
         """Compress a completed atlas before publication, keeping the editing inputs read-only."""
-        if compressed:
+        if compressed == 'compact':
+            from .image_pack import compress_generated_image
+            metadata['storage'] = compress_generated_image(path, entry['id'])
+        elif compressed:
             from .compression import compress_generated_asset
             metadata['storage'] = compress_generated_asset(path)
         texture_imports.append(dict(id=entry['id'], temporary=path, **metadata))

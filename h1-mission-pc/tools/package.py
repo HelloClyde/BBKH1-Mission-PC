@@ -21,7 +21,7 @@ for folder in ['textures','terrain','minimaps','fonts']:
 # Only generated distribution copies are changed; editable masters stay in the repository.
 for resource in (package/'data').rglob('*'):
     if resource.is_file() and resource.suffix in RUNTIME_SUFFIXES:
-        with resource.open('rb') as stream:compressed=stream.read(4)==b'H1CZ'
+        with resource.open('rb') as stream:compressed=stream.read(4) in (b'H1CZ', b'H1IP')
         if not compressed:compress_generated_asset(resource)
 if (a.build/'mission-pc.ini').exists():shutil.copy2(a.build/'mission-pc.ini',package/'mission-pc.ini')
 # Hidden also suppresses SDL's first game window, even while its audio is playing.

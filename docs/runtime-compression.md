@@ -2,6 +2,25 @@
 
 仓库的原版 PNG、高清 PNG、透明通道、RIFE 动画帧和工作流保持原样。压缩只发生在生成成品的阶段；不覆盖 `assets/`，不重新生成图像，不减少动画帧。
 
+## 可选的 1 GB 成品
+
+`--compact` 生成 H1IP v1 图片容器：人物 RGB 为 WebP Q80，普通场景 Q75，UI、数字和全部 alpha 无损。保留原来的 2K 像素尺寸、图集网格、锚点、动作目录和所有插帧。编码器逐图核对 alpha；原生解码器也校验 alpha CRC。该选项不会调用任何 AI 工作流。原有 H1CZ v2 无损构建仍然保留为默认选项。
+
+H1IP 按真实图片而非任意字节块编码，纹理按 tile 定位，动画按帧定位。H1AN 的元数据和透明／非透明游程保持原样，仅非透明 RGB 有损。大地表分成带 16 像素重叠的 512 像素块，以全局坐标混合重叠区，避免存储分块产生新接缝；同时保留原 alpha。独立地块额外保留轮廓采样边缘的原 RGB。完全相同的图片可以共用物理 payload，帧目录和播放时序不变。
+
+基础 DataLib 使用 16 MiB Zstd 块无损保存，通过相同的逻辑 seek/read 访问；写存档仍使用普通文件操作。字体仅移除完整 GBK 映射及 ASCII 无法访问的字形，保留缺字符号、字形轮廓、提示及字宽；生成时逐字验证几何和度量。运行时无需展开整套图片，地表解码缓存最多 16 块。RGB 解码到 GPU 后仍是 BGRA，磁盘压缩不会直接减少纹理显存。
+
+```sh
+python -m pip install -r requirements-assets.txt
+python h1-mission-pc/tools/prepare_ci_data.py --quality 2k --compact \
+  --out build/compact-2k --archive build/H1-Mission-2K-compact-data.zip
+python h1-mission-pc/tools/verify_runtime_package.py build/H1-Mission-2K-compact-data.zip --max-bytes 1000000000
+```
+
+Windows 成品使用 `tools/package_compact.py`，指定 `--runtime`、`--binaries`、全新的 `--out` 和 `--archive`；可用 `--strip` 移除可执行文件中不参与运行的符号。打包只带运行输入、许可证和简要构建身份；详细构建清单留在生成目录。该工具同时限制安装文件总和及 ZIP 均不得超过 **1,000,000,000 字节**。GitHub Actions 的手动选项 `2k-compact` 使用相同编码链路，并检查数据包预算。
+
+已有无损生成目录可以通过 `tools/compact_runtime_data.py SOURCE DESTINATION --decoder NATIVE_ASSET_PROBE` 转换。原生 probe 以流式方式一次导出一个资源，不需要同时保存约 40 GB 原始布局；它只用于构建，不随游戏运行。压缩版需要配套的新程序，不能只把数据复制给旧版可执行文件。
+
 ## 成品大小与读取
 
 同一套完整 2K 运行数据，未压缩布局约 **37.7 GiB**，第一版通用分块 Zstd 为 **5.6 GiB**，现在的 H1CZ v2 为 **3.37 GiB**，比第一版再减少约 **40%**，比未压缩布局减少约 **91%**。其中包含 1,232 个普通纹理资源、105 个插帧动作包及地表、小地图、额外 UI，共 1,371 个压缩资源。这里比较的是实际安装数据，外层 ZIP 解开后仍保持压缩。

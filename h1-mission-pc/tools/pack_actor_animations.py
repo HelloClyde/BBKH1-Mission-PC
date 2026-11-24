@@ -100,7 +100,11 @@ def pack_profile(profile_path, output, selected=None, resource_sink=None, compre
         if compressed:
             from mission_assets.compression import compress_generated_asset
             packed_path = output / result['file']
-            result['storage'] = compress_generated_asset(packed_path)
+            if compressed == 'compact':
+                from mission_assets.image_pack import compress_generated_image
+                result['storage'] = compress_generated_image(packed_path, result['resource'])
+            else:
+                result['storage'] = compress_generated_asset(packed_path)
             result['bytes'] = packed_path.stat().st_size
             result['sha256'] = hashlib.file_digest(packed_path.open('rb'), 'sha256').hexdigest()
         if resource_sink:

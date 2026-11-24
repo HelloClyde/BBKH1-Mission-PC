@@ -44,6 +44,12 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
     else:
         config = (ROOT / 'h1-mission-pc/mission-pc.ini').read_text(encoding='utf-8')
     storage = dict(report.get('texture_storage', dict(files=0, raw_bytes=0, stored_bytes=0)))
+    if compressed == 'compact':
+        # The guest retains original logical offsets; only its read-only host file service sees the wrapper.
+        base = compress_generated_asset(data / 'DataLib.dat', block_size=16*1048576)
+        storage['base_data'] = base
+        from mission_assets.font_subset import subset_runtime_font
+        storage['font_subset'] = subset_runtime_font(data / 'fonts')
     if compressed:
         if quality == '2k':
             for item in animations['resources']:
@@ -54,9 +60,14 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
         for path in sorted(data.rglob('*')):
             if path.is_file() and path.suffix in RUNTIME_SUFFIXES:
                 with path.open('rb') as source:
-                    already_compressed = source.read(4) == b'H1CZ'
+                    already_compressed = source.read(4) in (b'H1CZ', b'H1IP')
                 if not already_compressed:
-                    item = compress_generated_asset(path)
+                    if compressed == 'compact' and path.suffix in ('.h1tx', '.h1an', '.h1wg'):
+                        from mission_assets.image_pack import compress_generated_image
+                        resource = int(path.stem) if path.stem.isdigit() else 0
+                        item = compress_generated_image(path, resource)
+                    else:
+                        item = compress_generated_asset(path)
                     storage['files'] += 1
                     storage['raw_bytes'] += item['raw_bytes']
                     storage['stored_bytes'] += item['stored_bytes']
@@ -66,7 +77,7 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
         original_index_matches=report['original_index_matches'],
         texture_count=len(report['native_texture_resource_ids']),
         animation_count=animation_count, runtime_storage=storage,
-        runtime_format=FORMAT if compressed else 'legacy-raw')
+        runtime_format='h1ip-v1' if compressed == 'compact' else FORMAT if compressed else 'legacy-raw')
     (destination / 'data-build.json').write_text(json.dumps(identity, indent=2) + '\n', encoding='utf-8')
     print(f'Ready: {destination} ({quality})')
     return identity
@@ -110,11 +121,15 @@ def main():
     parser.add_argument('--quality', choices=('original', '2k'), default='original')
     parser.add_argument('--archive', type=Path, help='Stream a complete ZIP instead of keeping decoded atlases on disk')
     parser.add_argument('--raw', action='store_true', help='Build legacy uncompressed resources for comparisons only')
+    parser.add_argument('--compact', action='store_true', help='Lossless UI/alpha, Q80 actors, Q75 scenes; keep every 2K frame')
     args = parser.parse_args()
+    if args.raw and args.compact:
+        parser.error('--raw and --compact are mutually exclusive')
+    compressed = 'compact' if args.compact else not args.raw
     if args.archive:
-        prepare_archive(args.out, args.quality, args.archive, compressed=not args.raw)
+        prepare_archive(args.out, args.quality, args.archive, compressed=compressed)
     else:
-        prepare(args.out, args.quality, compressed=not args.raw)
+        prepare(args.out, args.quality, compressed=compressed)
 
 
 if __name__ == '__main__':

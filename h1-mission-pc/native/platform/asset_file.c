@@ -1,5 +1,6 @@
 #include "platform/asset_file.h"
 #include "platform/file_io.h"
+#include "platform/image_pack.h"
 #include "zstd.h"
 #include "webp/decode.h"
 #include <errno.h>
@@ -7,7 +8,7 @@
 #include <string.h>
 #include <limits.h>
 
-enum { ASSET_HEADER_BYTES = 24, ASSET_ENTRY_BYTES = 16, MAX_BLOCK_BYTES = 1024 * 1024 };
+enum { ASSET_HEADER_BYTES = 24, ASSET_ENTRY_BYTES = 16, MAX_BLOCK_BYTES = 16 * 1024 * 1024 };
 struct AssetFile {
     FILE *source;
     uint64_t physical_bytes, logical_bytes, position;
@@ -16,6 +17,7 @@ struct AssetFile {
     unsigned char *decoded, *stored, *intermediate;
     size_t stored_capacity;
     ZSTD_DCtx *decoder;
+    ImagePack *images;
 };
 
 /** Decode wire integers explicitly; the archive has no native padding or pointer fields. */
@@ -46,7 +48,11 @@ AssetFile *asset_file_open(const char *path, const char *mode)
     file->physical_bytes = file->logical_bytes = (uint64_t)physical;
     unsigned char header[ASSET_HEADER_BYTES];
     size_t bytes = fread(header, 1, sizeof(header), source);
-    if (bytes >= 4 && !memcmp(header, "H1CZ", 4)) {
+    if (bytes >= 4 && !memcmp(header,"H1IP",4)) {
+        file->images=image_pack_open(source,file->physical_bytes);
+        if(!file->images)goto invalid;
+        file->logical_bytes=image_pack_size(file->images);file->compressed=1;
+    } else if (bytes >= 4 && !memcmp(header, "H1CZ", 4)) {
         if (bytes != sizeof(header) || (read_u32(header + 4) != 1 && read_u32(header + 4) != 2)) goto invalid;
         file->version = read_u32(header + 4);
         file->block_size = read_u32(header + 8);
@@ -141,6 +147,10 @@ size_t asset_file_read(void *destination, size_t size, size_t count, AssetFile *
     size_t wanted = size * count, received = 0;
     uint64_t remaining = file->logical_bytes - file->position;
     if (wanted > remaining) wanted = (size_t)remaining;
+    if(file->images) {
+        received=image_pack_read(file->images,file->position,destination,wanted);
+        file->position+=received;if(received<wanted)errno=EIO;return received/size;
+    }
     if (!file->compressed) {
         received = fread(destination, 1, wanted, file->source);
         file->position += received;
@@ -186,6 +196,7 @@ int asset_file_close(AssetFile *file)
 {
     if (!file) return 0;
     int result = fclose(file->source);
+    image_pack_close(file->images);
     ZSTD_freeDCtx(file->decoder);
     free(file->stored); free(file->decoded); free(file->intermediate); free(file);
     return result;

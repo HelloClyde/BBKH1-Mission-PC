@@ -3,6 +3,10 @@
 #include <string.h>
 #include <limits.h>
 #include <time.h>
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#endif
 #define CHECK(value) do { if (!(value)) { fprintf(stderr,"FAIL asset file line %d: %s\n",__LINE__,#value); return 1; } } while (0)
 
 /** Compare complete real game resources through the native decoder, not the Python encoder. */
@@ -24,6 +28,19 @@ static int compare_resource(const char *original, const char *compressed)
 /** Load an independent raw fixture, compare cross-block reads, seek backwards and reject corruption. */
 int main(int argc, char **argv)
 {
+    /* Streaming export is used by offline format converters; errors never become a short successful file. */
+    if(argc==3 && !strcmp(argv[1],"--extract")) {
+#ifdef _WIN32
+        _setmode(_fileno(stdout),_O_BINARY);
+#endif
+        AssetFile *file=asset_file_open(argv[2],"rb"); CHECK(file);
+        CHECK(!asset_file_seek(file,0,SEEK_END)); uint64_t remaining=asset_file_tell(file);
+        CHECK(!asset_file_seek(file,0,SEEK_SET)); unsigned char *buffer=malloc(1048576); CHECK(buffer);
+        while(remaining) { size_t take=remaining>1048576?1048576:(size_t)remaining;
+            CHECK(asset_file_read(buffer,1,take,file)==take && fwrite(buffer,1,take,stdout)==take); remaining-=take;
+        }
+        free(buffer); asset_file_close(file); CHECK(!fflush(stdout)); return 0;
+    }
     if(argc==4 && !strcmp(argv[1],"--compare"))return compare_resource(argv[2],argv[3]);
     CHECK(argc == 2);
     char path[1024];

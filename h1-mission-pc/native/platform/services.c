@@ -57,7 +57,7 @@ static uint32_t data_file_open(SdlGameRuntime *runtime, uint32_t path_address,
     if (!paths_game_file(runtime, basename, path, sizeof(path))) return 0;
     for (unsigned file_slot = 1; file_slot < 64; file_slot++)
         if (!runtime->open_files[file_slot]) {
-            runtime->open_files[file_slot] = fopen(path, native_string(runtime, mode_address));
+            runtime->open_files[file_slot] = game_file_open(path, native_string(runtime, mode_address));
             if (runtime->trace_log) {
                 fprintf(runtime->trace_log, "FILE %s %s -> %u\n", path,
                         native_string(runtime, mode_address),
@@ -307,29 +307,29 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
     } else if (table == 0 && offset == 0x938) {
         return_value =
             second_argument < 64 && runtime->open_files[second_argument]
-                ? (uint32_t)fputc((int)first_argument, runtime->open_files[second_argument])
+                ? (uint32_t)game_file_putc((int)first_argument, runtime->open_files[second_argument])
                 : 0xffffffffu;
     } else if (table == 0 && offset == 0x940) {
         if (fourth_argument < 64 && runtime->open_files[fourth_argument])
-            return_value = (uint32_t)fread(
+            return_value = (uint32_t)game_file_read(
                 native_pointer(runtime, first_argument, second_argument * third_argument),
                 second_argument, third_argument, runtime->open_files[fourth_argument]);
     } else if (table == 0 && offset == 0x944) {
         if (first_argument < 64 && runtime->open_files[first_argument]) {
-            int seek_result = fseek(runtime->open_files[first_argument], (int32_t)second_argument,
+            int seek_result = game_file_seek(runtime->open_files[first_argument], (int32_t)second_argument,
                                     third_argument);
             return_value =
-                seek_result ? 0xffffffffu : (uint32_t)ftell(runtime->open_files[first_argument]);
+                seek_result ? 0xffffffffu : (uint32_t)game_file_tell(runtime->open_files[first_argument]);
         } else
             return_value = 0xffffffffu;
     } else if (table == 0 && offset == 0x924) {
         if (first_argument < 64 && runtime->open_files[first_argument]) {
-            return_value = fclose(runtime->open_files[first_argument]);
+            return_value = game_file_close(runtime->open_files[first_argument]);
             runtime->open_files[first_argument] = NULL;
         }
     } else if (table == 0 && offset == 0x948) {
         return_value = first_argument < 64 && runtime->open_files[first_argument]
-                           ? (uint32_t)ftell(runtime->open_files[first_argument])
+                           ? (uint32_t)game_file_tell(runtime->open_files[first_argument])
                            : 0xffffffffu;
     } else if (table == 0 && offset == 0x94c) {
         if (runtime->service_call_counts[table][offset / 4] == 1) {
@@ -338,7 +338,7 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             fflush(runtime->trace_log);
         }
         if (fourth_argument < 64 && runtime->open_files[fourth_argument])
-            return_value = (uint32_t)fwrite(
+            return_value = (uint32_t)game_file_write(
                 native_pointer(runtime, first_argument, second_argument * third_argument),
                 second_argument, third_argument, runtime->open_files[fourth_argument]);
     } else if (table == 0 && offset == 0x854) {
