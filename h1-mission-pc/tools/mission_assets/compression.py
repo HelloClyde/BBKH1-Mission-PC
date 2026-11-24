@@ -14,6 +14,8 @@ ENTRY = struct.Struct('<QII')
 RUNTIME_SUFFIXES = {'.h1tx', '.h1an', '.h1wg', '.h1td', '.h1mm'}
 FORMAT = 'h1cz-v2'
 _WORKERS = min(8, max(1, (os.cpu_count() or 2) // 2))
+# Load image plugins on the caller before workers enter Pillow's lazy registry initialization.
+Image.init()
 _POOL = ThreadPoolExecutor(max_workers=_WORKERS)
 
 

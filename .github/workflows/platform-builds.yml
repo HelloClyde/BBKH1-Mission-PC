@@ -60,14 +60,18 @@ jobs:
             build/portable-core/host-include/
             build/portable-core/core-build.json
             build/portable-core/wabt/
-      - name: Rebuild original data and test actual native Linux game
+      - name: Install SDL and prepare compressed original data
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libsdl2-dev
           python -m pip install -r requirements-assets.txt
           python h1-mission-pc/tools/prepare_ci_data.py --quality original --out build/ci-data-original
+      - name: Compile actual native Linux game
+        run: |
           cmake -S h1-mission-pc -B build/linux -DCMAKE_BUILD_TYPE=Release -DH1_PORTABLE_CORE_DIR="$PWD/build/portable-core" -DH1_WABT_ROOT="$PWD/build/portable-core/wabt" -DH1_TEST_DATA_DIR="$PWD/build/ci-data-original"
           cmake --build build/linux --parallel 3
+      - name: Run native and actual Linux gameplay checks
+        run: |
           ctest --test-dir build/linux --output-on-failure
           python h1-mission-pc/tools/verify_platform_game.py --executable build/linux/native/h1_mission --data build/ci-data-original --out build/linux-acceptance
       - uses: actions/upload-artifact@v6
