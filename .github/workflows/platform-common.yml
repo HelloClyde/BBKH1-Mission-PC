@@ -93,9 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: macos-15, arch: arm64}
-          - {runner: macos-15-intel, arch: x86_64}
+        include: ${{ fromJSON(inputs.platforms == 'macos-arm64' && '[{"runner":"macos-26","arch":"arm64"}]' || '[{"runner":"macos-26","arch":"arm64"},{"runner":"macos-15-intel","arch":"x86_64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
@@ -182,7 +180,7 @@ jobs:
           compression-level: 9
           retention-days: 1
   android:
-    if: inputs.platforms != 'macos'
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
     name: Android ARM64 APK and emulator
     needs: native-core
     runs-on: ubuntu-24.04
