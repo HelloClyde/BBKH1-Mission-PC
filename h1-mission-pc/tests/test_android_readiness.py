@@ -8,7 +8,7 @@ import subprocess
 from unittest.mock import patch
 from PIL import Image, ImageDraw
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from verify_android_emulator import title_event_loop_ready, wait_for_character, clear_old_trace_logs
+from verify_android_emulator import title_event_loop_ready, wait_for_character, clear_old_trace_logs, window_hierarchy
 
 
 def screenshot(character):
@@ -56,3 +56,20 @@ class AndroidReadinessTests(unittest.TestCase):
             removals=[call.args for call in command.call_args_list if 'rm' in call.args]
             self.assertEqual(len(removals),1)
             self.assertTrue(removals[0][-1].endswith('/game/native-trace.log'))
+
+    def test_transient_missing_hierarchy_cannot_be_parsed_as_a_valid_window(self):
+        missing=subprocess.CalledProcessError(1,['cat'],stderr=b'No such file')
+        valid='<hierarchy><node package="org.bbkh1.mission" /></hierarchy>'
+        replies=['','ERROR: null root node',missing,'','UI hierarchy dumped',valid]
+        with tempfile.TemporaryDirectory() as folder, patch('verify_android_emulator.time.sleep'), \
+             patch('verify_android_emulator.adb',side_effect=replies):
+            root=window_hierarchy(Path(folder))
+            self.assertEqual(root.tag,'hierarchy')
+            self.assertEqual((Path(folder)/'initial-window.xml').read_text(),valid)
+
+    def test_permanently_invalid_hierarchy_still_fails(self):
+        with tempfile.TemporaryDirectory() as folder, patch('verify_android_emulator.time.sleep'), \
+             patch('verify_android_emulator.time.monotonic',side_effect=[0,1,31]), \
+             patch('verify_android_emulator.adb',side_effect=['','null root','cat: file missing']):
+            with self.assertRaisesRegex(AssertionError,'window hierarchy'):
+                window_hierarchy(Path(folder))

@@ -75,6 +75,26 @@ def wait_for_character(output, name, timeout=20):
     raise AssertionError('The character name field did not appear after the real Enter key')
 
 
+def window_hierarchy(output, timeout=30):
+    """Wait for a real accessibility root and use shell-owned storage, avoiding scoped-storage errors."""
+    path = '/data/local/tmp/mission-window.xml'
+    deadline, last_error = time.monotonic()+timeout, ''
+    while time.monotonic() < deadline:
+        try:
+            adb('shell', 'rm', '-f', path)
+            dump = adb('shell', 'uiautomator', 'dump', path)
+            hierarchy = adb('shell', 'cat', path)
+            (output/'initial-window.xml').write_text(hierarchy, encoding='utf-8')
+            root = ET.fromstring(hierarchy)
+            if root.tag != 'hierarchy':
+                raise ValueError('Unexpected accessibility root')
+            return root
+        except (subprocess.CalledProcessError, ET.ParseError, ValueError) as error:
+            last_error = str(error)+'; '+locals().get('dump','')[-300:]+'; '+locals().get('hierarchy','')[:300]
+            time.sleep(0.5)
+    raise AssertionError('Cannot obtain Android window hierarchy: '+last_error)
+
+
 def adb(*arguments, binary=False):
     """Keep command failures visible, including device-side activity errors."""
     try:
@@ -106,10 +126,7 @@ def verify(apk, output):
     wait_for_title(output)
     # Some SystemUI versions cache the setting before the shell changes it.
     # Acknowledge only the known fullscreen tutorial, using its actual UI bounds.
-    adb('shell', 'uiautomator', 'dump', '/sdcard/mission-window.xml')
-    hierarchy = adb('exec-out', 'cat', '/sdcard/mission-window.xml')
-    (output / 'initial-window.xml').write_text(hierarchy, encoding='utf-8')
-    for node in ET.fromstring(hierarchy).iter('node'):
+    for node in window_hierarchy(output).iter('node'):
         if node.get('package') == 'com.android.systemui' and node.get('text') == 'Got it':
             left, top, right, bottom = map(int, re.findall(r'\d+', node.get('bounds', '')))
             adb('shell', 'input', 'tap', str((left + right) // 2), str((top + bottom) // 2))

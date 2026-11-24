@@ -278,6 +278,19 @@ jobs:
           cp platforms/android/app/build/outputs/apk/debug/app-debug.apk build/H1-Mission-Android-ARM64-debug.apk
           python h1-mission-pc/tools/upload_draft_assets.py --repo "$GH_REPO" \
             --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" build/H1-Mission-Android-ARM64-debug.apk
+      - name: Save failed Android checks in the manual draft
+        if: failure() && inputs.release_tag != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -d build/android-acceptance ]; then
+            python -m zipfile -c build/Android-check-diagnostics.zip build/android-acceptance
+            python h1-mission-pc/tools/upload_draft_assets.py --repo "$GH_REPO" \
+              --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" build/Android-check-diagnostics.zip
+          fi
       - uses: actions/upload-artifact@v6
         if: failure()
         continue-on-error: true
