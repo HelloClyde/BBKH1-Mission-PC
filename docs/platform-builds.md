@@ -23,7 +23,7 @@
 
 运行时不包含 `.wasm` 文件、JIT、字节码解释器或 MIPS 执行器。WABT 的小型 C 支持库仅提供内存、函数表和边界异常辅助。地址空间初始提交 32 MiB、上限 1 GiB，采用不搬动的映射；原始常量和 VERSION-2.0 存档格式保持兼容。原 Windows x86 的直接 C 后端继续保留。
 
-生成器：`h1-mission-pc/tools/build_portable_core.py`。CI 的 Linux 任务生成共享 C 产物，Mac 与 Android 只使用本平台编译器编译它；可查看 `core-build.json` 的源码指纹、工具构建日志和检查证据。构建工具的下载校验值固定在工作流中，许可证随产物保存。
+生成器：`h1-mission-pc/tools/build_portable_core.py`。CI 的 Linux 任务生成共享 C 产物，Mac 与 Android 只使用本平台编译器编译它；可查看 `core-build.json` 的源码指纹、工具构建日志和检查证据。中间 C 文件通过本次运行与提交专属的 Actions cache 传递，不依赖下载产物存储额度，也不使用其他提交的备用缓存。诊断截图上传失败不会阻断下游构建；正式安装包上传失败仍会令对应任务失败。构建工具的下载校验值固定在工作流中，许可证随产物保存。
 
 ```sh
 python h1-mission-pc/tools/build_portable_core.py \
