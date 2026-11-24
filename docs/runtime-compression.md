@@ -38,6 +38,8 @@ python h1-mission-pc/tools/compress_runtime_data.py \
 
 转换器拒绝已有输出或源目录内的输出，跳过玩家存档，保留原目录并更新成品清单。不要将 `assets/` 当作输入。`asset_tool.py pack --compressed` 供单独图集回包使用；`prepare_ci_data.py --raw` 仅供旧格式对照实验。
 
+Windows 的 `build.py` 和 `package.py` 也默认压缩生成的资源，并随包保存字体和解码器许可证；源码 ZIP 包含 Zstd 解码器源码。已经压缩的资源不会重复编码。
+
 ## 验证范围
 
 原生读取测试包含旧格式、顺序／跨块／回退读取、损坏校验和、截断文件、无效头和超过 4 GiB 的逻辑定位。Windows x86、x64 构建与回归已通过；已实际运行压缩原版资源的创建角色、保存、重启读档和设置菜单，并在 2560×1440 场景加载压缩地图和 RIFE 动画。
