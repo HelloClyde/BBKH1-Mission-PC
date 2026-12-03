@@ -19,6 +19,55 @@ extern const uint32_t game_initial_data_size;
 void native_trap(unsigned reason) { fprintf(stderr,"Arithmetic trap %u\n",reason); exit(1); }
 #endif
 
+/** Exercise conversions through the same optimized game core used by movement.
+ * A zero double used to enter an infinite significand-normalization loop. */
+static unsigned check_conversions(void) {
+    const uint64_t doubles[] = {0, UINT64_C(0x8000000000000000),
+        UINT64_C(0x3ff0000000000000), UINT64_C(0xc004000000000000),
+        1, UINT64_C(0x000fffffffffffff), UINT64_C(0x0010000000000000),
+        UINT64_C(0x36a0000000000000), UINT64_C(0x380fffffe0000000),
+        UINT64_C(0x47efffffe0000000), UINT64_C(0x7fefffffffffffff),
+        UINT64_C(0x7ff0000000000000), UINT64_C(0xfff0000000000000),
+        UINT64_C(0x7ff8000000000000), UINT64_C(0xfff8000000000001)};
+    const uint singles[] = {0, 0x80000000u, 1, 0x007fffffu, 0x00800000u,
+        0x3f800000u, 0xc0200000u, 0x7f7fffffu, 0x7f800000u, 0xff800000u, 0x7fc00000u};
+    const int integers[] = {0, 1, -1, 16777217, -16777217, INT32_MAX, INT32_MIN};
+    unsigned checks = 0;
+    for (unsigned i=0; i<sizeof(doubles)/sizeof(doubles[0]); ++i) {
+        volatile double value; memcpy((void *)&value, &doubles[i], 8);
+        float converted=(float)value; uint expected; memcpy(&expected, &converted, 4);
+        uint got=soft_f64_to_f32((uint)doubles[i], (uint)(doubles[i]>>32));
+        int nan=(doubles[i]&UINT64_C(0x7ff0000000000000))==UINT64_C(0x7ff0000000000000) &&
+                (doubles[i]&UINT64_C(0xfffffffffffff));
+        if (nan ? ((got&0x7f800000u)!=0x7f800000u || !(got&0x7fffffu)) : got!=expected) {
+            fprintf(stderr,"f64_to_f32 input=%016llx got=%08x expected=%08x\n",
+                    (unsigned long long)doubles[i],got,expected); exit(1);
+        }
+        ++checks;
+    }
+    for (unsigned i=0; i<sizeof(singles)/sizeof(singles[0]); ++i) {
+        volatile float value; memcpy((void *)&value, &singles[i], 4);
+        double converted=(double)value; uint64_t expected; memcpy(&expected, &converted, 8);
+        uint64_t got=soft_f32_to_f64(singles[i]);
+        int nan=(singles[i]&0x7f800000u)==0x7f800000u && (singles[i]&0x7fffffu);
+        if (nan ? ((got&UINT64_C(0x7ff0000000000000))!=UINT64_C(0x7ff0000000000000) ||
+                   !(got&UINT64_C(0xfffffffffffff))) : got!=expected) {
+            fprintf(stderr,"f32_to_f64 input=%08x got=%016llx expected=%016llx\n",
+                    singles[i],(unsigned long long)got,(unsigned long long)expected); exit(1);
+        }
+        ++checks;
+    }
+    for (unsigned i=0; i<sizeof(integers)/sizeof(integers[0]); ++i) {
+        volatile int value=integers[i]; float single=(float)value; double wide=(double)value;
+        uint expected; uint64_t expected64; memcpy(&expected,&single,4); memcpy(&expected64,&wide,8);
+        if (soft_i32_to_f32((uint)value)!=expected || soft_i32_to_f64((uint)value)!=expected64) {
+            fprintf(stderr,"integer conversion input=%d\n",value); exit(1);
+        }
+        checks+=2;
+    }
+    return checks;
+}
+
 int main(void) {
 #ifdef H1_PORTABLE_NATIVE
     if (!portable_core_initialize()) return 1;
@@ -45,7 +94,8 @@ int main(void) {
         if(got64!=want64){fprintf(stderr,"f64 op=%u inputs=%u,%u got=%016llx expected=%016llx\n",op,i,j,(unsigned long long)got64,(unsigned long long)want64);return 1;}
         checks+=2;
     }
-    printf("PASS %u native float/double arithmetic cases, including both return words\n",checks);
+    unsigned conversions=check_conversions();
+    printf("PASS %u native arithmetic and %u conversion cases, including signed zero and subnormals\n",checks,conversions);
 #ifdef H1_PORTABLE_NATIVE
     portable_core_shutdown();
 #else

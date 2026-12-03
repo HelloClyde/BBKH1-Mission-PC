@@ -1095,6 +1095,9 @@ uint64_t soft_i32_to_f64(uint32_t value)
     locals.parts = 3;
     if (value == 0) {
         locals.parts = 2;
+        locals.saved_value_next = 0;
+        locals.saved_value_candidate = 0;
+        locals.saved_value_previous = 0;
     } else {
         locals.saved_value_next = 0x3c;
         if (locals.saved_value != 0) {
@@ -1473,6 +1476,12 @@ static uint32_t soft_f64_unpack(uint32_t *value_words, uint32_t *parts)
     shifted_value = *value_words;
     masked_value_next = mantissa_word & 0xfffff;
     parts[1] = mantissa_word >> 0x1f;
+    /* Zero and infinity have no significand/exponent to unpack. Define those
+     * fields too: callers read the whole record before packing it. Leaving them
+     * indeterminate let Clang remove the zero branch and normalize zero forever. */
+    parts[2] = 0;
+    parts[4] = 0;
+    parts[5] = 0;
     if (masked_value == 0) {
         if (shifted_value != 0 || masked_value_next != 0) {
             masked_value_next = masked_value_next << 8 | shifted_value >> 0x18;

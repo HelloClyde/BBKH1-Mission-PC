@@ -13,6 +13,11 @@ HOST_HEADERS = ['runtime', 'bitmap', 'map_view', 'map_view_skin', 'textures',
                 'terrain', 'gpu_scene', 'minimap', 'actor_animation', 'settings_skin']
 MATH_EXPORTS = ['soft_f32_' + name for name in ['add', 'subtract', 'multiply', 'divide']] + [
     'soft_f64_' + name for name in ['add', 'subtract', 'multiply', 'divide']]
+MATH_SIGNATURES = {name: ('ulonglong', 4) if name.startswith('soft_f64_') else ('uint', 2)
+                   for name in MATH_EXPORTS}
+MATH_SIGNATURES.update({'soft_f64_to_f32': ('uint', 2), 'soft_f32_to_f64': ('ulonglong', 1),
+                        'soft_i32_to_f64': ('ulonglong', 1), 'soft_i32_to_f32': ('uint', 1)})
+MATH_EXPORTS = list(MATH_SIGNATURES)
 
 
 def bindings(calls):
@@ -98,8 +103,8 @@ def build(sdk, wabt, output):
     (include / 'data_layout.h').write_text('#include "portable/core.h"\n' + layout, encoding='utf-8')
     math = ['#include "portable/core_internal.h"', '#include "runtime/float32.h"', '#include "runtime/float64.h"']
     for name in MATH_EXPORTS:
-        wide = name.startswith('soft_f64_')
-        result, arguments = ('ulonglong', ['a','b','c','d']) if wide else ('uint', ['a','b'])
+        result, argument_count = MATH_SIGNATURES[name]
+        arguments = ['a', 'b', 'c', 'd'][:argument_count]
         math += [f'/** Native scalar adapter for the original {name} arithmetic contract. */',
                  result + ' ' + name + '(' + ', '.join('uint ' + arg for arg in arguments) + ') {',
                  '    PORTABLE_CALL_GUARD();',

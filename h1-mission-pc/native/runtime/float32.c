@@ -680,6 +680,8 @@ uint32_t soft_i32_to_f32(uint32_t value)
     locals.parts = 3;
     if (value == 0) {
         locals.parts = 2;
+        locals.saved_value_next = 0;
+        locals.saved_value_previous = 0;
     } else {
         locals.saved_value_next = 0x1e;
         locals.saved_value_previous = value;
@@ -886,6 +888,10 @@ static uint32_t soft_f32_unpack(uint32_t *value_word, uint32_t *parts)
     masked_value = float32_term >> 0x17 & 0xff;
     parts[1] = float32_term >> 0x1f;
     masked_value_next = float32_term & 0x7fffff;
+    /* All classifications must initialize the record consumed by conversions,
+     * including signed zero and infinity, whose significands are empty. */
+    parts[2] = 0;
+    parts[3] = 0;
     if (masked_value == 0) {
         float32_result = 2;
         if (masked_value_next != 0) {

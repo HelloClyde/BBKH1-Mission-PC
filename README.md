@@ -12,6 +12,8 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 地图默认以 [60 FPS 目标独立绘制](docs/rendering-60fps.md)，使用 GPU 合成和移动插值；原版 30ms 逻辑速度保留。同一 2K 城门行走场景实测平均窗口提交约 60 FPS，复杂场景和首次加载仍可能停顿。
 
+已修复[角色朝向计算中的零值浮点转换死循环](docs/windows-freeze-float-conversion.md)，它曾导致 Windows 窗口无响应而音乐继续播放；新增转换回归检查已在 x86 和 x64 构建通过。
+
 角色动作现已接入 [RIFE 4 倍插帧 → SAM 3.1 视频抠图与原生播放](docs/actor-animation-runtime.md)，覆盖 105 套角色的 721 个方向。接受的动作 PNG 与回包清单位于 `assets/mission-animations/`；少量坏相位使用最近的合格姿势，整段不可用时保留原关键帧。游戏运行和普通回包不需要模型或 ComfyUI。此前 [RIFE 初步试做](docs/animation-interpolation.md) 保留为对照记录。
 
 视野控件已按[原菜单画风](docs/map-view-skin.md)替换为 GPT 生成的金色雕花、石纹底板和宋体字样，独立素材及提示词随源码保存。
