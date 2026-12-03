@@ -1,0 +1,193 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "flux-2-klein-9b-fp8.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "h1_map_flux_detail/6831988a5ae8870f30a030db0d459b9f632d3f9b18169a0ebb5fc981d79c8b7d.png"
+    }
+  },
+  "3": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+      "type": "flux2",
+      "device": "default"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "3",
+        0
+      ],
+      "text": "High-detail repaint of this exact isometric fantasy game ground texture. This is a crop of an actual continuous map, with its real adjacent tiles. Preserve the macro material layout, scale, camera, perspective and light direction, while replacing old blurry texture with explicit fine material structure. Use stable diffuse game lighting. This is ground only: no buildings, characters, signs, lettering, borders or objects casting shadows. No painterly smearing, sharpening halos or random white speckle. Repaint the existing small irregular flat paving stones: legible chipped stone edges, mineral grain, fine cracks and clean shallow mortar joints. Preserve the road footprint, diagonal stone-course direction and existing paving scale. Keep the pale warm limestone palette. No raised boulders or extra paving outside the road."
+    }
+  },
+  "7": {
+    "class_type": "ImageScale",
+    "inputs": {
+      "image": [
+        "2",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "width": 2304,
+      "height": 1152,
+      "crop": "disabled"
+    }
+  },
+  "8": {
+    "class_type": "SplitImageToTileList",
+    "inputs": {
+      "image": [
+        "7",
+        0
+      ],
+      "tile_width": 1024,
+      "tile_height": 1024,
+      "overlap": 128
+    }
+  },
+  "9": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "8",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "6",
+        0
+      ],
+      "latent": [
+        "9",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "conditioning": [
+        "10",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 42
+    }
+  },
+  "13": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "14": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+      "steps": 4,
+      "width": 1024,
+      "height": 1024
+    }
+  },
+  "15": {
+    "class_type": "SplitSigmasDenoise",
+    "inputs": {
+      "sigmas": [
+        "14",
+        0
+      ],
+      "denoise": 1.0
+    }
+  },
+  "16": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "12",
+        0
+      ],
+      "guider": [
+        "11",
+        0
+      ],
+      "sampler": [
+        "13",
+        0
+      ],
+      "sigmas": [
+        "15",
+        1
+      ],
+      "latent_image": [
+        "9",
+        0
+      ]
+    }
+  },
+  "17": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "16",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "ImageMergeTileList",
+    "inputs": {
+      "image_list": [
+        "17",
+        0
+      ],
+      "final_width": 2304,
+      "final_height": 1152,
+      "overlap": 128
+    }
+  },
+  "5": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "18",
+        0
+      ],
+      "filename_prefix": "h1_map_flux_detail/road/strength-10"
+    }
+  }
+}

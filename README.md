@@ -2,7 +2,7 @@
 
 H1《使命》的原生 C / SDL2 PC 移植。**默认构建已改为直接调用 C 函数**：没有 MIPS 指令执行器、寄存器数组、PC 调度循环，也不加载 `mission.bin`。此前保留 CPU 状态的静态翻译版移到了 `h1-mission-pc/legacy/`，默认不编译。
 
-Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel 和 Android ARM64 的完整原生构建](docs/platform-builds.md)。64 位版在构建时将四字节游戏数据 ABI 转为有边界的内存地址，生成 C 再由目标平台编译器编译；运行时使用本机机器码与 SDL，不分发字节码或解释器，保持原存档布局。游戏及数学运行库源码按玩法、界面、资源和脚本等职责划分为 59 个模块，维护的函数均使用职责名称并添加注释；SDL 平台另有独立模块。模块索引见 [源码结构](docs/source-layout.md)，来源见 [原生 C 说明](docs/native-c.md)。仓库保持私有，尚无 tag 或 Release。
+Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel 和 Android ARM64 的完整原生构建](docs/platform-builds.md)。64 位版在构建时将四字节游戏数据 ABI 转为有边界的内存地址，生成 C 再由目标平台编译器编译；运行时使用本机机器码与 SDL，不分发字节码或解释器，保持原存档布局。游戏及数学运行库源码按玩法、界面、资源和脚本等职责划分为 59 个模块，维护的函数均使用职责名称并添加注释；SDL 平台另有独立模块。模块索引见 [源码结构](docs/source-layout.md)，来源见 [原生 C 说明](docs/native-c.md)。仓库保持私有，成品下载以仓库的 Release 为准。
 
 ## 快速开始
 
@@ -16,7 +16,7 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 视野控件已按[原菜单画风](docs/map-view-skin.md)替换为 GPT 生成的金色雕花、石纹底板和宋体字样，独立素材及提示词随源码保存。
 
-最新修正了城门门洞的灰色抠图残留，并优化 2K 位图绘制；原游戏计时和绘制像素保持不变。砖道 Tile 试做已放弃，保留当前 SeedVR 地表，详见[城门、性能与砖道对照](docs/citygate-performance.md)。
+最新修正了城门门洞的灰色抠图残留，并优化 2K 位图绘制；原游戏计时和绘制像素保持不变，详见[城门、性能与砖道对照](docs/citygate-performance.md)。地图地表当前使用 [LoRA V17B](docs/map-neighbor-lora.md)，后续全地图 FLUX 试验经对比已撤回。
 
 右上角新增[小地图](docs/minimap.md)，显示整张地图、人物位置和朝向、当前视野框及坐标；按 Tab、右摇杆向上推一次或点击标题栏折叠。覆盖 30 张原地图，底图使用原地图和原画，不改现有游戏贴图。
 
@@ -42,7 +42,7 @@ cd build
 ./h1_mission.exe
 ```
 
-恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。仓库保留完整素材母版，成品提供 [无损及 1 GB 压缩选项](docs/runtime-compression.md)，安装后仍保持压缩、按需解码。完整 2K 有损包为 993.6 MB，安装 999.8 MB；保留全部分辨率和动画帧，UI 与透明通道无损。
+恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。仓库保留完整素材母版，成品提供 [无损及压缩选项](docs/runtime-compression.md)，安装后仍保持压缩、按需解码。此前 2K 有损包为 993.6 MB、安装 999.8 MB；当前 V17B 地图与后续主菜单精修已增加体积，尚未重新发布成品包，不能将旧包体积视为当前版本。全部分辨率和动画帧保留，UI 与透明通道无损。
 
 界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
 
@@ -50,7 +50,9 @@ cd build
 
 “物品整理”HUD11 随后按[原字与原铭牌](docs/hud-item-panel.md)恢复，完整原图直接 SeedVR，不再重贴粗体字或改亮底板；其余 16 张 HUD／面板保持。
 
-光明城地面现按[实际地图拼接 → SeedVR → 重叠融合 → 按世界坐标拆分](docs/world-ground.md)处理，直接保留恢复后的完整草地与石路 RGB，改善旧平滑地表的模糊和接缝。56 张可编辑母版与实际工作流已保留，既有水面保持；其他 29 张地表地图目前只做覆盖核对。
+当前全部 30 张地图的地面采用[真实邻接上下文 → Qwen LoRA V17B → 提取中心与去键色边缘修复](docs/map-neighbor-lora.md)，覆盖 2,020 张独立图块，逻辑尺寸与锚点保持原样。默认回包使用显式地面图集选择器；已完成 30 张图集原生解码和六组 Windows SDL 2K 场景检查，部分材质／明暗接缝仍可能存在。完整地图可用[三版对比页](docs/map-flux-all-comparison/index.html)查看；[全量 FLUX 试验](docs/map-flux-all.md)母版保留作对比，用户更满意 V17B，游戏已恢复为 V17B。此前 [SeedVR 世界地面](docs/world-ground.md)保留为历史母版。
+
+主菜单背景沿用用户确认的 [FLUX Tile 局部精修](docs/menu-flux-tile.md)，增加左侧藤蔓、骑士与远处城堡细节；标题和按钮保留原像素。
 
 [选中按钮接缝修复](docs/ui-atlas-seams.md)限制源区域采样，并修正四张按钮图集的分隔线晕边和声音开关底色；保留现有原字和按钮布局。
 

@@ -11,7 +11,7 @@ import subprocess
 
 from PIL import Image
 
-from mission_assets.comfy_batch import atomic_json
+from mission_assets.atomic_json import atomic_json
 from mission_assets.textures import load_profile,write_profile_texture
 
 

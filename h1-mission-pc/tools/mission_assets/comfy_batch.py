@@ -5,22 +5,13 @@ import io
 import json
 from pathlib import Path
 import time
-import uuid
 
 from PIL import Image
 import requests
 
 from .qwen21 import workflow as qwen_workflow
 from .seedvr import SeedVRClient
-
-
-def atomic_json(path, value):
-    """Commit a small state file without exposing a partially written JSON document."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)
+from .atomic_json import atomic_json
 
 
 def independent_workflow(engine, reference, size, prefix, prompt="", steps=40):

@@ -36,8 +36,8 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
         if animations['pending']:
             raise ValueError('Actor animation masters are incomplete')
         animation_count = len(animations['resources'])
-        if not report.get('world_ground'):
-            raise ValueError('Accepted world ground was not packed')
+        if not (report.get('world_ground') or report.get('terrain_atlas')):
+            raise ValueError('Accepted world ground or atlas ground was not selected')
         config = ('[display]\nwindow_width=1280\nwindow_height=720\n'
                   'render_width=2560\nrender_height=1440\nfilter=linear\n'
                   '[assets]\ntexture_directory=data/textures\ncache_mb=512\n')
@@ -77,6 +77,7 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
         original_index_matches=report['original_index_matches'],
         texture_count=len(report['native_texture_resource_ids']),
         animation_count=animation_count, runtime_storage=storage,
+        terrain_mode='atlas' if report.get('terrain_atlas') else 'world' if report.get('world_ground') else 'original',
         runtime_format='h1ip-v1' if compressed == 'compact' else FORMAT if compressed else 'legacy-raw')
     (destination / 'data-build.json').write_text(json.dumps(identity, indent=2) + '\n', encoding='utf-8')
     print(f'Ready: {destination} ({quality})')

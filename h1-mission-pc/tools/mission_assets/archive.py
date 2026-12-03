@@ -37,6 +37,47 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def pack_terrain_assets(profile_root, destination, profile):
+    """Select one accepted ground renderer and remove superseded runtime overlays only."""
+    policy = profile.get('terrain', {})
+    terrain = destination / 'terrain'
+    if policy.get('mode') == 'atlas':
+        ids = policy.get('resource_ids', [])
+        if not ids or any(type(value) is not int or not 1 <= value <= 65535 for value in ids) or len(set(ids)) > 256:
+            raise ValueError('Atlas ground requires explicit valid resource IDs')
+        resource_ids = {resource['id'] for resource in profile['resources']}
+        if not set(ids) <= resource_ids:
+            raise ValueError('Atlas ground IDs are absent from the texture profile')
+        terrain.mkdir(parents=True, exist_ok=True)
+        for resource_id in ids:
+            (terrain / f'world-{resource_id:05d}.h1wg').unlink(missing_ok=True)
+        (terrain / 'grass-detail.h1td').unlink(missing_ok=True)
+        receipt = dict(format='h1-atlas-ground-selection', version=1, resource_ids=sorted(set(ids)),
+                       revision=policy.get('revision'), legacy_world_overlay=False, legacy_grass_detail=False)
+        write_json(terrain / 'atlas-ground.json', receipt)
+        # The small bounded runtime selector enables continuous, unfiltered atlas sampling.
+        selected = receipt['resource_ids']
+        (terrain / 'atlas-ground.h1at').write_bytes(
+            struct.pack('<4sII', b'H1AT', 1, len(selected)) + struct.pack('<' + 'I' * len(selected), *selected))
+        return {'terrain_atlas': receipt}
+    if policy.get('mode') not in (None, 'world'):
+        raise ValueError('Unknown terrain rendering policy')
+    (terrain / 'atlas-ground.h1at').unlink(missing_ok=True)
+    (terrain / 'atlas-ground.json').unlink(missing_ok=True)
+    from .ground_detail import pack_ground_detail
+    from .ground_world_pack import pack_world_ground
+    result = {}
+    detail = pack_ground_detail(profile_root / 'ground-detail', terrain)
+    if detail is not None:
+        result['ground_detail'] = detail
+    else:
+        (terrain / 'grass-detail.h1td').unlink(missing_ok=True)
+    world = pack_world_ground(profile_root / 'world-ground', terrain)
+    if world is not None:
+        result['world_ground'] = world
+    return result
+
+
 def write_catalog(root, entries):
     """Build an offline image browser with small first-frame previews and stable resource IDs."""
     cards = []
@@ -237,11 +278,11 @@ def pack(source_directory, destination, resize_images=False, profile_path=None, 
     if destination.is_relative_to(root):
         raise ValueError("Pack output must be outside the editable asset tree")
     manifest = load_manifest(root)
-    profile_root, profile_resources = None, {}
+    profile_root, profile_resources, profile = None, {}, None
     if profile_path:
         if resize_images:
             raise ValueError("A native-resolution profile cannot be combined with --resize-images")
-        profile_root, profile_resources, _ = load_profile(profile_path, root, manifest)
+        profile_root, profile_resources, profile = load_profile(profile_path, root, manifest)
     slots = manifest["archive"]["index_slots"]
     if not isinstance(slots, int) or not 1 <= slots <= 65535:
         raise ValueError("Invalid index slot count")
@@ -358,18 +399,12 @@ def pack(source_directory, destination, resize_images=False, profile_path=None, 
         font_assets = root.parent / "fonts"
         if font_assets.is_dir():
             shutil.copytree(font_assets, destination / "fonts", dirs_exist_ok=True)
-        ground = None
         if profile_path:
-            from .ground_detail import pack_ground_detail
-            ground = pack_ground_detail(Path(profile_path).resolve().parent / "ground-detail", destination / "terrain")
-            if ground is not None:
-                report["ground_detail"] = ground
-            from .ground_world_pack import pack_world_ground
-            world = pack_world_ground(Path(profile_path).resolve().parent / "world-ground", destination / "terrain")
-            if world is not None:
-                report["world_ground"] = world
-        if ground is None:
+            report.update(pack_terrain_assets(Path(profile_path).resolve().parent, destination, profile))
+        else:
             (destination / "terrain" / "grass-detail.h1td").unlink(missing_ok=True)
+            (destination / "terrain" / "atlas-ground.h1at").unlink(missing_ok=True)
+            (destination / "terrain" / "atlas-ground.json").unlink(missing_ok=True)
         write_json(destination / "asset-build.json", report)
         return report
     finally:

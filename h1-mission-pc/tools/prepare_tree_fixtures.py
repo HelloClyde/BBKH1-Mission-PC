@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-from mission_assets.comfy_batch import atomic_json
+from mission_assets.atomic_json import atomic_json
 from mission_assets.restoration_policy import load_policy
 
 

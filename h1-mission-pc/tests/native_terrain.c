@@ -155,6 +155,21 @@ int main(void)
     CHECK(!sdl_terrain_draw(r, 741, 128, 64, 40, 128, cells, 0));
     CHECK(r->canvas_pixels[0][0] == 0x998877);
     sdl_terrain_shutdown(r);
+    /* Accepted atlas mode needs no grass material and must preserve exact colors on
+     * both sides of every diamond, including noninteger output scales and cache edges. */
+    char selector[220];snprintf(selector,sizeof(selector),"%s/atlas-ground.h1at",materials);
+    f=fopen(selector,"wb");CHECK(f);
+    uint32_t selected[4]={0,1,1,741};memcpy(selected,"H1AT",4);
+    CHECK(fwrite(selected,4,4,f)==4);fclose(f);
+    for(int y=0;y<128;++y)for(int x=0;x<40;++x)cells[y*40+x]=(x+y/2)&1;
+    CHECK(sdl_terrain_draw(r,741,128,64,40,128,cells,0));
+    for(int i=0;i<1920*1080;++i)
+        CHECK(allocation[i]==0x96af78 || allocation[i]==0x507841);
+    stable=allocation[302*1920+202];
+    CHECK(sdl_terrain_draw(r,741,129,65,40,128,cells,0));
+    CHECK(allocation[300*1920+200]==stable);
+    CHECK(sdl_terrain_draw(r,741,-32,-16,40,128,cells,0));CHECK(allocation[0]==0);
+    sdl_terrain_shutdown(r);CHECK(!_unlink(selector));
     free(allocation);
     r->canvas_pixels[0] = NULL;
     _unlink(atlas);

@@ -1,0 +1,200 @@
+{
+  "prompt_id": "f746ce61-9d7a-4884-9b0e-f543e06969b4",
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_menu_flux_regions/331f4434331e08e2b6908eb7847b84f6c1791e1e2ed8c55632ef9f6f4b30de25.png"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "Restore the exact visible fragment of this fantasy title illustration. This is a spatial crop from a larger image, not a request for a new composition. Keep the existing perspective, large outlines, placement and original sunset lighting. Replace old smeared low-resolution surface texture with explicit readable high-resolution material detail. Keep the reference colors, avoid halos and random speckle. Do not add objects, lettering, new silhouettes, frames or borders. Do not zoom, recenter or complete objects cut by the crop. Detail the existing distant castle and old stone city. Preserve the skyline, dome, spire, facade, all major arches, roof outlines and building positions. Resolve individual masonry blocks, carved window arches, columns, mortar joints, stone relief and roof-tile courses. Retain depth with subtle warm contrast, but replace old blurry brush smears with legible architectural detail. No new towers, buildings, windows floating in the sky, enlarged castle or changed architectural layout."
+      }
+    },
+    "7": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "2",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1536,
+        "height": 1584,
+        "crop": "disabled"
+      }
+    },
+    "8": {
+      "class_type": "SplitImageToTileList",
+      "inputs": {
+        "image": [
+          "7",
+          0
+        ],
+        "tile_width": 1024,
+        "tile_height": 1024,
+        "overlap": 128
+      }
+    },
+    "9": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "8",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "6",
+          0
+        ],
+        "latent": [
+          "9",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "conditioning": [
+          "10",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "13": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "14": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 8,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "15": {
+      "class_type": "SplitSigmasDenoise",
+      "inputs": {
+        "sigmas": [
+          "14",
+          0
+        ],
+        "denoise": 0.875
+      }
+    },
+    "16": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "12",
+          0
+        ],
+        "guider": [
+          "11",
+          0
+        ],
+        "sampler": [
+          "13",
+          0
+        ],
+        "sigmas": [
+          "15",
+          1
+        ],
+        "latent_image": [
+          "9",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "16",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "18": {
+      "class_type": "ImageMergeTileList",
+      "inputs": {
+        "image_list": [
+          "17",
+          0
+        ],
+        "final_width": 1536,
+        "final_height": 1584,
+        "overlap": 128
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "18",
+          0
+        ],
+        "filename_prefix": "h1_menu_flux_regions/castle"
+      }
+    }
+  },
+  "submitted": 1796112891.9319777,
+  "status": "complete",
+  "seconds": 30.016,
+  "output_sha256": "831637b78b9f18d60309677936b54df6da2c48ee6720c4161d1049aa4fd9879c"
+}

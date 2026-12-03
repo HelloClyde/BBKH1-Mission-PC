@@ -1,0 +1,200 @@
+{
+  "prompt_id": "d0e81134-2c09-43c8-aac6-b5b194077828",
+  "workflow": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "h1_map_flux_detail/375fd0d6efaca6f5fc0bc9b7d83f11e0b6ab475a755918c778a7ce5e98dbfea9.png"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "High-detail repaint of this exact isometric fantasy game ground texture. This is a crop of an actual continuous map, with its real adjacent tiles. Preserve the macro material layout, scale, camera, perspective and light direction, while replacing old blurry texture with explicit fine material structure. Use stable diffuse game lighting. This is ground only: no buildings, characters, signs, lettering, borders or objects casting shadows. No painterly smearing, sharpening halos or random white speckle. Repaint a close isometric ground surface of very short natural grass with fine small blades, sparse tiny dry tips, granular soil showing through and subtle organic variation. Preserve the original grass coverage and patch boundaries. No tall tufts, bushes, broad leaves, flowers or oversized plants."
+      }
+    },
+    "7": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "2",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 2304,
+        "height": 1152,
+        "crop": "disabled"
+      }
+    },
+    "8": {
+      "class_type": "SplitImageToTileList",
+      "inputs": {
+        "image": [
+          "7",
+          0
+        ],
+        "tile_width": 1024,
+        "tile_height": 1024,
+        "overlap": 128
+      }
+    },
+    "9": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "8",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "6",
+          0
+        ],
+        "latent": [
+          "9",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "conditioning": [
+          "10",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "13": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "14": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": 4,
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    "15": {
+      "class_type": "SplitSigmasDenoise",
+      "inputs": {
+        "sigmas": [
+          "14",
+          0
+        ],
+        "denoise": 1.0
+      }
+    },
+    "16": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "12",
+          0
+        ],
+        "guider": [
+          "11",
+          0
+        ],
+        "sampler": [
+          "13",
+          0
+        ],
+        "sigmas": [
+          "15",
+          1
+        ],
+        "latent_image": [
+          "9",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "16",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "18": {
+      "class_type": "ImageMergeTileList",
+      "inputs": {
+        "image_list": [
+          "17",
+          0
+        ],
+        "final_width": 2304,
+        "final_height": 1152,
+        "overlap": 128
+      }
+    },
+    "5": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "18",
+          0
+        ],
+        "filename_prefix": "h1_map_flux_detail/grass/strength-10"
+      }
+    }
+  },
+  "submitted": 1796114750.791198,
+  "status": "complete",
+  "seconds": 30.021,
+  "output_sha256": "83f219cf743d771e5a7291a9b5a4066924060554a652c1b2f50f38e5f9bc57ab"
+}

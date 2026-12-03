@@ -27,7 +27,8 @@ typedef struct TerrainChunk {
     struct TerrainChunk *next;
 } TerrainChunk;
 typedef struct TerrainState {
-    int checked, available;
+    int checked, available, atlas_only;
+    unsigned atlas_resource_count, atlas_resources[256];
     int density;
     unsigned material_width, material_height, logical_width, logical_height;
     int16_t *detail;
@@ -131,6 +132,11 @@ static void terrain_clear_chunks(TerrainState *s)
 /** 读取固定格式的原生图集；不是 64×32 地表或超过内存界限时安全回退。 */
 static int terrain_load_atlas(SdlGameRuntime *r, TerrainState *s, unsigned id)
 {
+    if (s->atlas_only) {
+        unsigned index = 0;
+        while (index < s->atlas_resource_count && s->atlas_resources[index] != id) ++index;
+        if (index == s->atlas_resource_count) return 0;
+    }
     if (s->resource_id == id && s->atlas)
         return 1;
     if (s->rejected_resource_id == id)
@@ -180,7 +186,8 @@ static int terrain_load_atlas(SdlGameRuntime *r, TerrainState *s, unsigned id)
             }
         }
         /* 非菱形或局部透明的其他玩法图集保持原样，不能用地表规则裁掉其内容。 */
-        if (colored && overlap && (float)intersection / overlap < .90f) {
+        /* Explicit accepted atlas sets include real alpha cutouts in transition tiles. */
+        if (!s->atlas_only && colored && overlap && (float)intersection / overlap < .90f) {
             if (r->trace_log)
                 fprintf(r->trace_log, "TERRAIN_FALLBACK resource=%u frame=%u reason=non-diamond\n",
                         id, frame);
@@ -201,6 +208,8 @@ static int terrain_load_atlas(SdlGameRuntime *r, TerrainState *s, unsigned id)
     s->texture_height = h[5];
     s->frame_columns = h[6];
     s->frame_rows = h[7];
+    if (s->atlas_only && r->trace_log)
+        fprintf(r->trace_log,"TERRAIN_ATLAS_TEXTURE resource=%u logical=64x32 physical=%ux%u grid=%ux%u\n",id,h[4],h[5],h[6],h[7]);
     return 1;
 }
 
@@ -223,6 +232,20 @@ static TerrainColor terrain_sample(TerrainState *s, float wx, float wy, float *g
     unsigned ix = (unsigned)fmaxf(0, fminf(s->texture_width - 1, x));
     unsigned iy = (unsigned)fmaxf(0, fminf(s->texture_height - 1, y));
     uint32_t p = s->atlas[((size_t)frame * s->texture_height + iy) * s->texture_width + ix];
+    /* A continuous owner diamond can round to the transparent texel immediately outside
+     * its raster edge. Extend RGB from that same tile only; interior cutouts stay empty. */
+    if (!(p >> 24) && s->atlas_only) {
+        float edge = fminf(fminf(u-a, 1-(u-a)), fminf(v-b, 1-(v-b)));
+        if (edge <= 3.0f / s->texture_width + 3.0f / s->texture_height) {
+            int best = 19;
+            for (int dy=-3; dy<=3; ++dy) for (int dx=-3; dx<=3; ++dx) {
+                int tx=(int)ix+dx, ty=(int)iy+dy, distance=dx*dx+dy*dy;
+                if (tx<0 || ty<0 || tx>=(int)s->texture_width || ty>=(int)s->texture_height || distance>=best) continue;
+                uint32_t candidate=s->atlas[((size_t)frame*s->texture_height+ty)*s->texture_width+tx];
+                if ((candidate>>24)>=128) { p=candidate; best=distance; }
+            }
+        }
+    }
     if (!(p >> 24))
         return (TerrainColor){0, 0, 0};
     if (grass)
@@ -315,6 +338,18 @@ static TerrainChunk *terrain_build_chunk(TerrainState *s, int cx, int cy)
     TerrainChunk *chunk = calloc(1, sizeof(*chunk));
     if (!chunk)
         return NULL;
+    if (s->atlas_only) {
+        chunk->pixels = malloc((size_t)pw * ph * 4);
+        if (!chunk->pixels) { free(chunk); return NULL; }
+        for (int y=0; y<ph; ++y) for (int x=0; x<pw; ++x) {
+            float wx=cx*CHUNK_WIDTH+(x-TERRAIN_BORDER+.5f)/s->density;
+            float wy=cy*CHUNK_HEIGHT+(y-TERRAIN_BORDER+.5f)/s->density;
+            int visible;
+            TerrainColor color=terrain_sample(s,wx,wy,NULL,&visible);
+            chunk->pixels[y*pw+x]=visible ? (unsigned)color.r<<16 | (unsigned)color.g<<8 | (unsigned)color.b : 0;
+        }
+        goto completed_chunk;
+    }
     int world_complete = 0;
     uint32_t *world = terrain_world_chunk(&s->world, cx, cy, s->density, TERRAIN_BORDER, &world_complete);
     if (world && world_complete) {
@@ -433,6 +468,7 @@ static int terrain_build_worker(void *argument)
     const TerrainState *source = job->source;
     /* 只复制冻结的输入；不读取主线程正在更新的 LRU、计数器或后台任务状态。 */
     TerrainState local = {0};
+    local.atlas_only = source->atlas_only;
     local.density = source->density;
     local.material_width = source->material_width;
     local.material_height = source->material_height;
@@ -449,11 +485,11 @@ static int terrain_build_worker(void *argument)
     local.columns = source->columns;
     local.rows = source->rows;
     local.cells = source->cells;
-    local.original = malloc(CW * CH * sizeof(TerrainColor));
-    local.corrected = malloc(CW * CH * sizeof(TerrainColor));
+    local.original = source->atlas_only ? NULL : malloc(CW * CH * sizeof(TerrainColor));
+    local.corrected = source->atlas_only ? NULL : malloc(CW * CH * sizeof(TerrainColor));
     local.generated_chunks = 0;
     local.generated_ms = 0;
-    if (local.original && local.corrected)
+    if (local.atlas_only || (local.original && local.corrected))
         job->result = terrain_build_chunk(&local, job->x, job->y);
     job->milliseconds = local.generated_ms;
     free(local.original);
@@ -634,6 +670,24 @@ static TerrainState *terrain_state(SdlGameRuntime *r)
         return s;
     s->checked = 1;
     char path[512];
+    snprintf(path, sizeof(path), "%s/../terrain/atlas-ground.h1at", r->display.texture_directory);
+    AssetFile *selection = asset_file_open(path, "rb");
+    if (selection) {
+        uint32_t header[3];
+        int valid = asset_file_read(header,4,3,selection)==3 && !memcmp(header,"H1AT",4) && header[1]==1 && header[2]>0 && header[2]<=256;
+        if (valid) {
+            s->atlas_resource_count=header[2];
+            valid=asset_file_read(s->atlas_resources,4,header[2],selection)==header[2] && asset_file_getc(selection)==EOF;
+            for (unsigned i=0; valid && i<header[2]; ++i)
+                valid=s->atlas_resources[i]>0 && s->atlas_resources[i]<=65535;
+        }
+        asset_file_close(selection);
+        if (valid) {
+            s->atlas_only=s->available=1;
+            if (r->trace_log) fprintf(r->trace_log,"TERRAIN_ATLAS ready resources=%u cache=%u\n",s->atlas_resource_count,CACHE_BYTES);
+            return s;
+        }
+    }
     snprintf(path, sizeof(path), "%s/../terrain/grass-detail.h1td", r->display.texture_directory);
     AssetFile *f = asset_file_open(path, "rb");
     uint32_t h[7];
@@ -700,7 +754,8 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
         s->rows = rows;
         s->cells = s->owned_cells;
     }
-    terrain_world_select(&s->world, r->display.texture_directory, resource_id, hash, columns, rows, r->trace_log);
+    if (!s->atlas_only)
+        terrain_world_select(&s->world, r->display.texture_directory, resource_id, hash, columns, rows, r->trace_log);
     terrain_collect(s, 0);
     uint32_t *dest = r->canvas_pixels[canvas];
     unsigned before = s->generated_chunks;
