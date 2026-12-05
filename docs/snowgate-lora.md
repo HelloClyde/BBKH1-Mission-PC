@@ -11,6 +11,8 @@
 
 两张图来自相同程序、配置及静态雪城场景的 2560×1440 实际渲染，分别加载旧纹理和新纹理；门洞已能透出后方地面。此检查仅验收素材及合成，不验证剧情进度，未修改玩家存档。详细来源及检查见[验收记录](snowgate-lora-verification.json)。
 
+素材提交 `1ba13602` 的[自动构建](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47561782948)已通过 Linux x64、macOS x86_64／arm64 和 Android ARM64 检查。完整 2K 发行包任务按工作流规则跳过；本地 2K 纹理已安装，程序文件不变。
+
 复现需使用训练工程的环境与固定依赖路径：
 
 ```powershell
