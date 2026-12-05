@@ -26,7 +26,7 @@ def verify(executable, report_path):
     report['python_environment_removed'] = True
     report['executable_sha256'] = hashlib.sha256(executable.read_bytes()).hexdigest()
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps(report, ensure_ascii=False))
+    print(json.dumps(report, ensure_ascii=True))
 
 
 if __name__ == '__main__':
