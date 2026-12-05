@@ -11,6 +11,9 @@ on:
       platforms:
         type: string
         default: all
+      android_quality:
+        type: string
+        default: original
 jobs:
   native-core:
     name: Generate portable C and test Linux x64 game
@@ -73,8 +76,9 @@ jobs:
           python -m unittest discover -s h1-mission-pc/tests -p test_compression.py
           python -m unittest discover -s h1-mission-pc/tests -p test_release_assets.py
           python -m unittest discover -s h1-mission-pc/tests -p test_android_readiness.py
+          python -m unittest discover -s h1-mission-pc/tests -p test_apk_payload.py
           mkdir -p build/touch-model
-          javac -encoding UTF-8 -d build/touch-model platforms/android/app/src/main/java/org/bbkh1/mission/TouchInputState.java platforms/android/app/src/main/java/org/bbkh1/mission/TouchLayout.java h1-mission-pc/tests/android/TouchInputProbe.java
+          javac -encoding UTF-8 -d build/touch-model platforms/android/app/src/main/java/org/bbkh1/mission/TouchInputState.java platforms/android/app/src/main/java/org/bbkh1/mission/TouchLayout.java platforms/android/app/src/main/java/org/bbkh1/mission/HdDefaults.java h1-mission-pc/tests/android/TouchInputProbe.java
           java -cp build/touch-model org.bbkh1.mission.TouchInputProbe
           ctest --test-dir build/linux --output-on-failure
           python h1-mission-pc/tools/verify_platform_game.py --executable build/linux/native/h1_mission --data build/ci-data-original --out build/linux-acceptance
@@ -235,6 +239,16 @@ jobs:
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
           python -m pip install -r requirements-assets.txt
           python h1-mission-pc/tools/prepare_ci_data.py --quality original --out build/ci-data-original
+      - name: Prepare the complete accepted HD runtime for the release APK
+        if: inputs.android_quality == '2k'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p build/android-hd-source
+          gh release download v0.1.0-beta.2 --repo "$GH_REPO" --pattern H1-Mission-HD-Windows-2K-v0.1.0-beta.2.zip --dir build/android-hd-source
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/assets/mission-hd-scene/profile.json?ref=$GITHUB_SHA" > build/accepted-hd-profile.json
+          python h1-mission-pc/tools/prepare_android_hd.py --archive build/android-hd-source/H1-Mission-HD-Windows-2K-v0.1.0-beta.2.zip --profile build/accepted-hd-profile.json --out build/ci-data-android-hd --sha256 26507638b9d627b548b5f7bf380ae08c766cdd1a8b9562729909bf725346b92d
       - name: Build and lint full 64-bit native APK
         working-directory: platforms/android
         run: >-
@@ -242,7 +256,8 @@ jobs:
           -PsdlSource=${{ github.workspace }}/.platform-deps/SDL
           -PportableCore=${{ github.workspace }}/build/portable-core
           -PwabtRoot=${{ github.workspace }}/build/portable-core/wabt
-          -PgameDataDirectory=${{ github.workspace }}/build/ci-data-original
+          -PgameDataDirectory=${{ github.workspace }}/build/${{ inputs.android_quality == '2k' && 'ci-data-android-hd' || 'ci-data-original' }}
+          -PdataQuality=${{ inputs.android_quality }}
           -PdataRevision=${{ github.sha }}
       - name: Verify native ELF and bootstrap payload
         run: python h1-mission-pc/tools/verify_android_apk.py platforms/android/app/build/outputs/apk/debug/app-debug.apk
@@ -260,8 +275,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_2
-          disk-size: 4096M
-          ram-size: 2048M
+          disk-size: ${{ inputs.android_quality == '2k' && '6144M' || '4096M' }}
+          ram-size: ${{ inputs.android_quality == '2k' && '4096M' || '2048M' }}
           enable-hw-keyboard: true
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
@@ -269,10 +284,11 @@ jobs:
           script: |
             python h1-mission-pc/tools/verify_android_emulator.py platforms/android/app/build/outputs/apk/debug/app-debug.apk --out build/android-acceptance
             python h1-mission-pc/tools/verify_android_touch.py platforms/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --out build/android-acceptance/touch
+            if [ '${{ inputs.android_quality }}' = '2k' ]; then python h1-mission-pc/tools/verify_android_hd.py --out build/android-acceptance/hd; fi
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' && inputs.upload_installers && inputs.release_tag == ''
         with:
-          name: H1-Mission-Android-ARM64-debug
+          name: H1-Mission-Android-${{ inputs.android_quality == '2k' && 'HD' || 'Original' }}-debug
           path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           compression-level: 0
@@ -284,10 +300,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          cp platforms/android/app/build/outputs/apk/debug/app-debug.apk build/H1-Mission-Android-ARM64-debug.apk
-          python -m zipfile -c build/Android-touch-evidence.zip build/android-acceptance/touch
+          if [ '${{ inputs.android_quality }}' = '2k' ]; then apk=build/H1-Mission-HD-Android-ARM64-debug.apk; else apk=build/H1-Mission-Android-Original-ARM64-debug.apk; fi
+          cp platforms/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          evidence=(build/android-acceptance/touch)
+          if [ -d build/android-acceptance/hd ]; then evidence+=(build/android-acceptance/hd); fi
+          python -m zipfile -c build/Android-touch-evidence.zip "${evidence[@]}"
           python h1-mission-pc/tools/upload_draft_assets.py --repo "$GH_REPO" \
-            --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" build/H1-Mission-Android-ARM64-debug.apk build/Android-touch-evidence.zip
+            --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" "$apk" build/Android-touch-evidence.zip
       - name: Save failed Android checks in the manual draft
         if: failure() && inputs.release_tag != ''
         continue-on-error: true

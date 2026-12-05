@@ -9,6 +9,9 @@ def sdlSource = providers.gradleProperty('sdlSource').getOrElse('../../.platform
 def sdlDirectory = rootProject.file(sdlSource).canonicalFile
 def dataDirectory = file(providers.gradleProperty('gameDataDirectory').getOrElse('../../../build/ci-data-original'))
 def dataRevision = providers.gradleProperty('dataRevision').getOrElse('local')
+def dataQuality = providers.gradleProperty('dataQuality').getOrElse('original')
+if (!(dataQuality in ['original', '2k'])) throw new GradleException('Unsupported game data quality')
+def dataBytes = fileTree(dataDirectory).matching { include 'data/**', 'mission-pc.ini', 'data-build.json'; exclude '**/*.lysav', '**/*.tmp' }.files.sum { it.length() } ?: 0L
 def portableDirectory = rootProject.file(providers.gradleProperty('portableCore').getOrElse('../../build/portable-core')).canonicalFile
 def wabtDirectory = rootProject.file(providers.gradleProperty('wabtRoot').getOrElse('../../build/portable-core/wabt')).canonicalFile
 if (!(dataRevision ==~ /[A-Za-z0-9._-]+/)) throw new GradleException('Invalid data revision')
@@ -24,9 +27,12 @@ android {
         versionCode 3
         versionName '0.1.0-beta.3'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        manifestPlaceholders.missionAppLabel = dataQuality == '2k' ? '使命 HD' : '使命（基础素材）'
         // Both are native 64-bit builds; x86_64 is also exercised on the CI emulator.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
         buildConfigField 'String', 'DATA_REVISION', '"' + dataRevision + '"'
+        buildConfigField 'String', 'DATA_QUALITY', '"' + dataQuality + '"'
+        buildConfigField 'long', 'DATA_BYTES', dataBytes.toString() + 'L'
         externalNativeBuild {
             cmake {
                 arguments '-DSDL_SOURCE_DIR=' + sdlDirectory.path, '-DBUILD_TESTING=OFF',
@@ -64,12 +70,21 @@ def prepareSdlJava = tasks.register('prepareSdlJava', Copy) {
 def bootstrapData = tasks.register('bootstrapData', Zip) {
     archiveFileName = 'base-data.zip'
     destinationDirectory = layout.buildDirectory.dir('bootstrap-assets')
-    from(dataDirectory) { include 'data/**', 'mission-pc.ini'; exclude '**/*.lysav', '**/*.tmp' }
+    from(dataDirectory) { include 'data/**', 'mission-pc.ini', 'data-build.json'; exclude '**/*.lysav', '**/*.tmp' }
     from(rootProject.file('../../third_party/licenses')) { into 'licenses' }
     from(rootProject.file('../../DATA_NOTICE.md'))
     doFirst {
         if (!new File(dataDirectory, 'data/DataLib.dat').isFile())
             throw new GradleException('Prepare original game data before building the APK')
+        if (dataQuality == '2k') {
+            def identity = new groovy.json.JsonSlurper().parse(new File(dataDirectory, 'data-build.json'))
+            if (identity.quality != '2k' || identity.texture_count != 1232 || identity.animation_count != 105)
+                throw new GradleException('HD APK requires the complete accepted 2K data and animations')
+        }
     }
 }
-tasks.named('preBuild').configure { dependsOn bootstrapData, prepareSdlJava }
+def originalDefaults = tasks.register('originalDefaults', Copy) {
+    from(rootProject.file('../../h1-mission-pc/mission-pc.ini')) { rename { 'original-defaults.ini' } }
+    into layout.buildDirectory.dir('bootstrap-assets')
+}
+tasks.named('preBuild').configure { dependsOn bootstrapData, prepareSdlJava, originalDefaults }

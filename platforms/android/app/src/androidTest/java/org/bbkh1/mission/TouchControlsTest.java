@@ -76,6 +76,19 @@ public final class TouchControlsTest {
     }
     @Test public void settingsAndRealMultitouchPersist() throws Exception {
         Context context=instrumentation.getTargetContext();
+        if(BuildConfig.DATA_QUALITY.equals("2k")) {
+            // Legitimate previous-version inputs exercise the actual bootstrap upgrade.
+            File game=GamePaths.root(context);assertTrue(game.isDirectory() || game.mkdirs());
+            String defaults;
+            try(java.io.InputStream input=context.getAssets().open("original-defaults.ini")) {
+                java.io.ByteArrayOutputStream data=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[4096];int count;
+                while((count=input.read(buffer))!=-1)data.write(buffer,0,count);
+                defaults=new String(data.toByteArray(),StandardCharsets.UTF_8);
+            }
+            defaults+="\n[weather]\nmode=off\nintensity=70\n";
+            Files.write(new File(game,"mission-pc.ini").toPath(),defaults.getBytes(StandardCharsets.UTF_8));
+            Files.write(new File(game,".bootstrap-version").toPath(),"previous-original-build".getBytes(StandardCharsets.UTF_8));
+        }
         context.startActivity(new Intent(context,BootstrapActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         long deadline=SystemClock.uptimeMillis()+120000;
         while(SystemClock.uptimeMillis()<deadline) {
@@ -92,6 +105,11 @@ public final class TouchControlsTest {
         assertNotNull("native SDL Activity",activity);assertTrue(activity.hasWindowFocus());
         instrumentation.runOnMainSync(()->controls=activity.findViewById(R.id.touch_controls_overlay));
         assertNotNull(controls);
+        if(BuildConfig.DATA_QUALITY.equals("2k")) {
+            String ini=new String(Files.readAllBytes(new File(GamePaths.root(context),"mission-pc.ini").toPath()),StandardCharsets.UTF_8);
+            assertTrue(ini.contains("render_width=2560") && ini.contains("render_height=1440") && ini.contains("cache_mb=256"));
+            assertTrue("preserve prior player weather option",ini.contains("mode=off"));
+        }
         settings();clickText("虚拟摇杆＋按键");clickText("确定");
         assertEquals(TouchOptions.VIRTUAL,TouchOptions.load(context).mode);
         assertEquals(android.view.View.VISIBLE,controls.getVisibility());awaitMask(0);

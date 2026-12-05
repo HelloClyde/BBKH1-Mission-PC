@@ -36,6 +36,15 @@ public final class TouchInputProbe {
                     check(button.y+button.radius<dimensions[1]-12,"button clears bottom inset");
                 }
             }
-        System.out.println("PASS "+checks+" touch pointer, direction, dead-zone and responsive layout checks");
+        String factory="[display]\nrender_width=1280\nrender_height=720\nfilter=nearest\n[assets]\ncache_mb=64\n";
+        String hd="[display]\nrender_width=2560\nrender_height=1440\nfilter=linear\n[assets]\ncache_mb=256\n";
+        String player=factory+"[gameplay]\nmap_view_percent=175\n[weather]\nmode=off\n";
+        String upgraded=HdDefaults.upgrade(player,factory,hd);
+        check(upgraded.contains("render_width=2560") && upgraded.contains("render_height=1440"),"upgrade factory render resolution");
+        check(upgraded.contains("cache_mb=256") && upgraded.contains("map_view_percent=175") && upgraded.contains("mode=off"),"preserve player options");
+        check(HdDefaults.upgrade(upgraded,factory,hd).equals(upgraded),"upgrade is idempotent");
+        String custom=player.replace("render_width=1280","render_width=1920").replace("render_height=720","render_height=1080").replace("cache_mb=64","cache_mb=384");
+        check(HdDefaults.upgrade(custom,factory,hd).equals(custom),"preserve custom resolution and cache");
+        System.out.println("PASS "+checks+" touch pointer, layout and HD configuration upgrade checks");
     }
 }

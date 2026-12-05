@@ -2,7 +2,8 @@
 import argparse
 import struct
 import zipfile
-import io
+import json
+from apk_payload import StoredMember
 
 
 def verify(path):
@@ -26,13 +27,24 @@ def verify(path):
                             raise ValueError(f'{name} lacks 16 KB load segment alignment')
         if any(name.endswith('.wasm') for name in apk.namelist()):
             raise ValueError('Build-time bytecode must not ship in the native APK')
-        with zipfile.ZipFile(io.BytesIO(apk.read('assets/base-data.zip'))) as data:
+        with StoredMember(path,apk.getinfo('assets/base-data.zip')) as payload,zipfile.ZipFile(payload) as data:
             for name in ['data/DataLib.dat', 'data/DataLibIndex.dat', 'data/LyxzConfigInf.txt',
                          'data/HZK_LIB.BIN', 'data/fonts/gbk-unicode.bin', 'mission-pc.ini']:
                 if data.getinfo(name).file_size == 0:
                     raise ValueError(f'Empty bootstrap asset: {name}')
             if any(name.endswith('.lysav') for name in data.namelist()):
                 raise ValueError('A distribution must never contain player saves')
+            if 'data-build.json' in data.namelist():
+                identity=json.loads(data.read('data-build.json'))
+                if identity['quality']=='2k':
+                    textures=[n for n in data.namelist() if n.startswith('data/textures/') and n.endswith('.h1tx')]
+                    animations=[n for n in data.namelist() if n.endswith('.h1an')]
+                    if len(textures)!=1232 or len(animations)!=105 or 'data/terrain/atlas-ground.h1at' not in data.namelist():
+                        raise ValueError('Incomplete HD bootstrap data')
+                    ini=data.read('mission-pc.ini').decode('utf-8')
+                    if 'render_width=2560' not in ini or 'render_height=1440' not in ini or 'cache_mb=256' not in ini:
+                        raise ValueError('HD textures need the matching high-resolution rendering defaults')
+                    print('HD APK verified: all 1232 textures, 105 animation packs, atlas selector and 2560x1440 defaults')
     print('APK verified: ARM64 + x86_64 native game, SDL2 and playable bootstrap data')
 
 
