@@ -1,0 +1,50 @@
+# 独立存档修改器
+
+本地桌面工具，不需要运行游戏、ComfyUI 或联网。Windows 独立 EXE 无需安装 Python；源码可在带 Tk 的桌面 Python 中运行。
+
+## 使用
+
+1. 退出游戏，打开「使命存档修改器」，选择游戏 `data/` 下的 `lyxz1.lysav` 等文件。
+2. 在「角色属性」里修改金币、体格、敏捷、体质、基础灵气、基础技能及可分配点数，也可补满生命与能量。
+3. 在「武器与背包」按名称搜索原版物品，选择数量并「放入背包」。支持 163 种原版物品，包括 41 种武器、护甲、饰品、药水和宝石。
+4. 点击「保存并备份」，重新进入游戏读取该存档。新增武器和护甲在游戏背包中正常装备。
+
+每次覆盖保存都在同目录创建带时间戳的 `.bak` 原档，写入完成后才替换目标文件；也可以「另存为」保留现有存档。游戏或其他工具改过原文件时，修改器会要求重新打开，避免覆盖新进度。恢复时可打开 `.bak`，再另存为原来的 `lyxz1.lysav` 等文件名。
+
+## 属性与装备
+
+五项基础属性与金币是持久编辑。攻防、命中和生命上限等战斗数值会由游戏在换装或升级时重新计算，界面已标注；需要长期提升时优先改基础属性。等级、经验、任务、地图及剧情进度保留原样。
+
+「当前装备」用于查看原有装备。修改器不直接篡改已装备编号，因为装备还有攻击动作和属性缓存；物品加入背包后通过原游戏装备，动作、加成和数量会一起更新。原有随机装备保持原编号和记录，不能凭空生成随机词条或绕过装备等级要求。
+
+![测试存档在实际游戏中的基础属性](screenshots/save-editor-game.jpg)
+
+## 格式与边界
+
+保留原 `.lysav` 编码和记录布局，只修改已确认的角色属性及背包字节，其他区段逐字节保留。当前 `VERSION-2.0` 已完成真实游戏读入、装备、保存及再次读取；`VERSION-1.0` 只做了头部保留和离线往返检查，H1 真机双向互读尚未验收。Android 存档可复制到电脑编辑，再放回对应存档目录；本工具不是 Android 原生应用。
+
+基础属性范围 0～999、可分配点数 0～99、物品数量 1～32767，其他数值在界面保存时校验。不会自动激活不存在的同伴，也不编辑坐标或传送到未验证位置。
+
+## 源码与打包
+
+```sh
+python h1-mission-pc/tools/save_editor.py
+```
+
+`save_editor/model.py` 处理存档与备份，`catalog.py` 读取物品目录，`app.py` 提供 Tk 界面。目录可从仓库原始记录重建：
+
+```sh
+python h1-mission-pc/tools/build_save_editor_catalog.py
+python -m unittest discover -s h1-mission-pc/tests -p "test_save_editor*.py" -v
+```
+
+Windows 打包：
+
+```sh
+python -m pip install -r requirements-save-editor.txt
+python h1-mission-pc/tools/bundle_save_editor.py --out build/save-editor-dist --work build/save-editor-package
+```
+
+也可手动运行 `Save editor checks` 工作流并勾选 `package_windows`，通过后安装包 Artifact 保留一天。普通 push 只检查，不保存二进制附件。
+
+验收包含 13 项存档／备份检查、5 项实际 Tk 控件命令检查、与原 C 实现逐字节核对全部 256 个编码值及全部编辑字段偏移，以及真实游戏装备和再次读档。桌面自动截图工具因 `failed to write kernel assets / os error 3` 无法启动，本轮没有把修改器窗口的视觉截图验收计为通过；游戏内截图来自实际 SDL 渲染。详细记录见[验收清单](save-editor-verification.json)。

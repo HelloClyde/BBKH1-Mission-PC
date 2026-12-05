@@ -7,6 +7,7 @@
 - [Android 高清版与安装说明](android-hd.md) · [触控设置](android-touch.md)
 - [macOS／Android 构建与数据目录](platform-builds.md)
 - [手柄操作](controller.md) · [小地图](minimap.md) · [地图视野](map-view.md)
+- [独立存档修改器](save-editor.md)
 - [分辨率与素材配置](display.md) · [天气系统](weather.md)
 
 ## 开发与验证
