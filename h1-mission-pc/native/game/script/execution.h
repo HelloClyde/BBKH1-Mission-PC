@@ -58,4 +58,7 @@ uint32_t script_restore_scenario(uint16_t resource_id);
  */
 uint32_t script_run_scenario_entry(uint32_t entry_index);
 
+/** 检查场景入口是否有正文；偏移 0 是未定义入口，不能当作地图初始化执行。 */
+int script_scenario_entry_is_defined(uint32_t entry_index);
+
 #endif

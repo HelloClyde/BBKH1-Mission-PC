@@ -433,8 +433,16 @@ uint32_t script_restore_scenario(uint16_t resource_id)
     return 0;
 }
 
+/** 检查入口表中的非零正文偏移，不改变当前脚本游标和错误状态。 */
+int script_scenario_entry_is_defined(uint32_t entry_index)
+{
+    unsigned index = entry_index & 0xff;
+    return g_scenario_script_data && index && index <= *g_scenario_script_data &&
+           script_read_u32_unaligned(g_scenario_script_data + index * 4 - 3) != 0;
+}
+
 /**
- * 从场景脚本入口表定位并执行指定入口。
+ * 从场景脚本入口表定位并执行指定入口；空表项不执行默认入口。
  * 修改状态：g_scenario_script_cursor, g_script_error, g_scenario_script_running。
  */
 uint32_t script_run_scenario_entry(uint32_t entry_index)
@@ -445,10 +453,12 @@ uint32_t script_run_scenario_entry(uint32_t entry_index)
 
     masked_value = entry_index & 0xff;
     execution_result = 0;
-    if ((*g_scenario_script_data < masked_value) || (masked_value == 0)) {
+    if (!g_scenario_script_data || (*g_scenario_script_data < masked_value) || (masked_value == 0)) {
         g_script_error = 5;
     } else {
         execution_term = script_read_u32_unaligned(g_scenario_script_data + masked_value * 4 + -3);
+        if (execution_term == 0)
+            return 0;
         g_scenario_script_cursor = (uint32_t)*g_scenario_script_data * 4 + 1 + execution_term;
         g_scenario_script_running = 1;
         masked_value = script_execute(&g_scenario_script_running, (int)g_scenario_script_data,

@@ -778,6 +778,40 @@ uint32_t world_interact_nearby(void)
 }
 
 /**
+ * 优先执行地图热区正文。旧传送热区未定义时，只转交覆盖该格的传送台。
+ * 普通 NPC、已有剧情热区和其他空区域均不改写，不依赖特定地图或入口编号。
+ */
+static uint32_t world_interact_scripted_tile(int cell_address)
+{
+    unsigned entry = *(uint8_t *)(cell_address + 2);
+    if (script_scenario_entry_is_defined(entry))
+        return script_run_scenario_entry(entry);
+
+    unsigned columns = FIELD2(g_map_dimensions_word, 2);
+    if (!columns)
+        return 0;
+    unsigned cell = (cell_address - g_map_tiles) / 4;
+    short world_x, world_y;
+    map_tile_to_world(cell % columns, cell / columns, &world_x, &world_y);
+    for (unsigned slot = 0; slot < 20; ++slot) {
+        const uint8_t *npc = (const uint8_t *)&g_npcs_id + slot * 0x5c;
+        unsigned id = *(const uint16_t *)npc, descriptor = *(const uint16_t *)(npc + 0x1e);
+        if (!id || (id != 1126 && id != 8343 && descriptor != 1126 && descriptor != 8343))
+            continue;
+        unsigned npc_entry = *(const uint16_t *)(npc + 2);
+        if (!script_scenario_entry_is_defined(npc_entry))
+            continue;
+        int x = *(const int16_t *)(npc + 0x1a), y = *(const int16_t *)(npc + 0x1c);
+        int half_width = *(const uint16_t *)(npc + 0x28) / 2;
+        int height = *(const uint16_t *)(npc + 0x2a);
+        if ((int16_t)world_x > x - half_width && (int16_t)world_x < x + half_width &&
+            (int16_t)world_y > y - height + 20 && (int16_t)world_y < y + 20)
+            return script_run_scenario_entry(npc_entry);
+    }
+    return 0;
+}
+
+/**
  * 对选定位置或实体执行场景交互。
  */
 uint32_t world_interact_target(void)
@@ -815,7 +849,6 @@ uint32_t world_interact_target(void)
     _Static_assert(offsetof(__typeof__(locals), saved_value) == 10, "local record offset");
     _Static_assert(offsetof(__typeof__(locals), saved_value_next) == 12, "local record offset");
     _Static_assert(offsetof(__typeof__(locals), saved_value_previous) == 14, "local record offset");
-    uint8_t entry_index;
     uint16_t movement_term;
     int movement_term_next;
     int movement_term_previous;
@@ -851,10 +884,7 @@ uint32_t world_interact_target(void)
     if (((*(uint16_t *)(movement_term_next + 2) & 0x2000) == 0) &&
         ((*(uint16_t *)(movement_term_next + 2) & 0x400) != 0)) {
     continue_movement:
-        entry_index = *(uint8_t *)(movement_term_next + 2);
-    continue_movement_next:
-        script_run_scenario_entry((uint32_t)entry_index);
-        return 1;
+        return world_interact_scripted_tile(movement_term_next);
     }
     movement_term_next = movement_term_previous + locals.saved_value_next;
     if ((0 < movement_term_next) && (movement_term_next < (int)(tile_value * tile_value_next))) {
@@ -874,8 +904,8 @@ uint32_t world_interact_target(void)
             return 0;
         }
         if ((movement_term & 0x400) != 0) {
-            entry_index = *(uint8_t *)(movement_term_previous + 2);
-            goto continue_movement_next;
+            movement_term_next = movement_term_previous;
+            goto continue_movement;
         }
     }
     return 0;
