@@ -17,3 +17,5 @@
 `mission_scenario_entries` 直接检查空／有效／非法／空指针入口、两种传送台、普通 NPC、非空剧情优先级及远处传送台。32 位原生定向回归 3 项、64 位原生检查 2 项通过。2K 场景运行使用私有存档的隔离副本，只设置合法位置与相机；未修改玩家存档或假写传送结果。
 
 已将同一验收通过的 x86_64 程序安装到本地 2K 游戏，并保留旧程序备份。详细指纹、相机及地图序列见[验收记录](snowportal-verification.json)。
+
+代码提交 `15fcfb55` 的[跨平台检查](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47567009774)已通过 Linux x64、macOS x86_64／arm64 及 Android ARM64。完整 2K 数据发行任务按规则跳过；本次只更换本地程序，素材不变。
