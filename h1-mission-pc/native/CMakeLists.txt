@@ -150,6 +150,11 @@ add_custom_command(TARGET h1_mission POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${MINIMAP_ASSETS}/runtime" "${MISSION_RESOURCE_DIR}/data/minimaps"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MINIMAP_ASSETS}/minimap-frame.h1tx" "${MISSION_RESOURCE_DIR}/data/ui/minimap-frame.h1tx")
 if(BUILD_TESTING AND NOT H1_PORTABLE_NATIVE)
+    add_executable(h1_mission_inventory_bounds_probe ../tests/native_inventory_bounds.c $<TARGET_OBJECTS:mission_game>)
+    target_link_libraries(h1_mission_inventory_bounds_probe PRIVATE mission_runtime mission_platform)
+    target_link_options(h1_mission_inventory_bounds_probe PRIVATE ${MISSION_ABI_LINK_OPTIONS})
+    add_test(NAME mission_inventory_bounds COMMAND h1_mission_inventory_bounds_probe)
+    set_tests_properties(mission_inventory_bounds PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 15)
     add_executable(h1_mission_text_encoding_probe ../tests/native_text_encoding.c)
     target_link_libraries(h1_mission_text_encoding_probe PRIVATE mission_platform)
     add_custom_command(TARGET h1_mission_text_encoding_probe POST_BUILD COMMAND ${CMAKE_COMMAND} -E

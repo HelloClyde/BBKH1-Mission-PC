@@ -26,8 +26,8 @@ uint32_t inventory_add_item_to_records(int item_records, uint16_t capacity, uint
  * @param actor_address 角色记录的 32 位原生地址。
  * @param item_id 原物品或动态物品编号。
  */
-uint32_t inventory_remove_item_by_id(int actor_address, short item_id, uint32_t quantity,
-                                     uint16_t container_kind);
+uint32_t inventory_remove_item_by_id(int actor_address, short item_id, uint32_t container_kind,
+                                     uint16_t quantity);
 
 /**
  * 从指定容器槽扣除数量，清空时压缩记录。

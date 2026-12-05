@@ -123,14 +123,15 @@ uint32_t inventory_add_item_to_records(int item_records, uint16_t capacity, uint
  * @param actor_address 角色记录的 32 位原生地址。
  * @param item_id 原物品或动态物品编号。
  */
-uint32_t inventory_remove_item_by_id(int actor_address, short item_id, uint32_t quantity,
-                                     uint16_t container_kind)
+uint32_t inventory_remove_item_by_id(int actor_address, short item_id, uint32_t container_kind,
+                                     uint16_t quantity)
 {
     uint32_t capacity;
+    uint32_t slot_index;
     uint16_t *item_records;
     uint32_t container_kind_next;
 
-    container_kind_next = quantity & 0xff;
+    container_kind_next = container_kind & 0xff;
     capacity = 1;
     if (item_id != 0) {
         capacity = 0x20;
@@ -172,9 +173,16 @@ uint32_t inventory_remove_item_by_id(int actor_address, short item_id, uint32_t 
         case 0xf:
             item_records = (uint16_t *)&g_items_inventory_state_candidate;
         }
-        capacity = inventory_find_item_in_records((int)item_records, capacity, item_id);
-        capacity = inventory_remove_item_at(actor_address, (uint16_t)capacity, item_id,
-                                            container_kind_next, container_kind);
+        if (!item_records || !capacity) {
+            return 0;
+        }
+        slot_index = inventory_find_item_in_records((int)item_records, capacity, item_id);
+        /* 未找到返回 0xfffe/0xffff，不能将其当作物品槽继续访问。 */
+        if (slot_index >= capacity) {
+            return 0;
+        }
+        capacity = inventory_remove_item_at(actor_address, (uint16_t)slot_index, item_id,
+                                            container_kind_next, quantity);
         capacity = (uint32_t)(capacity != 0);
     }
     return capacity;
@@ -232,6 +240,9 @@ uint32_t inventory_remove_item_at(int actor_address, uint16_t slot_index, uint16
             }
         }
     }
+    if (!item_records || !capacity || slot_index >= capacity || !item_id || !quantity) {
+        return 0;
+    }
     masked_value = inventory_remove_record_quantity((int)item_records, capacity,
                                                     (uint32_t)slot_index, item_id, quantity);
     return masked_value;
@@ -249,14 +260,20 @@ uint32_t inventory_remove_record_quantity(int item_records, uint32_t capacity, u
     uint32_t inventory_result;
     int masked_value;
     uint16_t *inventory_term_next;
+    uint16_t *last_record;
     uint32_t capacity_next;
+    uint32_t last_slot;
 
-    masked_value = (slot_index & 0xffff) * 4;
-    item_id_next = (uint32_t)item_id;
     capacity_next = capacity & 0xffff;
+    /* 必须在第一次解引用之前验证；直接调用底层接口也不能越界。 */
+    if (!item_records || !capacity_next || slot_index >= capacity_next || !item_id || !quantity) {
+        return 0;
+    }
+    masked_value = slot_index * 4;
+    item_id_next = (uint32_t)item_id;
     if (*(uint16_t *)(masked_value + item_records + 2) != item_id_next) {
         inventory_result = inventory_find_item_in_records(item_records, capacity_next, item_id);
-        if ((inventory_result + 2 & 0xffff) < 2) {
+        if (inventory_result >= capacity_next) {
             return 0;
         }
         masked_value = inventory_result << 2;
@@ -267,13 +284,21 @@ uint32_t inventory_remove_record_quantity(int item_records, uint32_t capacity, u
         inventory_term = *inventory_term_next - quantity;
         *inventory_term_next = inventory_term;
         if (inventory_term == 0) {
-            inventory_result = inventory_find_empty_record(item_records, capacity_next);
-            if (inventory_result != 0xffff) {
-                capacity_next = inventory_result;
+            /* 找最后一个有效栈；空容器或记录空洞不能形成 records[-1]。 */
+            last_slot = capacity_next;
+            do {
+                --last_slot;
+                last_record = (uint16_t *)(item_records + last_slot * 4);
+                if (last_record[0] && last_record[1]) {
+                    break;
+                }
+            } while (last_slot);
+            if (last_record > inventory_term_next && last_record[0] && last_record[1]) {
+                *(uint32_t *)inventory_term_next = *(uint32_t *)last_record;
+                bytes_fill((uint8_t *)last_record, '\0', 4);
+            } else {
+                bytes_fill((uint8_t *)inventory_term_next, '\0', 4);
             }
-            masked_value = capacity_next * 4 + item_records;
-            *(uint32_t *)inventory_term_next = *(uint32_t *)(masked_value + -4);
-            bytes_fill((uint8_t *)(masked_value + -4), '\0', 4);
             if ((item_id & 0xc000) == 0) {
                 capacity_next = item_definition_get(item_id_next);
                 if ((capacity_next != 0) &&
@@ -389,6 +414,9 @@ uint32_t inventory_find_item_in_records(int item_records, uint32_t capacity, sho
     uint32_t slot_index;
     uint32_t next_slot;
 
+    if (!item_records) {
+        return 0xfffe;
+    }
     slot_index = 0xfffe;
     if (item_id != 0) {
         slot_index = 0;
@@ -418,6 +446,9 @@ uint32_t inventory_find_empty_record(int item_records, uint32_t capacity)
     uint32_t slot_index;
     uint32_t next_slot;
 
+    if (!item_records) {
+        return 0xffff;
+    }
     slot_index = 0;
     if ((capacity & 0xffff) != 0) {
         do {

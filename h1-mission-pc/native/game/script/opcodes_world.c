@@ -1640,7 +1640,7 @@ uint32_t script_op_reserved_callback(uint32_t reserved, int *cursor)
 }
 
 /**
- * 读取物品编号与数量并从容器移除。
+ * 移除一个剧情道具；缺少道具时返回未扣除，但游标仍推进以继续对话。
  * @param script_data 游戏剧情脚本的数据地址。
  * @param cursor 脚本数据内的当前字节偏移，按命令参数推进。
  */
