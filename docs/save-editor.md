@@ -51,6 +51,6 @@ python h1-mission-pc/tools/verify_save_editor_bundle.py --exe build/save-editor-
 
 也可手动运行 `Save editor checks` 工作流并勾选 `package_windows`，通过后安装包 Artifact 保留一天。普通 push 只检查，不保存二进制附件。
 
-初版 [Windows 成品构建](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47529850061)及三平台源码检查已通过。初版完整目录约 26.4 MiB，已在本机安装目录移除 Python／Tcl 环境变量后成功启动，全部组件与 CI 的 SHA256 清单一致。
+满级版 [Windows／macOS／Linux 源码检查](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47536763587)已通过。Windows 完整目录约 27 MiB，成品在本机安装目录移除 Python／Tcl 环境变量后成功启动，确认已包含满级按钮，全部组件与本次构建的 SHA256 清单一致。
 
 初版验收见[验收清单](save-editor-verification.json)。[满级更新验收](save-editor-maxlevel-verification.json)包含 18 项存档／备份检查、6 项实际 Tk 控件命令检查、与原 C 实现逐字节核对全部 256 个编码值及 32 个字段偏移，以及真实游戏满级读档、装备、保存和再次读取。桌面自动截图工具因 `failed to write kernel assets / os error 3` 无法启动，本轮没有把修改器窗口的视觉截图验收计为通过；游戏内截图来自实际 SDL 渲染。
