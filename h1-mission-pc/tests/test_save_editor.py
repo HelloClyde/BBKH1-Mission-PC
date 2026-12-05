@@ -78,7 +78,7 @@ class SaveEditorTests(unittest.TestCase):
         self.assertEqual(99, self.document.values(0)['attribute_points'])
 
     def test_max_level_overflow_and_invalid_actor_do_not_partially_apply(self):
-        self.document.update(0, {'max_health': 32767})
+        self.document.update(0, {'max_health': 30000})
         before = self.document.to_bytes()
         with self.assertRaises(ValueError): self.document.maximize_level(0)
         with self.assertRaises(ValueError): self.document.maximize_level(4)
@@ -90,6 +90,22 @@ class SaveEditorTests(unittest.TestCase):
         script = path.read_bytes()
         actual = [struct.unpack_from('<I', script, 12 + index * 12)[0] for index in range(99)]
         self.assertEqual(actual, experience_thresholds())
+
+    def test_overflow_repair_keeps_campaign_equipment_and_backups_exact(self):
+        struct.pack_into('<HH', self.document.actors, 0x60, 32897, 32908)
+        struct.pack_into('<H', self.document.actors, 0x52, 32958)
+        struct.pack_into('<H', self.document.actors, 0x6C, 33626)
+        raw = self.document.to_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'lyxz1.lysav';path.write_bytes(raw)
+            document=SaveDocument.load(path);changes=document.repair_combat_values(0)
+            self.assertEqual({'attack_min':16000,'attack_max':16000,'defense':30000,'max_health':30000},changes)
+            backup=document.save();self.assertEqual(raw,backup.read_bytes())
+            repaired=path.read_bytes();allowed=set()
+            for key in changes:
+                field=FIELD_BY_KEY[key];allowed.update(range(16+field.offset,16+field.offset+field.size))
+            self.assertTrue(all(a==b or i in allowed for i,(a,b) in enumerate(zip(raw,repaired))))
+            self.assertEqual({},document.repair_combat_values(0))
 
     def test_invalid_edits_are_transactional(self):
         for invalid in ({'gold': -1}, {'movement_rate': 141}, {'health': 201}, {'attack_min': 9}, {'gold': 123, 'defense': 40000}):

@@ -12,6 +12,8 @@ ACTOR_COUNT = 5
 HEADER_SIZE = 16
 ACTOR_END = HEADER_SIZE + ACTOR_SIZE * ACTOR_COUNT
 BAGS = {'backpack': (0xB8, 51), 'storage': (0x184, 32)}
+SAFE_ATTACK_MAX = 16000
+SAFE_RESOURCE_MAX = 30000
 
 
 def decode_byte(value):
@@ -47,15 +49,15 @@ FIELDS = (
     Field('physique', '体格', 0x1C, 999), Field('agility', '敏捷', 0x1E, 999),
     Field('constitution', '体质', 0x20, 999), Field('spirit_points', '基础灵气', 0x22, 999),
     Field('skill_points', '基础技能', 0x24, 999),
-    Field('health', '生命', 0x5A), Field('max_health', '生命上限', 0x6C),
-    Field('spirit', '灵气', 0x5C), Field('max_spirit', '灵气上限', 0x6E),
-    Field('skill', '技能值', 0x5E), Field('max_skill', '技能值上限', 0x70),
+    Field('health', '生命', 0x5A, SAFE_RESOURCE_MAX), Field('max_health', '生命上限', 0x6C, SAFE_RESOURCE_MAX),
+    Field('spirit', '灵气', 0x5C, SAFE_RESOURCE_MAX), Field('max_spirit', '灵气上限', 0x6E, SAFE_RESOURCE_MAX),
+    Field('skill', '技能值', 0x5E, SAFE_RESOURCE_MAX), Field('max_skill', '技能值上限', 0x70, SAFE_RESOURCE_MAX),
     Field('attribute_points', '可分配属性点', 0x72, 99), Field('learning_points', '修炼点', 0x76),
-    Field('attack_min', '攻击下限', 0x60), Field('attack_max', '攻击上限', 0x62),
-    Field('spirit_attack_min', '灵气攻击下限', 0x64), Field('spirit_attack_max', '灵气攻击上限', 0x66),
-    Field('skill_attack_min', '技能攻击下限', 0x68), Field('skill_attack_max', '技能攻击上限', 0x6A),
-    Field('defense', '防御', 0x52), Field('spirit_defense', '灵气防御', 0x54),
-    Field('skill_defense', '技能防御', 0x56), Field('evasion_rating', '闪避', 0x58),
+    Field('attack_min', '攻击下限', 0x60, SAFE_ATTACK_MAX), Field('attack_max', '攻击上限', 0x62, SAFE_ATTACK_MAX),
+    Field('spirit_attack_min', '灵气攻击下限', 0x64, SAFE_ATTACK_MAX), Field('spirit_attack_max', '灵气攻击上限', 0x66, SAFE_ATTACK_MAX),
+    Field('skill_attack_min', '技能攻击下限', 0x68, SAFE_ATTACK_MAX), Field('skill_attack_max', '技能攻击上限', 0x6A, SAFE_ATTACK_MAX),
+    Field('defense', '防御', 0x52, SAFE_RESOURCE_MAX), Field('spirit_defense', '灵气防御', 0x54, SAFE_RESOURCE_MAX),
+    Field('skill_defense', '技能防御', 0x56, SAFE_RESOURCE_MAX), Field('evasion_rating', '闪避', 0x58),
     Field('hit_rating', '命中', 0x4C), Field('agility_rating', '行动属性', 0x4E),
     Field('movement_rate', '移动属性', 0x50, 140),
 )
@@ -166,6 +168,29 @@ class SaveDocument:
             struct.pack_into('<I' if field.size == 4 else '<H', candidate.actors, offset + field.offset, value)
         self.actors = candidate.actors
         return True
+
+    def combat_repairs(self, slot, displayed=None):
+        """Describe bounded cache repairs without touching level, equipment or campaign bytes."""
+        if slot not in self.active_slots():
+            raise ValueError('请选择存档中的有效角色。')
+        values = self.values(slot)
+        if displayed is not None:
+            values.update(displayed)
+        keys = ('attack_min', 'attack_max', 'spirit_attack_min', 'spirit_attack_max',
+                'skill_attack_min', 'skill_attack_max', 'defense', 'spirit_defense',
+                'skill_defense', 'health', 'max_health', 'spirit', 'max_spirit', 'skill', 'max_skill')
+        repaired = {key: max(0, min(values[key], FIELD_BY_KEY[key].maximum)) for key in keys}
+        for current, maximum in (('health', 'max_health'), ('spirit', 'max_spirit'), ('skill', 'max_skill'),
+                                 ('attack_min', 'attack_max'), ('spirit_attack_min', 'spirit_attack_max'),
+                                 ('skill_attack_min', 'skill_attack_max')):
+            repaired[current] = min(repaired[current], repaired[maximum])
+        return {key: value for key, value in repaired.items() if value != values[key]}
+
+    def repair_combat_values(self, slot):
+        """Stage a conservative repair; normal Save still creates a byte-exact original backup."""
+        changes = self.combat_repairs(slot)
+        self.update(slot, changes)
+        return changes
 
     def set_quantity(self, slot, index, quantity, bag='backpack'):
         """Change an existing stack, compacting the bag when its quantity reaches zero."""

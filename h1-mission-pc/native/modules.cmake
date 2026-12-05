@@ -1,5 +1,6 @@
 # Explicit source inventory: the legacy/recovery directory is never globbed.
 set(MISSION_GAME_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/world/minimap_markers.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/audio/playback.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/character/equipment_attributes.c
     ${CMAKE_CURRENT_SOURCE_DIR}/game/character/equipment_bonuses.c

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import struct
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +60,16 @@ class SaveEditorGuiTests(unittest.TestCase):
         self.assertEqual(12345, restored.values(0)['gold'])
         self.assertEqual(sample_save(), next(self.path.parent.glob('*.bak')).read_bytes())
         self.assertFalse(self.errors)
+
+    def test_repair_button_handles_already_overflowed_save(self):
+        document=SaveDocument.load(self.path)
+        struct.pack_into('<HH',document.actors,0x60,32897,32908)
+        original=document.to_bytes();self.path.write_bytes(original);self.editor.load(self.path)
+        self.button('修复战斗溢出数值').invoke()
+        self.button('保存并备份').invoke()
+        self.assertFalse(self.errors)
+        self.assertEqual(16000,SaveDocument.load(self.path).values(0)['attack_max'])
+        self.assertEqual(original,next(self.path.parent.glob('*.bak')).read_bytes())
 
     def test_item_search_add_and_quantity_widgets(self):
         self.editor.search.set('窄剑'); self.assertEqual(('6004',), self.editor.catalog_tree.get_children())

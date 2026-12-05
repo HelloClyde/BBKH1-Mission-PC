@@ -78,6 +78,17 @@ int main(void)
             CHECK(blue>(unsigned)((xmax-xmin)*(ymax-ymin))/2);
         }
         for(unsigned direction=0;direction<8;++direction)minimap_draw(r,0,272,144,direction,32,16);
+        minimap_begin_markers(r);
+        minimap_add_marker(r,MINIMAP_PORTAL,100,90,100,90,100,90);
+        minimap_add_marker(r,MINIMAP_BOSS,400,180,-999,-999,99999,99999);
+        CHECK(minimap_marker_count(r,MINIMAP_PORTAL)==1 && minimap_marker_count(r,MINIMAP_BOSS)==1);
+        minimap_draw(r,0,272,144,4,32,16);
+        int portal_x,portal_y,boss_x,boss_y;CHECK(minimap_project(r,100,90,&portal_x,&portal_y));
+        CHECK(minimap_project(r,400,180,&boss_x,&boss_y));
+        CHECK((storage[(size_t)portal_y*w+portal_x+1]&0xffffff)==0x53e4f0);
+        CHECK((storage[(size_t)boss_y*w+boss_x+1]&0xffffff)==0xff655d);
+        CHECK(storage[0]==0xcafebabe && storage[area+1]==0xdeadbeef);
+        minimap_begin_markers(r);CHECK(!minimap_marker_count(r,MINIMAP_BOSS));
         uint32_t tab_down[3]={0x10,240,0},tab_up[3]={0x12,240,0};
         CHECK(minimap_handle_event(r,tab_down));CHECK(minimap_handle_event(r,tab_up));
         for(size_t i=0;i<area;++i)storage[i+1]=0x0b1020;

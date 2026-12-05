@@ -95,6 +95,7 @@ class Editor:
         for column in (1, 3, 5): form.columnconfigure(column, weight=1)
         row = len(FIELDS) // 3 + 2
         ttk.Button(form, text='补满生命与能量', command=self.fill_resources).grid(row=row, column=0, columnspan=2, sticky='w', pady=16)
+        ttk.Button(form, text='修复战斗溢出数值', command=self.repair_combat).grid(row=row, column=2, columnspan=3, sticky='w', pady=16)
         ttk.Label(form, text='一键满级会同步经验、升级奖励点、命中和资源上限；不自动分配基础属性或学习技能。\n攻防等数值会在换装时重算；任务与剧情保留。当前生命／能量不能超过本次设置的上限。', wraplength=840).grid(row=row + 1, column=0, columnspan=6, sticky='w')
 
     def make_items(self):
@@ -173,6 +174,8 @@ class Editor:
         self.max_level_button.state(['!disabled'])
         self.path_text.set(str(document.path)); self.show_actor(); self.dirty = False
         self.status.set('已读取原档。修改只保存在内存，点击保存后才写入文件。')
+        if self.document.combat_repairs(self.slot):
+            self.status.set('发现过高或溢出的战斗数值，可能造成零伤害。请在角色属性页点击“修复战斗溢出数值”。')
 
     def select_actor(self, _event=None):
         """Validate the previous actor's pending edits before switching characters."""
@@ -220,6 +223,19 @@ class Editor:
         self.show_actor(); self.dirty = was_dirty or changed
         self.status.set('已设为 99 级，经验与升级奖励已同步。点击“保存并备份”后生效。' if changed
                         else '当前角色已经是 99 级，未重复发放奖励点。')
+
+    def repair_combat(self):
+        """Repair the displayed cache values, leaving the source file unchanged until Save."""
+        if not self.document: return
+        # Keep pending edits visible. Validation occurs after the unsafe fields have been bounded.
+        try:
+            displayed={key:int(variable.get()) for key,variable in self.variables.items()}
+            for key, value in self.document.combat_repairs(self.slot,displayed).items():
+                self.variables[key].set(str(value))
+            self.apply_fields()
+        except ValueError as error:
+            messagebox.showerror('修复未完成', str(error), parent=self.root); return
+        self.status.set('已限制攻击至 16000、资源与防御至 30000，为暴击和装备加成留出空间。请保存并备份。')
 
     def refresh_catalog(self):
         """Search by the original Chinese name or numeric item ID."""
@@ -303,7 +319,8 @@ def main():
         report = {'complete': True, 'frozen': bool(getattr(sys, 'frozen', False)),
                   'title': root.title(), 'catalog_items': len(editor.catalog), 'fields': len(FIELDS),
                   'tabs': len(editor.tabs.tabs()), 'tcl_version': root.tk.eval('info patchlevel'),
-                  'max_level': MAX_LEVEL, 'max_level_action': editor.max_level_button.cget('text') == '一键满级（99级）'}
+                  'max_level': MAX_LEVEL, 'max_level_action': editor.max_level_button.cget('text') == '一键满级（99级）',
+                  'combat_repair_action': callable(editor.repair_combat)}
         arguments.self_test_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         root.destroy(); return
     root.mainloop()

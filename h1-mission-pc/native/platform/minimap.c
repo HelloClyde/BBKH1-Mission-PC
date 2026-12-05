@@ -9,6 +9,7 @@
 enum { MAP_MAX_WIDTH=96, MAP_MAX_HEIGHT=64, PANEL_PADDING=4, PANEL_MARGIN=4,
        FRAME_WIDTH=116, FRAME_HEIGHT=92, FRAME_CORNER=8, HOST_TAB=240 };
 typedef struct MinimapLayout { int x,y,width,height; } MinimapLayout;
+typedef struct MinimapMarker { unsigned kind; int x,y,left,top,right,bottom; } MinimapMarker;
 typedef struct MinimapState {
     unsigned map_id, terrain_id, columns, rows, map_hash;
     int world_width, world_height, width, height, available, collapsed, pointer_captured;
@@ -17,7 +18,32 @@ typedef struct MinimapState {
     int panel_width, panel_height, panel_x, panel_y, render_width, render_height;
     int map_x, map_y, map_width, map_height;
     unsigned panel_builds;
+    unsigned marker_count;
+    MinimapMarker markers[70];
 } MinimapState;
+
+/** 只刷新有界标记数组，底图纹理不随敌人移动重建。 */
+void minimap_begin_markers(SdlGameRuntime *runtime)
+{
+    MinimapState *state=runtime->minimap;
+    if(state)state->marker_count=0;
+}
+
+/** 场景提供真实世界坐标；不允许标记容量或无效类型影响地图渲染。 */
+void minimap_add_marker(SdlGameRuntime *runtime,unsigned kind,int x,int y,int left,int top,int right,int bottom)
+{
+    MinimapState *state=runtime->minimap;
+    if(!state || !state->available || state->marker_count>=70 || (kind!=MINIMAP_PORTAL && kind!=MINIMAP_BOSS))return;
+    state->markers[state->marker_count++]=(MinimapMarker){kind,x,y,left,top,right,bottom};
+}
+
+/** 保持测试读取与绘制使用同一份快照。 */
+unsigned minimap_marker_count(const SdlGameRuntime *runtime,unsigned kind)
+{
+    const MinimapState *state=runtime->minimap;unsigned count=0;
+    if(state)for(unsigned i=0;i<state->marker_count;++i)count+=state->markers[i].kind==kind;
+    return count;
+}
 
 /** 在合法世界边界夹紧，所有标记和视野框共用同一投影。 */
 static int minimap_clamp(int value, int low, int high)
@@ -141,7 +167,7 @@ void minimap_set_map(SdlGameRuntime *runtime, unsigned map_id, unsigned terrain_
     for(size_t index=0;index<(size_t)columns*rows;++index)hash=(hash^(cells[index]&0x7fff))*16777619u;
     if(state->available && state->map_id==map_id && state->terrain_id==terrain_id && state->columns==columns &&
        state->rows==rows && state->map_hash==hash)return;
-    free(state->pixels);free(state->panel);state->pixels=state->panel=NULL;
+    free(state->pixels);free(state->panel);state->pixels=state->panel=NULL;state->marker_count=0;
     state->map_id=map_id;state->terrain_id=terrain_id;state->columns=columns;state->rows=rows;state->map_hash=hash;
     state->world_width=columns*32+32;state->world_height=rows*8+32;
     int prebuilt=minimap_load_overview(runtime,state);
@@ -217,6 +243,44 @@ static void minimap_line(SdlGameRuntime *runtime,int x0,int y0,int x1,int y1,uin
     }
 }
 
+/** 青色菱形为传送阵，红色范围和红点为活 Boss；所有像素经小地图边界裁剪。 */
+static void minimap_draw_markers(SdlGameRuntime *runtime,MinimapState *state)
+{
+    int size=display_width(runtime)*3/480;if(size<3)size=3;
+    for(unsigned i=0;i<state->marker_count;++i) {
+        const MinimapMarker *marker=&state->markers[i];int x,y,left,top,right,bottom;
+        minimap_project(runtime,marker->x,marker->y,&x,&y);
+        if(marker->kind==MINIMAP_BOSS && marker->left<marker->right && marker->top<marker->bottom) {
+            minimap_project(runtime,marker->left,marker->top,&left,&top);
+            minimap_project(runtime,marker->right,marker->bottom,&right,&bottom);
+            for(int py=top;py<=bottom;++py)for(int px=left;px<=right;++px) {
+                uint32_t background=runtime->active_pixels[(size_t)py*display_width(runtime)+px];
+                minimap_pixel(runtime,px,py,minimap_blend(0xd92835,background,38));
+            }
+            int radius=display_width(runtime)>=1920?1:0;
+            minimap_line(runtime,left,top,right,top,0xf06459,radius);
+            minimap_line(runtime,right,top,right,bottom,0xf06459,radius);
+            minimap_line(runtime,right,bottom,left,bottom,0xf06459,radius);
+            minimap_line(runtime,left,bottom,left,top,0xf06459,radius);
+        }
+    }
+    /* 先画所有活动范围，再画位置图标，防止范围色盖住传送阵。 */
+    for(unsigned i=0;i<state->marker_count;++i) {
+        const MinimapMarker *marker=&state->markers[i];int x,y;
+        minimap_project(runtime,marker->x,marker->y,&x,&y);
+        for(int py=-size;py<=size;++py)for(int px=-size;px<=size;++px) {
+            int distance=abs(px)+abs(py);
+            if(distance>size)continue;
+            uint32_t color=marker->kind==MINIMAP_PORTAL?0x53e4f0:0xff655d;
+            if(distance>=size-1)color=0x17130f;
+            minimap_pixel(runtime,x+px,y+py,color);
+        }
+    }
+    if(runtime->trace_log && getenv("H1_TRACE_MINIMAP"))fprintf(runtime->trace_log,
+        "MINIMAP_MARKERS map=%u portals=%u bosses=%u\n",state->map_id,
+        minimap_marker_count(runtime,MINIMAP_PORTAL),minimap_marker_count(runtime,MINIMAP_BOSS));
+}
+
 /** 叠加当前世界视野和八方向玩家箭头，只移动标记，不重建静态底图。 */
 void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int player_y,unsigned direction,int camera_x,int camera_y)
 {
@@ -242,6 +306,7 @@ void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int playe
     if(runtime->gpu_overlay)
         for(int y=0;y<state->panel_height;++y)for(int x=0;x<state->panel_width;++x)
             runtime->active_pixels[(size_t)(state->panel_y+y)*display_width(runtime)+state->panel_x+x]|=0xff000000u;
+    minimap_draw_markers(runtime,state);
     int left,top,right,bottom,px,py;
     minimap_project(runtime,camera_x+map_view_left(runtime),camera_y+map_view_top(runtime),&left,&top);
     minimap_project(runtime,camera_x+map_view_right(runtime),camera_y+map_view_bottom(runtime),&right,&bottom);
@@ -298,5 +363,5 @@ void minimap_clear_map(SdlGameRuntime *runtime)
 {
     MinimapState *state=runtime->minimap;if(!state)return;
     free(state->pixels);free(state->panel);state->pixels=state->panel=NULL;
-    state->available=0;state->pointer_captured=0;
+    state->available=0;state->pointer_captured=0;state->marker_count=0;
 }

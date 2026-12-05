@@ -15,6 +15,7 @@
 #include "platform/terrain.h"
 #include "platform/map_view.h"
 #include "platform/minimap.h"
+#include "game/world/minimap_markers.h"
 #include "platform/weather.h"
 #include <string.h>
 
@@ -749,6 +750,7 @@ uint32_t world_render_frame(void)
     g_sdl_runtime.world_projection = 0;
     player_draw_transition_effect();
     character_draw_status_panel((int)(&g_actors_id + (uint32_t)g_active_actor_slot * 0x3ec));
+    world_update_minimap_markers();
     minimap_draw(&g_sdl_runtime,g_map_canvas,
         (int16_t)(&g_actors_world_x)[(uint32_t)g_active_actor_slot*0x3ec],
         (int16_t)(&g_actors_world_y)[(uint32_t)g_active_actor_slot*0x3ec],

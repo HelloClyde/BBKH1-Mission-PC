@@ -24,6 +24,7 @@ def verify(executable, report_path):
     assert result.returncode == 0 and report['complete'], report
     assert report['frozen'] and report['catalog_items'] == 163 and report['fields'] == len(FIELDS) and report['tabs'] == 3
     assert report['max_level'] == 99 and report['max_level_action']
+    assert report['combat_repair_action']
     report['python_environment_removed'] = True
     report['executable_sha256'] = hashlib.sha256(executable.read_bytes()).hexdigest()
     internal = executable.parent / '_internal'

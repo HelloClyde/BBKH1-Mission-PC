@@ -5,102 +5,49 @@
 #include "compat/data_layout.h"
 #include "runtime/strings.h"
 
-/**
- * 抽取玩家攻击范围并应用防御、穿透和暴击概率。
- */
-int combat_roll_player_damage(int attacker_address, int target_address, char attack_kind)
+/** 在无符号存档范围内抽取攻击，保留原版三次随机抽样的顺序。 */
+static int roll_player_attack(int actor_address,unsigned offset)
 {
-    char damage_term;
-    short damage_term_next;
-    uint16_t damage_term_previous;
-    short damage_value;
-    short damage_term_candidate;
-    uint32_t random_value;
-    int remainder;
-    int remainder_next;
-    int remainder_previous;
-    uint32_t damage_value_next;
-    uint32_t random_value_next;
+    unsigned minimum=*(uint16_t *)(actor_address+offset);
+    unsigned maximum=*(uint16_t *)(actor_address+offset+2);
+    if(maximum<minimum){unsigned swap=minimum;minimum=maximum;maximum=swap;}
+    int random=(int)(*h1_gui->random_next)();
+    return (int)minimum+integer_absolute(random%(int)(maximum-minimum+1));
+}
 
-    if (attack_kind == '\x01') {
-        damage_term =
-            *(char *)((uint32_t)*(uint8_t *)(target_address + 0x23) * 0x48 + target_address + 0x5c);
-        if (damage_term == '\x01') {
-            damage_term_previous = *(uint16_t *)(target_address + 0x28);
-        } else {
-            if (damage_term != '\x02')
-                goto continue_damage;
-            damage_term_previous = *(uint16_t *)(target_address + 0x2a);
-        }
-        random_value_next =
-            (uint32_t)*(uint16_t *)(target_address + 0x14) + (uint32_t)damage_term_previous &
-            0xffff;
-    } else {
-    continue_damage:
-        random_value_next = (uint32_t)*(uint16_t *)(target_address + 0x14);
+/** 后续扣血接口保留原有有符号16位 ABI，在最后边界饱和，不能回绕为负伤害。 */
+static int bounded_player_damage(int damage)
+{
+    return damage<0?0:damage>32767?32767:damage;
+}
+
+/** 使用宽整数计算防御、穿透和暴击；正常数值保留原版随机调用顺序与概率。 */
+int combat_roll_player_damage(int attacker_address,int target_address,char attack_kind)
+{
+    int defense=*(uint16_t *)(target_address+0x14);
+    unsigned enemy_skill=*(uint8_t *)(target_address+0x23);
+    if(attack_kind==1 && enemy_skill<4) {
+        unsigned type=*(uint8_t *)(target_address+0x5c+enemy_skill*0x48);
+        if(type==1)defense+=*(uint16_t *)(target_address+0x28);
+        else if(type==2)defense+=*(uint16_t *)(target_address+0x2a);
+        defense&=0xffff;
     }
-    random_value = (*h1_gui->random_next)();
-    remainder = ((uint32_t)*(uint16_t *)(attacker_address + 0x62) -
-                 (uint32_t)*(uint16_t *)(attacker_address + 0x60)) +
-                1;
-    if (remainder == 0) {
-        trap(7);
+    int physical=roll_player_attack(attacker_address,0x60);
+    int spirit=roll_player_attack(attacker_address,0x64);
+    int skill=roll_player_attack(attacker_address,0x68);
+    int attack=physical;
+    unsigned selected=*(uint8_t *)(attacker_address+0x81);
+    if(attack_kind==1 && selected<4) {
+        unsigned type=*(uint8_t *)(attacker_address+0x210+selected*0x48);
+        if(type==1)attack=spirit;
+        else if(type==2)attack=skill;
     }
-    remainder = integer_absolute((int)random_value % remainder);
-    damage_term_next = *(short *)(attacker_address + 0x60);
-    random_value = (*h1_gui->random_next)();
-    remainder_next = ((uint32_t)*(uint16_t *)(attacker_address + 0x66) -
-                      (uint32_t)*(uint16_t *)(attacker_address + 100)) +
-                     1;
-    if (remainder_next == 0) {
-        trap(7);
-    }
-    remainder_next = integer_absolute((int)random_value % remainder_next);
-    damage_term_candidate = *(short *)(attacker_address + 100);
-    random_value = (*h1_gui->random_next)();
-    remainder_previous = ((uint32_t)*(uint16_t *)(attacker_address + 0x6a) -
-                          (uint32_t)*(uint16_t *)(attacker_address + 0x68)) +
-                         1;
-    if (remainder_previous == 0) {
-        trap(7);
-    }
-    remainder_previous = integer_absolute((int)random_value % remainder_previous);
-    damage_value = (short)random_value_next;
-    if (attack_kind == '\x01') {
-        damage_term = *(char *)((uint32_t)*(uint8_t *)(attacker_address + 0x81) * 0x48 +
-                                attacker_address + 0x210);
-        damage_term_candidate = (damage_term_candidate + (short)remainder_next) - damage_value;
-        if ((damage_term == '\x01') ||
-            (damage_term_candidate =
-                 (*(short *)(attacker_address + 0x68) + (short)remainder_previous) - damage_value,
-             damage_term == '\x02'))
-            goto continue_damage_next;
-    }
-    damage_term_candidate = (damage_term_next + (short)remainder) - damage_value;
-continue_damage_next:
-    damage_value_next = (uint32_t)g_actors_record_field_83;
-    remainder_next = (int)damage_term_candidate;
-    random_value = runtime_random();
-    remainder = integer_absolute((int)random_value % 100);
-    if (remainder < (int)damage_value_next) {
-        remainder = (remainder_next + random_value_next) * 0x10000;
-    } else {
-        random_value = (uint32_t)g_actors_record_field_84;
-        random_value_next = runtime_random();
-        remainder_previous = integer_absolute((int)random_value_next % 100);
-        remainder = remainder_next << 0x11;
-        if ((int)random_value <= remainder_previous) {
-            if (-1 < remainder_next) {
-                return remainder_next;
-            }
-            return 0;
-        }
-    }
-    remainder = remainder >> 0x10;
-    if (remainder < 0) {
-        remainder = 0;
-    }
-    return remainder;
+    int roll=integer_absolute((int)runtime_random()%100);
+    if(roll<(unsigned char)g_actors_record_field_83)return bounded_player_damage(attack);
+    int damage=attack-defense;
+    roll=integer_absolute((int)runtime_random()%100);
+    if(roll<(unsigned char)g_actors_record_field_84)damage*=2;
+    return bounded_player_damage(damage);
 }
 
 /**

@@ -95,17 +95,19 @@ int main(void)
 
     uint32_t navigation_cells[16*16];for(unsigned i=0;i<16*16;++i)navigation_cells[i]=1;
     minimap_set_map(runtime,1,1,16,16,navigation_cells);
+    minimap_draw(runtime,0,272,80,4,32,16);
+    int probe_x,probe_y;CHECK(minimap_project(runtime,100,80,&probe_x,&probe_y));
     CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-18000)==0);SDL_JoystickUpdate();
     CHECK(wait_game_event(runtime,event) && event[0]==0x10 && event[1]==240);
     CHECK(minimap_handle_event(runtime,event));
     for(unsigned i=0;i<480*272;++i)runtime->active_pixels[i]=0x0b1020;
-    minimap_draw(runtime,0,272,80,4,32,16);CHECK(runtime->active_pixels[50*480+400]==0x0b1020);
+    minimap_draw(runtime,0,272,80,4,32,16);CHECK(runtime->active_pixels[probe_y*480+probe_x]==0x0b1020);
     CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);SDL_JoystickUpdate();
     CHECK(wait_game_event(runtime,event) && event[0]==0x12 && event[1]==240);CHECK(minimap_handle_event(runtime,event));
     CHECK(SDL_JoystickSetVirtualAxis(joystick,3,-18000)==0);SDL_JoystickUpdate();
     CHECK(wait_game_event(runtime,event) && event[0]==0x10 && event[1]==240);CHECK(minimap_handle_event(runtime,event));
     for(unsigned i=0;i<480*272;++i)runtime->active_pixels[i]=0x0b1020;
-    minimap_draw(runtime,0,272,80,4,32,16);CHECK(runtime->active_pixels[50*480+400]!=0x0b1020);
+    minimap_draw(runtime,0,272,80,4,32,16);CHECK(runtime->active_pixels[probe_y*480+probe_x]!=0x0b1020);
     CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);SDL_JoystickUpdate();
     CHECK(wait_game_event(runtime,event) && event[0]==0x12 && event[1]==240);CHECK(minimap_handle_event(runtime,event));
     minimap_shutdown(runtime);

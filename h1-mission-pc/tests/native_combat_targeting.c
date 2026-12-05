@@ -9,6 +9,8 @@
 #include "game/world/movement.h"
 #include "game/world/player_target.h"
 #include "game/character/actor_record.h"
+#include "game/world/minimap_markers.h"
+#include "platform/minimap.h"
 #include "compat/data_layout.h"
 #include <windows.h>
 #include <direct.h>
@@ -211,12 +213,68 @@ static int check_pointer(void)
     return 0;
 }
 
+/** 使用真实命中/扣血路径，覆盖存档越过有符号边界、暴击及穿透。 */
+static int check_large_damage(void)
+{
+    const unsigned tests[][5]={{5,1,0,0,4},{32767,0,0,0,32767},{32897,80,0,0,32767},
+        {20000,0,100,0,32767},{16000,100,100,0,31800},{65535,60000,0,100,32767},{40,100,0,0,0}};
+    for(unsigned i=0;i<sizeof(tests)/sizeof(tests[0]);++i) {
+        reset_battle(50,100,0);place_enemy(0,50,102,60000);
+        ActorRecord *actor=actor_record((uint32_t)(uintptr_t)&g_actors_id);
+        actor->attack_min=actor->attack_max=tests[i][0];
+        *(uint16_t *)((uint8_t *)&g_enemies_id+0x14)=tests[i][1];
+        g_actors_record_field_84=tests[i][2];g_actors_record_field_83=tests[i][3];
+        player_resolve_hit((uint32_t)(uintptr_t)&g_actors_id,(uint32_t)(uintptr_t)&g_enemies_id,0);
+        CHECK(g_enemies_health==60000-tests[i][4]);++cases;
+    }
+    for(unsigned type=1;type<=2;++type) {
+        reset_battle(50,100,0);place_enemy(0,50,102,60000);
+        ActorRecord *actor=actor_record((uint32_t)(uintptr_t)&g_actors_id);
+        *((uint8_t *)actor+0x210)=type;actor->selected_equipment_slot=0;
+        actor->spirit_attack_min=actor->spirit_attack_max=32897;
+        actor->skill_attack_min=actor->skill_attack_max=32897;
+        player_resolve_hit((uint32_t)(uintptr_t)actor,(uint32_t)(uintptr_t)&g_enemies_id,1);
+        CHECK(g_enemies_health==27233);++cases;
+    }
+    const char *fixture=getenv("H1_COMBAT_SAVE_FIXTURE");
+    if(fixture) {
+        reset_battle(50,100,0);place_enemy(0,50,102,60000);
+        FILE *file=fopen(fixture,"rb");CHECK(file);
+        CHECK(fread(&g_actors_id,1,0x7d8,file)==0x7d8);fclose(file);
+        *(uint16_t *)((uint8_t *)&g_enemies_id+0x14)=100;
+        player_resolve_hit((uint32_t)(uintptr_t)&g_actors_id,(uint32_t)(uintptr_t)&g_enemies_id,0);
+        CHECK(g_enemies_health<60000 && g_enemies_health>=27233);++cases;
+    }
+    return 0;
+}
+
+/** 原始场景槽位决定标记，不把普通怪、死亡 Boss、传送台阴影重复标成实体。 */
+static int check_minimap_sources(void)
+{
+    reset_battle(50,100,0);
+    minimap_set_map(&g_sdl_runtime,742,741,COLUMNS,ROWS,cells);
+    uint8_t *npc=(uint8_t *)&g_npcs_id;
+    *(uint16_t *)npc=1126;*(uint16_t *)(npc+0x1e)=8343;
+    *(uint16_t *)(npc+0x1a)=200;*(uint16_t *)(npc+0x1c)=100;
+    place_enemy(0,20,40,100);place_enemy(1,21,40,100);place_enemy(2,22,40,0);
+    uint8_t *boss=(uint8_t *)&g_enemies_id;boss[8]=1;boss[0x4a]=10;boss[0x4b]=20;
+    *(uint16_t *)(boss+0x46)=20;*(uint16_t *)(boss+0x48)=40;
+    boss[0x1a8+8]=2;boss[2*0x1a8+8]=3;
+    world_update_minimap_markers();
+    CHECK(minimap_marker_count(&g_sdl_runtime,MINIMAP_PORTAL)==1);
+    CHECK(minimap_marker_count(&g_sdl_runtime,MINIMAP_BOSS)==1);
+    boss[8]=3;world_update_minimap_markers();CHECK(minimap_marker_count(&g_sdl_runtime,MINIMAP_BOSS)==1);
+    *(uint16_t *)(boss+0x18)=0;*(uint16_t *)npc=0;world_update_minimap_markers();
+    CHECK(!minimap_marker_count(&g_sdl_runtime,MINIMAP_PORTAL));CHECK(!minimap_marker_count(&g_sdl_runtime,MINIMAP_BOSS));
+    minimap_clear_map(&g_sdl_runtime);minimap_shutdown(&g_sdl_runtime);++cases;return 0;
+}
+
 int main(void)
 {
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
     void *region=VirtualAlloc((void *)0x83c00000u,0xe0000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);CHECK(region==(void *)0x83c00000u);
     memcpy((void *)0x83c6a2d0u,game_initial_data,game_initial_data_size);h1_gui=&native_gui;
-    CHECK(!check_melee());CHECK(!check_approach());
+    CHECK(!check_melee());CHECK(!check_approach());CHECK(!check_large_damage());CHECK(!check_minimap_sources());
     char root[128],textures[160],path[190];snprintf(root,sizeof(root),"combat-probe-%lu",GetCurrentProcessId());CHECK(!_mkdir(root));
     snprintf(textures,sizeof(textures),"%s/textures",root);CHECK(!_mkdir(textures));strcpy(g_sdl_runtime.display.texture_directory,textures);
     uint8_t *body=make_body();CHECK(!check_pointer());sdl_textures_shutdown(&g_sdl_runtime);
