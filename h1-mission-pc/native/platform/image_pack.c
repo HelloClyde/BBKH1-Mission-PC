@@ -70,9 +70,10 @@ static unsigned char *unpack(ImagePack *pack,uint64_t offset,uint32_t bytes,size
     *length=(size_t)size; return raw;
 }
 
-/** Decode one image and restore optional exact terrain boundary RGB; alpha always stays lossless. */
+/** Decode into caller storage when supplied; cached/partial readers may request owned storage. */
 static unsigned char *decode_image(ImagePack *pack,uint64_t offset,uint32_t stored,uint32_t width,
-                                    uint32_t height,uint32_t alpha_crc,uint32_t pixel_crc)
+                                    uint32_t height,uint32_t alpha_crc,uint32_t pixel_crc,
+                                    unsigned char *destination)
 {
     uint64_t pixels=(uint64_t)width*height;
     if(!width || !height || width>16383 || height>16383 || pixels>MAX_IMAGE_BYTES/4)return NULL;
@@ -85,7 +86,7 @@ static unsigned char *decode_image(ImagePack *pack,uint64_t offset,uint32_t stor
     WebPBitstreamFeatures features;
     if(WebPGetFeatures(raw+16,webp,&features)!=VP8_STATUS_OK || features.width!=width ||
        features.height!=height || features.has_animation || features.format<1 || features.format>2)goto done;
-    image=malloc((size_t)pixels*4);
+    image=destination?destination:malloc((size_t)pixels*4);
     if(!image || !WebPDecodeBGRAInto(raw+16,webp,image,(size_t)pixels*4,width*4))goto invalid;
     if(crc32_bytes(image+3,(size_t)pixels,4)!=alpha_crc)goto invalid;
     if(mask) {
@@ -99,7 +100,8 @@ static unsigned char *decode_image(ImagePack *pack,uint64_t offset,uint32_t stor
     if(pixel_crc && crc32_bytes(image,(size_t)pixels*4,1)!=pixel_crc)goto invalid;
     goto done;
 invalid:
-    free(image); image=NULL;
+    if(!destination)free(image);
+    image=NULL;
 done:
     free(raw); return image;
 }
@@ -224,7 +226,7 @@ static unsigned char *world_tile(ImagePack *pack,uint32_t index)
         if(pack->cache[i].age<slot->age)slot=&pack->cache[i];
     }
     WorldTile *tile=&pack->tiles[index];
-    unsigned char *pixels=decode_image(pack,tile->physical,tile->stored,tile->width,tile->height,tile->alpha_crc,0);
+    unsigned char *pixels=decode_image(pack,tile->physical,tile->stored,tile->width,tile->height,tile->alpha_crc,0,NULL);
     if(!pixels)return NULL;
     free(slot->pixels);slot->pixels=pixels;slot->index=index;slot->age=++pack->clock;return pixels;
 }
@@ -296,10 +298,15 @@ size_t image_pack_read(ImagePack *pack,uint64_t position,void *destination,size_
                     size_t part=4-at%4;if(part>row)part=row;memcpy(out+done,pixel+at%4,part);done+=part;
                 } else {if(!world_row(pack,x,y,(uint32_t)(row/4),out+done))return received+done;done+=row;}
             }
+        } else if(pack->kind==1 && !within && take==entry->length && pack->current!=lo) {
+            /* Texture loading already owns the complete output frame; avoid a second RGBA copy. */
+            free(pack->decoded);pack->decoded=NULL;pack->current=UINT32_MAX;
+            if(!decode_image(pack,entry->physical,entry->stored,entry->width,entry->height,
+                             entry->alpha_crc,entry->pixel_crc,out))break;
         } else {
             if(pack->current!=lo) {
                 free(pack->decoded);pack->decoded=NULL;pack->current=UINT32_MAX;
-                unsigned char *pixels=decode_image(pack,entry->physical,entry->stored,entry->width,entry->height,entry->alpha_crc,entry->pixel_crc);
+                unsigned char *pixels=decode_image(pack,entry->physical,entry->stored,entry->width,entry->height,entry->alpha_crc,entry->pixel_crc,NULL);
                 if(!pixels)break;
                 if(pack->kind==2) {pack->decoded=sparse_frame(pixels,(size_t)entry->width*entry->height,(size_t)entry->length);free(pixels);}
                 else pack->decoded=pixels;

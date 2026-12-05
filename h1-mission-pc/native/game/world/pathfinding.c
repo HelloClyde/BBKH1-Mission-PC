@@ -19,6 +19,24 @@ static uint32_t path_has_walkable_neighbor(short column, int row);
 static uint32_t path_reconstruct(short *target_node, int search_nodes, uint16_t *path_out,
                                  uint8_t *path_count_out, uint8_t entity_kind);
 
+/** 检查节点间的真实像素路径，防止八方向邻接越过菱形城墙的尖角。 */
+static int path_segment_walkable(const uint16_t *source,short column,short row,short x,short y)
+{
+    int source_x=(int16_t)source[2],source_y=(int16_t)source[3];
+    int dx=(int)x-source_x,dy=(int)y-source_y;
+    int distance_x=dx<0?-dx:dx,distance_y=dy<0?-dy:dy;
+    int steps=distance_x>distance_y?distance_x:distance_y;
+    for(int step=1;step<steps;++step) {
+        uint16_t sample_column,sample_row;
+        map_world_to_tile(source_x+dx*step/steps,source_y+dy*step/steps,&sample_column,&sample_row);
+        /* 起点可能由自己占位；目标格沿用上层对交互实体的原有放行规则。 */
+        if((sample_column==source[0] && sample_row==source[1]) ||
+           (sample_column==(uint16_t)column && sample_row==(uint16_t)row))continue;
+        if(!path_tile_walkable((short)sample_column,(short)sample_row))return 0;
+    }
+    return 1;
+}
+
 /**
  * 为实体构建到目标瓦片的路径。
  * 修改状态：g_world_pathfinding_state_limit, g_world_pathfinding_state_10。
@@ -485,6 +503,7 @@ static uint32_t path_relax_neighbor(short column, short row, int search_nodes, s
         goto continue_pathfinding_previous;
     }
 continue_pathfinding_previous:
+    if(!path_segment_walkable((const uint16_t *)(uintptr_t)search_nodes,column,row,locals.column,locals.row))return 1;
     pathfinding_term = path_find_node(0, locals.column, locals.row, -0x7c322fc0);
     pathfinding_result = 1;
     if (pathfinding_term == 0xffff) {
@@ -616,6 +635,7 @@ static uint32_t path_expand_diagonal_neighbors(short column, short row, int sear
         goto continue_pathfinding_previous;
     }
 continue_pathfinding_previous:
+    if(!path_segment_walkable((const uint16_t *)(uintptr_t)search_nodes,column,row,column_next,row_next))return 0;
     tile_value = path_find_node(0, column_next, row_next, -0x7c341840);
     pathfinding_term_limit = 0xffff;
     if ((tile_value == 0xffff) &&

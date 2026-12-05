@@ -63,6 +63,6 @@ if not display_config.exists():
         render_width,render_height=profile['render']
         display_config.write_text('[display]\nwindow_width=1280\nwindow_height=720\n'
             f'render_width={render_width}\nrender_height={render_height}\nfilter=linear\n'
-            '[assets]\ntexture_directory=data/textures\ncache_mb=512\n',encoding='utf-8')
+            '[assets]\ntexture_directory=data/textures\ncache_mb=256\n',encoding='utf-8')
     else:shutil.copy2(ROOT/'mission-pc.ini',display_config)
 print(f'Ready: {a.build}')

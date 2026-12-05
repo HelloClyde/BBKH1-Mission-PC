@@ -9,4 +9,6 @@ int sdl_terrain_draw(struct SdlGameRuntime *runtime, uint32_t resource_id, int c
                      unsigned canvas);
 /** 释放地表图集、材料及有界分块缓存。 */
 void sdl_terrain_shutdown(struct SdlGameRuntime *runtime);
+/** Read current ground RGB without GPU readback, allocation, or changes to the terrain cache. */
+int sdl_terrain_color_at(struct SdlGameRuntime *runtime, float world_x, float world_y, uint32_t *rgb);
 #endif

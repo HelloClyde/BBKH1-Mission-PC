@@ -10,7 +10,7 @@ import subprocess
 PROGRAM = Path(__file__).resolve().parents[1]
 NATIVE = PROGRAM / 'native'
 HOST_HEADERS = ['runtime', 'bitmap', 'map_view', 'map_view_skin', 'textures',
-                'terrain', 'gpu_scene', 'minimap', 'actor_animation', 'settings_skin']
+                'terrain', 'gpu_scene', 'minimap', 'actor_animation', 'settings_skin', 'weather']
 MATH_EXPORTS = ['soft_f32_' + name for name in ['add', 'subtract', 'multiply', 'divide']] + [
     'soft_f64_' + name for name in ['add', 'subtract', 'multiply', 'divide']]
 MATH_SIGNATURES = {name: ('ulonglong', 4) if name.startswith('soft_f64_') else ('uint', 2)

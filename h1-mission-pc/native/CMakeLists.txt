@@ -43,6 +43,8 @@ target_sources(mission_platform PRIVATE platform/asset_file.c platform/image_pac
 target_include_directories(mission_platform PRIVATE ../../third_party/zstd)
 set_source_files_properties(../../third_party/zstd/zstddeclib.c PROPERTIES COMPILE_DEFINITIONS "ZSTD_DISABLE_ASM=1")
 target_sources(mission_platform PRIVATE platform/gpu_scene.c)
+target_sources(mission_platform PRIVATE platform/weather.c)
+target_sources(mission_platform PRIVATE platform/weather_ambient.c)
 target_sources(mission_platform PRIVATE platform/animation_pack.c platform/actor_animation.c)
 target_include_directories(mission_platform PUBLIC .)
 target_include_directories(mission_platform PRIVATE ../../third_party/stb)
@@ -87,11 +89,33 @@ if(ANDROID)
 else()
     add_executable(h1_mission app/main.c ${MISSION_GAME_OBJECTS})
     if(APPLE)
+        set(MISSION_MAC_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/branding/mission-hd/mission.icns")
+        target_sources(h1_mission PRIVATE "${MISSION_MAC_ICON}")
+        set_source_files_properties("${MISSION_MAC_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
         set_target_properties(h1_mission PROPERTIES MACOSX_BUNDLE TRUE
-            MACOSX_BUNDLE_BUNDLE_NAME "H1 Mission"
+            MACOSX_BUNDLE_BUNDLE_NAME "H1 Mission HD"
             MACOSX_BUNDLE_GUI_IDENTIFIER "org.bbkh1.mission"
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/../../platforms/macos/Info.plist.in")
     endif()
+endif()
+if(WIN32)
+    get_filename_component(MISSION_COMPILER_DIRECTORY "${CMAKE_C_COMPILER}" DIRECTORY)
+    find_program(MISSION_ICON_COMPILER NAMES windres x86_64-w64-mingw32-windres
+        HINTS "${MISSION_COMPILER_DIRECTORY}" REQUIRED)
+    set(MISSION_ICON_RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/branding/mission-hd/mission.res")
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(MISSION_ICON_RC_TARGET pe-i386)
+    else()
+        set(MISSION_ICON_RC_TARGET pe-x86-64)
+    endif()
+    # Binary RES input avoids windres' path-sensitive C preprocessor entirely.
+    set(MISSION_ICON_OBJECT "${CMAKE_CURRENT_BINARY_DIR}/mission-icon.obj")
+    add_custom_command(OUTPUT "${MISSION_ICON_OBJECT}"
+        COMMAND "${MISSION_ICON_COMPILER}" "--target=${MISSION_ICON_RC_TARGET}" -J res -O coff
+            --input "${MISSION_ICON_RESOURCE}" --output "${MISSION_ICON_OBJECT}"
+        DEPENDS "${MISSION_ICON_RESOURCE}" VERBATIM)
+    set_source_files_properties("${MISSION_ICON_OBJECT}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
+    target_sources(h1_mission PRIVATE "${MISSION_ICON_OBJECT}")
 endif()
 target_include_directories(h1_mission PRIVATE .)
 if(H1_PORTABLE_NATIVE)
@@ -100,8 +124,8 @@ endif()
 target_link_libraries(h1_mission PRIVATE mission_runtime mission_platform)
 target_compile_features(h1_mission PRIVATE c_std_11)
 target_compile_definitions(h1_mission PRIVATE SDL_MAIN_HANDLED)
-target_compile_options(h1_mission PRIVATE -std=gnu11 -O1 -fwrapv -fno-strict-aliasing
-    -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-pointer-sign)
+target_compile_options(h1_mission PRIVATE
+    "$<$<COMPILE_LANGUAGE:C>:-std=gnu11;-O1;-fwrapv;-fno-strict-aliasing;-Wno-int-conversion;-Wno-incompatible-pointer-types;-Wno-pointer-sign>")
 target_link_options(h1_mission PRIVATE ${MISSION_ABI_LINK_OPTIONS})
 if(WIN32)
     add_custom_command(TARGET h1_mission POST_BUILD COMMAND ${CMAKE_COMMAND} -E
@@ -155,6 +179,13 @@ if(BUILD_TESTING AND NOT H1_PORTABLE_NATIVE)
     target_link_options(h1_mission_combat_targeting_probe PRIVATE ${MISSION_ABI_LINK_OPTIONS})
     add_test(NAME mission_combat_targeting COMMAND h1_mission_combat_targeting_probe)
     set_tests_properties(mission_combat_targeting PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
+    add_executable(h1_mission_navigation_probe ../tests/native_navigation.c $<TARGET_OBJECTS:mission_game>)
+    target_include_directories(h1_mission_navigation_probe PRIVATE .)
+    target_link_libraries(h1_mission_navigation_probe PRIVATE mission_runtime mission_platform)
+    target_link_options(h1_mission_navigation_probe PRIVATE ${MISSION_ABI_LINK_OPTIONS})
+    add_test(NAME mission_navigation COMMAND h1_mission_navigation_probe
+        "${CMAKE_CURRENT_LIST_DIR}/../../assets/mission/maps/00742.map")
+    set_tests_properties(mission_navigation PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" TIMEOUT 30)
     add_executable(h1_mission_minimap_probe ../tests/native_minimap.c)
     target_link_libraries(h1_mission_minimap_probe PRIVATE mission_platform)
     target_compile_definitions(h1_mission_minimap_probe PRIVATE SDL_MAIN_HANDLED)
@@ -265,6 +296,12 @@ if(BUILD_TESTING AND H1_PORTABLE_NATIVE)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(h1_weather_probe ../tests/native_weather.c)
+    target_link_libraries(h1_weather_probe PRIVATE mission_platform)
+    target_compile_definitions(h1_weather_probe PRIVATE SDL_MAIN_HANDLED)
+    add_test(NAME mission_weather COMMAND h1_weather_probe)
+    set_tests_properties(mission_weather PROPERTIES WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy" TIMEOUT 20)
     add_executable(h1_asset_file_probe ../tests/native_asset_file.c)
     target_link_libraries(h1_asset_file_probe PRIVATE mission_platform)
     add_test(NAME mission_compressed_assets COMMAND h1_asset_file_probe

@@ -1,5 +1,6 @@
 #include "platform/gpu_scene.h"
 #include "platform/runtime.h"
+#include "platform/weather.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -174,6 +175,8 @@ void sdl_gpu_scene_finish(SdlGameRuntime *runtime, unsigned map_canvas)
     if (!runtime->gpu_building)
         return;
     GpuScene *scene = runtime->gpu_scene;
+    scene->target=weather_draw_gpu(runtime,scene->renderer,scene->target,scene->width,scene->height,
+                                  h1_pc_ticks_ms(runtime->host));
     if (SDL_UpdateTexture(scene->overlay, NULL, runtime->canvas_pixels[map_canvas], scene->width * 4) < 0 ||
         SDL_RenderCopy(scene->renderer, scene->overlay, NULL, NULL) < 0)
         runtime_fail(runtime, 0, "GPU interface composition failed");
@@ -226,6 +229,7 @@ int sdl_gpu_scene_copy(SdlGameRuntime *runtime, unsigned destination, unsigned s
 /** 关闭场景时在销毁窗口之前释放所有 SDL 纹理。 */
 void sdl_gpu_scene_shutdown(SdlGameRuntime *runtime)
 {
+    weather_shutdown(runtime);
     GpuScene *scene = runtime->gpu_scene;
     if (!scene)
         return;

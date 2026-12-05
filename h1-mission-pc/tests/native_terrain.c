@@ -141,6 +141,9 @@ int main(void)
     fclose(f);
     uint32_t original_pixel=r->canvas_pixels[0][300*1920+300];
     CHECK(sdl_terrain_draw(r,741,128,64,40,128,cells,0));
+    uint32_t ground_rgb=0;CHECK(sdl_terrain_color_at(r,140,70,&ground_rgb));
+    CHECK(ground_rgb==0x96af78 || ground_rgb==0x507841);
+    CHECK(!sdl_terrain_color_at(r,-1,70,&ground_rgb));
     CHECK(r->canvas_pixels[0][300*1920+300]==0x234567);
     cells[0]=0;
     CHECK(sdl_terrain_draw(r,741,128,64,40,128,cells,0));

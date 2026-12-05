@@ -15,6 +15,7 @@
 #include "platform/terrain.h"
 #include "platform/map_view.h"
 #include "platform/minimap.h"
+#include "platform/weather.h"
 #include <string.h>
 
 static uint32_t player_draw_transition_effect(void);
@@ -744,6 +745,7 @@ uint32_t world_render_frame(void)
     npcs_draw_names();
     world_draw_entity_labels();
     world_draw_health_bars();
+    weather_set_scene(&g_sdl_runtime,g_map_resource_id,(int16_t)g_camera_x,(int16_t)g_camera_y,g_map_canvas);
     g_sdl_runtime.world_projection = 0;
     player_draw_transition_effect();
     character_draw_status_panel((int)(&g_actors_id + (uint32_t)g_active_actor_slot * 0x3ec));

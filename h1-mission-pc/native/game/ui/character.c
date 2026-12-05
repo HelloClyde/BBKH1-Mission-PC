@@ -17,6 +17,13 @@
 #include "game/ui/hud.h"
 #include "game/ui/inventory.h"
 
+/** 头像单独实绘，避免 HUD 的 70% 混合使背景树叶透过脸部；其他金框和面板仍按原版混合。 */
+static void character_draw_portrait(uint32_t canvas)
+{
+    if(g_background_resource==6 || g_background_resource==37)
+        image_draw((uint32_t)g_background_resource,4,4,40,47,4,4,canvas,1);
+}
+
 /**
  * 绘制角色属性、装备图标及状态提示。
  * @param actor_address 角色记录的 32 位原生地址。
@@ -32,6 +39,7 @@ uint32_t character_draw_status_panel(int actor_address)
     image_draw_blended((uint32_t)g_background_resource, k_ui_character_data,
                        k_ui_character_data_next, k_ui_character_data_previous,
                        k_ui_character_data_candidate, 0, 0, g_map_canvas, 1, 0x46);
+    character_draw_portrait(g_map_canvas);
     image_draw_blended((uint32_t)g_ui_character_state_saved, k_ui_character_data_8,
                        k_ui_character_data_9, k_ui_character_data_10, k_ui_character_data_11, 0, 0,
                        g_map_canvas, 1, 100);

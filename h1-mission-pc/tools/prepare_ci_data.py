@@ -40,7 +40,7 @@ def prepare(destination, quality, texture_sink=None, animation_sink=None, compre
             raise ValueError('Accepted world ground or atlas ground was not selected')
         config = ('[display]\nwindow_width=1280\nwindow_height=720\n'
                   'render_width=2560\nrender_height=1440\nfilter=linear\n'
-                  '[assets]\ntexture_directory=data/textures\ncache_mb=512\n')
+                  '[assets]\ntexture_directory=data/textures\ncache_mb=256\n')
     else:
         config = (ROOT / 'h1-mission-pc/mission-pc.ini').read_text(encoding='utf-8')
     storage = dict(report.get('texture_storage', dict(files=0, raw_bytes=0, stored_bytes=0)))

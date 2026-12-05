@@ -837,6 +837,17 @@ int sdl_terrain_draw(SdlGameRuntime *r, uint32_t resource_id, int camera_x, int 
     return 1;
 }
 
+/** Environmental emitters sample the accepted ground, including its real alpha cutouts. */
+int sdl_terrain_color_at(SdlGameRuntime *runtime,float world_x,float world_y,uint32_t *rgb)
+{
+    TerrainState *state=runtime->terrain;
+    if(!state || !state->atlas || !state->cells || !rgb || !isfinite(world_x) || !isfinite(world_y))return 0;
+    if(world_x<0 || world_y<0 || world_x>state->columns*32.0f+32 || world_y>state->rows*8.0f+32)return 0;
+    int visible=0;TerrainColor color=terrain_sample(state,world_x,world_y,NULL,&visible);
+    if(!visible)return 0;
+    *rgb=(unsigned)color.r<<16 | (unsigned)color.g<<8 | (unsigned)color.b;return 1;
+}
+
 /** 与窗口生命周期一致地释放有界缓存及源数据。 */
 void sdl_terrain_shutdown(SdlGameRuntime *r)
 {

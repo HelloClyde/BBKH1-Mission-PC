@@ -122,7 +122,12 @@ int main(int argc, char **argv)
     if (!data_region)
         return 1;
 
-    runtime->host = h1_pc_open_window("H1 Mission - Native C / SDL2", runtime->display.window_width,
+#ifdef _WIN32
+    /* Use the executable's multi-size application icon for both SDL title-bar sizes. */
+    SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "101");
+    SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON_SMALL, "101");
+#endif
+    runtime->host = h1_pc_open_window("H1 Mission HD", runtime->display.window_width,
                                       runtime->display.window_height);
     if (!runtime->host) {
         fprintf(stderr, "%s\n", h1_pc_error());

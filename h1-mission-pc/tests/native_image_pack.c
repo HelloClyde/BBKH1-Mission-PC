@@ -45,9 +45,26 @@ static int verify(const char *folder,const char *name,int exact)
         if(take>(size_t)length-at)take=length-at;
         CHECK(!asset_file_seek(file,at,SEEK_SET));CHECK(asset_file_read(chunk,1,take,file)==take && !memcmp(chunk,after+at,take));
     }
-    asset_file_close(file);free(before);free(after);printf("PASS %s metadata/alpha/random reads\n",name);return 0;
+    /* A full read after random seeks must preserve caller ownership and both buffer guards. */
+    unsigned char *roundtrip=malloc((size_t)length+8);CHECK(roundtrip);memset(roundtrip,0xa5,(size_t)length+8);
+    CHECK(!asset_file_seek(file,0,SEEK_SET));CHECK(asset_file_read(roundtrip+4,1,length,file)==length);
+    CHECK(!memcmp(roundtrip+4,after,length));
+    for(unsigned i=0;i<4;++i)CHECK(roundtrip[i]==0xa5 && roundtrip[(size_t)length+4+i]==0xa5);
+    free(roundtrip);
+    asset_file_close(file);free(before);free(after);printf("PASS %s metadata/alpha/random/full rereads/guards\n",name);return 0;
 }
 typedef struct PixelStats {uint64_t pixels, channels, squared, absolute;unsigned maximum;} PixelStats;
+
+/** Failed full-frame validation must reject data without freeing the caller's output buffer. */
+static int bad_full_read(const char *path)
+{
+    AssetFile *file=asset_file_open(path,"rb");CHECK(file);
+    CHECK(!asset_file_seek(file,0,SEEK_END));int64_t length=asset_file_tell(file);CHECK(length>32 && length<1048576);
+    unsigned char *buffer=malloc((size_t)length+8);CHECK(buffer);memset(buffer,0xa5,(size_t)length+8);
+    CHECK(!asset_file_seek(file,0,SEEK_SET));CHECK(asset_file_read(buffer+4,1,(size_t)length,file)<(size_t)length);
+    for(unsigned i=0;i<4;++i)CHECK(buffer[i]==0xa5 && buffer[(size_t)length+4+i]==0xa5);
+    free(buffer);asset_file_close(file);return 0;
+}
 
 /** Full product validation compares independent old/new native decoders, not encoder declarations. */
 static int compare_pixels(const unsigned char *before,const unsigned char *after,size_t bytes,int exact,PixelStats *stats)
@@ -131,8 +148,10 @@ int main(int argc,char **argv)
     char path[1024];snprintf(path,sizeof(path),"%s/bad-table.h1ip",argv[1]);CHECK(!asset_file_open(path,"rb"));
     snprintf(path,sizeof(path),"%s/bad-alpha.h1ip",argv[1]);AssetFile *file=asset_file_open(path,"rb");CHECK(file);
     unsigned char pixel[4];CHECK(!asset_file_seek(file,32,SEEK_SET) && asset_file_read(pixel,1,4,file)==0);asset_file_close(file);
+    CHECK(!bad_full_read(path));
     snprintf(path,sizeof(path),"%s/bad-payload.h1ip",argv[1]);file=asset_file_open(path,"rb");CHECK(file);
     CHECK(!asset_file_seek(file,32,SEEK_SET) && asset_file_read(pixel,1,4,file)==0);asset_file_close(file);
+    CHECK(!bad_full_read(path));
     /* Guest file services must preserve writable saves while allowing compressed DataLib reads. */
     snprintf(path,sizeof(path),"%s/ui.h1ip",argv[1]);GameFile *game=game_file_open(path,"rb");CHECK(game);
     CHECK(game_file_read(pixel,1,4,game)==4 && !memcmp(pixel,"H1TX",4));

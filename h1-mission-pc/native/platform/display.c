@@ -1,5 +1,6 @@
 #include "platform/display.h"
 #include "platform/runtime.h"
+#include "platform/weather.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -32,7 +33,7 @@ static int setting_integer(const char *text, int minimum, int maximum, int *resu
 /** 读取明确分组的窗口、画布、滤镜和纹理缓存配置。 */
 int display_settings_load(DisplaySettings *settings, const char *path, int required)
 {
-    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100, 60};
+    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100, 60, WEATHER_AUTO, 70};
     FILE *file = fopen(path, "r");
     if (!file) {
         if (!required && errno == ENOENT)
@@ -97,6 +98,19 @@ int display_settings_load(DisplaySettings *settings, const char *path, int requi
         } else if (!strcmp(section, "gameplay") && !strcmp(key, "map_view_percent")) {
             if (!setting_integer(value, 100, 300, &settings->map_view_percent))
                 goto invalid;
+        } else if (!strcmp(section, "weather") && !strcmp(key, "mode")) {
+            if (!strcmp(value,"auto")) settings->weather_mode=WEATHER_AUTO;
+            else if (!strcmp(value,"off")) settings->weather_mode=WEATHER_CLEAR;
+            else if (!strcmp(value,"rain")) settings->weather_mode=WEATHER_RAIN;
+            else if (!strcmp(value,"snow")) settings->weather_mode=WEATHER_SNOW;
+            else if (!strcmp(value,"heat")) settings->weather_mode=WEATHER_HEAT;
+            else if (!strcmp(value,"volcanic")) settings->weather_mode=WEATHER_VOLCANIC;
+            else if (!strcmp(value,"sand")) settings->weather_mode=WEATHER_SAND;
+            else if (!strcmp(value,"leaves")) settings->weather_mode=WEATHER_LEAVES;
+            else if (!strcmp(value,"mist")) settings->weather_mode=WEATHER_MIST;
+            else goto invalid;
+        } else if (!strcmp(section, "weather") && !strcmp(key, "intensity")) {
+            if (!setting_integer(value,0,100,&settings->weather_intensity)) goto invalid;
         } else
             goto invalid;
     }

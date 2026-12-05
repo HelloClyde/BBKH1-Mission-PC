@@ -67,7 +67,7 @@ int main(void)
             CHECK(storage[(size_t)y*w+x+1]==0xffdc55);
             CHECK(r->world_projection==1 && !r->active_pixels && r->font_height==13 && r->foreground_color==0xff2f00);
             for(int row=0;row<h;++row)for(int column=0;column<w;++column)
-                if(column<360*w/480 || column>=476*w/480 || row<5*h/272 || row>=97*h/272)
+                if(column<372*w/480 || column>=476*w/480 || row<4*h/272 || row>=63*h/272)
                     CHECK(storage[(size_t)row*w+column+1]==0x0b1020);
             CHECK(storage[0]==0xcafebabe && storage[area+1]==0xdeadbeef);
             int xmin,ymin,xmax,ymax;CHECK(minimap_project(r,-999,-999,&xmin,&ymin));
@@ -83,15 +83,40 @@ int main(void)
         for(size_t i=0;i<area;++i)storage[i+1]=0x0b1020;
         minimap_draw(r,0,272,144,4,32,16);CHECK(storage[(size_t)point_y*w+point_x+1]==0x0b1020);
         CHECK(minimap_handle_event(r,tab_down));
+        /* The retired title/footer/sidebar space must return to the world hit area. */
+        CHECK(!minimap_handle_event(r,(uint32_t[3]){1,0,(10u<<16)|365u}));
+        CHECK(!minimap_handle_event(r,(uint32_t[3]){1,0,(80u<<16)|450u}));
         uint32_t down[3]={1,0,(50u<<16)|400u},up[3]={2,0,(50u<<16)|400u};
         CHECK(minimap_handle_event(r,down));CHECK(minimap_handle_event(r,up));
         down[2]=(50u<<16)|400u;up[2]=(200u<<16)|200u;
         CHECK(minimap_handle_event(r,down));CHECK(minimap_handle_event(r,up));CHECK(!minimap_handle_event(r,up));
+        down[2]=up[2]=(5u<<16)|460u;CHECK(minimap_handle_event(r,down));CHECK(minimap_handle_event(r,up));
+        CHECK(!minimap_handle_event(r,(uint32_t[3]){1,0,(10u<<16)|440u}));
+        CHECK(minimap_handle_event(r,down));CHECK(minimap_handle_event(r,up));
         free(storage);r->canvas_pixels[0]=NULL;
     }
     fflush(r->trace_log);rewind(r->trace_log);unsigned panels=0;char line[256];
     while(fgets(line,sizeof(line),r->trace_log))panels+=strstr(line,"MINIMAP_PANEL build=")!=NULL;
     CHECK(panels==4); /* Movement, eight headings and view changes share one panel per resolution. */
+    /* A tall or wide map fits completely; the panel adapts rather than keeping blank bands. */
+    r->display.render_width=480;r->display.render_height=272;
+    r->canvas_pixels[0]=calloc(480*272,4);CHECK(r->canvas_pixels[0]);
+    for(int shape=0;shape<2;++shape) {
+        int columns=shape?8:32,rows=shape?64:16;
+        int world_width=columns*32+32,world_height=rows*8+32;
+        minimap_set_map(r,743,741,columns,rows,cells);
+        minimap_draw(r,0,world_width/2,world_height/2,4,0,0);
+        int left,top,right,bottom;
+        CHECK(minimap_project(r,0,0,&left,&top));CHECK(minimap_project(r,world_width,world_height,&right,&bottom));
+        CHECK(right<=472 && left>=376 && top>=8 && bottom<=72);
+        CHECK(abs((right-left)*world_height-(bottom-top)*world_width)<=2*(world_width+world_height));
+        CHECK(!minimap_handle_event(r,(uint32_t[3]){1,0,(50u<<16)|400u}));
+        CHECK(minimap_handle_event(r,(uint32_t[3]){1,0,(10u<<16)|460u}));
+        CHECK(minimap_handle_event(r,(uint32_t[3]){2,0,(10u<<16)|460u}));
+        memset(r->canvas_pixels[0],0,480*272*4);
+    }
+    free(r->canvas_pixels[0]);r->canvas_pixels[0]=NULL;
+    minimap_set_map(r,742,741,16,32,cells);
     cells[4]|=0x20000000;minimap_set_map(r,742,741,16,32,cells);
     minimap_clear_map(r);int x,y;CHECK(!minimap_project(r,0,0,&x,&y));
     CHECK(!minimap_handle_event(r,(uint32_t[3]){0x10,240,0}));
@@ -103,6 +128,6 @@ int main(void)
     minimap_set_map(r,0,0,0,0,NULL);CHECK(!minimap_project(r,0,0,&x,&y));
     minimap_shutdown(r);sdl_fonts_shutdown(r);fclose(r->trace_log);
     CHECK(!_rmdir(textures));CHECK(!_rmdir(maps));CHECK(!_rmdir(root));
-    puts("PASS minimap: Tab,4 resolutions,3 views,8 headings,exact bounds,shared cache,click isolation,map lifecycle and stale/truncated/missing fallback");
+    puts("PASS minimap: Tab,4 resolutions,3 views,8 headings,compact bounds,adaptive aspect,shared cache,click isolation,map lifecycle and stale/truncated/missing fallback");
     return 0;
 }

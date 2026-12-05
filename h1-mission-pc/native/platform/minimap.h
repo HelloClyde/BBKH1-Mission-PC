@@ -8,7 +8,7 @@ void minimap_set_map(struct SdlGameRuntime *runtime, unsigned map_id, unsigned t
                      unsigned columns, unsigned rows, const uint32_t *cells);
 /** 离开当前地图时移除旧标记和底图，保留玩家选择的折叠状态。 */
 void minimap_clear_map(struct SdlGameRuntime *runtime);
-/** 在指定场景画布绘制固定尺寸的小地图、玩家朝向和实际视野框。 */
+/** 在指定场景画布绘制贴合地图比例的紧凑面板、玩家朝向和实际视野框。 */
 void minimap_draw(struct SdlGameRuntime *runtime, unsigned canvas, int player_x, int player_y,
                   unsigned direction, int camera_x, int camera_y);
 /** 只在世界会话调用：Tab 折叠，地图区域的鼠标事件不会穿透为移动命令。 */

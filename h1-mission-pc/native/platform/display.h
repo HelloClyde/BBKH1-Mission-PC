@@ -11,6 +11,7 @@ typedef struct DisplaySettings {
     char texture_directory[256];
     int map_view_percent;
     int render_fps;
+    int weather_mode, weather_intensity;
 } DisplaySettings;
 struct SdlGameRuntime;
 

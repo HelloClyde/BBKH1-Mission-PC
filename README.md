@@ -12,6 +12,10 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 地图默认以 [60 FPS 目标独立绘制](docs/rendering-60fps.md)，使用 GPU 合成和移动插值；原版 30ms 逻辑速度保留。同一 2K 城门行走场景实测平均窗口提交约 60 FPS，复杂场景和首次加载仍可能停顿。
 
+新增[地图天气](docs/weather.md)：城镇降雨、冰原飘雪、沙漠热浪与风沙、岩浆火星和飘灰、林间落叶、河网薄雾，按地图环境自动选择。HUD 与小地图保持清晰，天气类型和强度可在配置文件中调整。
+
+主菜单与应用加入[使命 HD 标志](docs/branding-hd.md)，更换男女主角 [HUD 头像](docs/hud-portraits.md)。[2K 内存优化](docs/memory-optimization.md)在四组短测中减少约 256 MiB 驻留内存，保留素材分辨率与插帧数量。
+
 已修复[角色朝向计算中的零值浮点转换死循环](docs/windows-freeze-float-conversion.md)，它曾导致 Windows 窗口无响应而音乐继续播放；新增转换回归检查已在 x86 和 x64 构建通过。
 
 角色动作现已接入 [RIFE 4 倍插帧 → SAM 3.1 视频抠图与原生播放](docs/actor-animation-runtime.md)，覆盖 105 套角色的 721 个方向。接受的动作 PNG 与回包清单位于 `assets/mission-animations/`；少量坏相位使用最近的合格姿势，整段不可用时保留原关键帧。游戏运行和普通回包不需要模型或 ComfyUI。此前 [RIFE 初步试做](docs/animation-interpolation.md) 保留为对照记录。
@@ -20,7 +24,7 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 最新修正了城门门洞的灰色抠图残留，并优化 2K 位图绘制；原游戏计时和绘制像素保持不变，详见[城门、性能与砖道对照](docs/citygate-performance.md)。地图地表当前使用 [LoRA V17B](docs/map-neighbor-lora.md)，后续全地图 FLUX 试验经对比已撤回。
 
-右上角新增[小地图](docs/minimap.md)，显示整张地图、人物位置和朝向、当前视野框及坐标；按 Tab、右摇杆向上推一次或点击标题栏折叠。覆盖 30 张原地图，底图使用原地图和原画，不改现有游戏贴图。
+右上角新增[小地图](docs/minimap.md)，显示整张地图、人物位置和朝向、当前视野框；面板和折叠按钮均无文字。按 Tab、右摇杆向上推一次或点击顶部边框折叠。覆盖 30 张原地图，底图使用原地图和原画，不改现有游戏贴图。
 
 [战斗目标选择](docs/combat-targeting.md)已修正前格占位挡住活怪、鼠标可见精灵与选中区域不符、接近后朝向不对的问题；保留原版攻击距离、冷却、命中率和伤害。
 

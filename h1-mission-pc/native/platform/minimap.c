@@ -2,12 +2,13 @@
 #include "platform/minimap.h"
 #include "platform/runtime.h"
 #include "platform/map_view.h"
-#include "platform/fonts.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { PANEL_X=360, PANEL_Y=5, PANEL_WIDTH=116, PANEL_HEIGHT=92, HOST_TAB=240 };
+enum { MAP_MAX_WIDTH=96, MAP_MAX_HEIGHT=64, PANEL_PADDING=4, PANEL_MARGIN=4,
+       FRAME_WIDTH=116, FRAME_HEIGHT=92, FRAME_CORNER=8, HOST_TAB=240 };
+typedef struct MinimapLayout { int x,y,width,height; } MinimapLayout;
 typedef struct MinimapState {
     unsigned map_id, terrain_id, columns, rows, map_hash;
     int world_width, world_height, width, height, available, collapsed, pointer_captured;
@@ -21,6 +22,20 @@ typedef struct MinimapState {
 /** 在合法世界边界夹紧，所有标记和视野框共用同一投影。 */
 static int minimap_clamp(int value, int low, int high)
 { return value<low?low:value>high?high:value; }
+
+/** 框紧贴等比全图，移除旧标题/页脚空栏；绘制与鼠标共用逻辑坐标。 */
+static MinimapLayout minimap_layout(const MinimapState *state,int collapsed)
+{
+    MinimapLayout layout;
+    if(collapsed) {layout.width=20;layout.height=10;}
+    else {
+        double scale=fmin((double)MAP_MAX_WIDTH/state->world_width,(double)MAP_MAX_HEIGHT/state->world_height);
+        layout.width=minimap_clamp((int)ceil(state->world_width*scale),1,MAP_MAX_WIDTH)+2*PANEL_PADDING;
+        layout.height=minimap_clamp((int)ceil(state->world_height*scale),1,MAP_MAX_HEIGHT)+2*PANEL_PADDING;
+    }
+    layout.x=480-PANEL_MARGIN-layout.width;layout.y=PANEL_MARGIN;
+    return layout;
+}
 
 /** 合成边框 alpha，不修改原游戏画布的颜色属性。 */
 static uint32_t minimap_blend(uint32_t foreground, uint32_t background, unsigned alpha)
@@ -40,7 +55,7 @@ static void minimap_load_frame(MinimapState *state)
     if(!stream)return;
     uint32_t header[8];
     int valid=asset_file_read(header,4,8,stream)==8 && !memcmp(header,"H1TX",4) && header[1]==1 &&
-        header[2]==PANEL_WIDTH && header[3]==PANEL_HEIGHT && header[4]>0 && header[4]<=1024 &&
+        header[2]==FRAME_WIDTH && header[3]==FRAME_HEIGHT && header[4]>0 && header[4]<=1024 &&
         header[5]>0 && header[5]<=1024 && header[6]==1 && header[7]==1;
     if(valid) {
         size_t bytes=(size_t)header[4]*header[5]*4;
@@ -50,6 +65,27 @@ static void minimap_load_frame(MinimapState *state)
         } else free(pixels);
     }
     asset_file_close(stream);
+}
+
+/** 九宫格轴映射只伸缩金边中段，紧凑面板仍保留原 HUD 角饰的比例。 */
+static int minimap_frame_axis(int position,int length,int source_length,int source_corner,int corner)
+{
+    if(corner>length/2)corner=length/2;
+    if(corner<1 || source_corner<1)return position*source_length/length;
+    if(position<corner)return position*source_corner/corner;
+    if(position>=length-corner)return source_length-source_corner+(position-length+corner)*source_corner/corner;
+    return source_corner+(position-corner)*(source_length-2*source_corner)/(length-2*corner);
+}
+
+/** 同一原版金框用于展开与收起状态，不生成新素材或拉长角饰。 */
+static uint32_t minimap_frame_pixel(const MinimapState *state,int x,int y,int width,int height,int render_width,int render_height)
+{
+    if(!state->frame)return (x<2 || x>=width-2 || y<2 || y>=height-2)?0xffbd8a32:0;
+    int sx=minimap_frame_axis(x,width,state->frame_width,state->frame_width*FRAME_CORNER/FRAME_WIDTH,
+                             FRAME_CORNER*render_width/480);
+    int sy=minimap_frame_axis(y,height,state->frame_height,state->frame_height*FRAME_CORNER/FRAME_HEIGHT,
+                             FRAME_CORNER*render_height/272);
+    return state->frame[(size_t)sy*state->frame_width+sx];
 }
 
 /** 仅接受与当前原地图完全绑定的缩略图，截断或旧布局安全回退。 */
@@ -119,30 +155,31 @@ void minimap_set_map(SdlGameRuntime *runtime, unsigned map_id, unsigned terrain_
 static int minimap_prepare_panel(SdlGameRuntime *runtime, MinimapState *state)
 {
     int width=display_width(runtime),height=display_height(runtime);
-    int panel_width=(PANEL_X+PANEL_WIDTH)*width/480-PANEL_X*width/480;
-    int panel_height=(PANEL_Y+PANEL_HEIGHT)*height/272-PANEL_Y*height/272;
-    if(panel_width<16 || panel_height<16)return 0;
+    MinimapLayout layout=minimap_layout(state,0);
+    int panel_width=(layout.x+layout.width)*width/480-layout.x*width/480;
+    int panel_height=(layout.y+layout.height)*height/272-layout.y*height/272;
+    if(panel_width<1 || panel_height<1)return 0;
     if(state->panel && state->render_width==width && state->render_height==height)return 1;
     free(state->panel);state->panel=malloc((size_t)panel_width*panel_height*4);if(!state->panel)return 0;
-    state->panel_width=panel_width;state->panel_height=panel_height;state->panel_x=PANEL_X*width/480;state->panel_y=PANEL_Y*height/272;
+    state->panel_width=panel_width;state->panel_height=panel_height;state->panel_x=layout.x*width/480;state->panel_y=layout.y*height/272;
     state->render_width=width;state->render_height=height;
-    int left=5*panel_width/PANEL_WIDTH,top=15*panel_height/PANEL_HEIGHT;
-    int area_width=106*panel_width/PANEL_WIDTH,area_height=65*panel_height/PANEL_HEIGHT;
+    state->map_x=(layout.x+PANEL_PADDING)*width/480-state->panel_x;
+    state->map_y=(layout.y+PANEL_PADDING)*height/272-state->panel_y;
+    int area_width=(layout.x+layout.width-PANEL_PADDING)*width/480-state->panel_x-state->map_x;
+    int area_height=(layout.y+layout.height-PANEL_PADDING)*height/272-state->panel_y-state->map_y;
     double scale=fmin((double)area_width/state->world_width,(double)area_height/state->world_height);
     state->map_width=(int)(state->world_width*scale);state->map_height=(int)(state->world_height*scale);
     if(state->map_width<1)state->map_width=1;
     if(state->map_height<1)state->map_height=1;
-    state->map_x=left+(area_width-state->map_width)/2;state->map_y=top+(area_height-state->map_height)/2;
+    state->map_x+=(area_width-state->map_width)/2;state->map_y+=(area_height-state->map_height)/2;
     minimap_load_frame(state);
     for(int y=0;y<panel_height;++y)for(int x=0;x<panel_width;++x) {
         uint32_t color=0x20190f;
         int mx=x-state->map_x,my=y-state->map_y;
         if(mx>=0 && mx<state->map_width && my>=0 && my<state->map_height)
             color=state->pixels[(size_t)(my*state->height/state->map_height)*state->width+mx*state->width/state->map_width]&0xffffff;
-        if(state->frame) {
-            uint32_t frame=state->frame[(size_t)(y*state->frame_height/panel_height)*state->frame_width+x*state->frame_width/panel_width];
-            color=minimap_blend(frame,color,frame>>24);
-        } else if(x<2 || x>=panel_width-2 || y<2 || y>=panel_height-2)color=0xbd8a32;
+        uint32_t frame=minimap_frame_pixel(state,x,y,panel_width,panel_height,width,height);
+        color=minimap_blend(frame,color,frame>>24);
         state->panel[y*panel_width+x]=color;
     }
     state->panel_builds++;
@@ -180,19 +217,6 @@ static void minimap_line(SdlGameRuntime *runtime,int x0,int y0,int x1,int y1,uin
     }
 }
 
-/** GBK 标签复用现有抗锯齿字体，调用后恢复原 HUD 的绘制属性。 */
-static void minimap_text(SdlGameRuntime *runtime,int x,int y,const char *text,unsigned height,uint32_t color)
-{
-    unsigned previous_height=runtime->font_height;uint32_t previous_color=runtime->foreground_color;
-    runtime->font_height=height;runtime->foreground_color=color;
-    while(*text) {
-        unsigned lead=(unsigned char)*text++,trail=0;
-        if(lead>=128 && *text)trail=(unsigned char)*text++;
-        sdl_font_draw_glyph(runtime,x,y,lead,trail,1);x+=lead<128?height/2:height;
-    }
-    runtime->font_height=previous_height;runtime->foreground_color=previous_color;
-}
-
 /** 叠加当前世界视野和八方向玩家箭头，只移动标记，不重建静态底图。 */
 void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int player_y,unsigned direction,int camera_x,int camera_y)
 {
@@ -201,10 +225,15 @@ void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int playe
     int previous_projection=runtime->world_projection;uint32_t *previous_pixels=runtime->active_pixels;
     runtime->world_projection=0;runtime->active_pixels=runtime->canvas_pixels[canvas];
     if(state->collapsed) {
-        int left=display_x(runtime,438),right=display_x(runtime,476),top=display_y(runtime,5),bottom=display_y(runtime,18);
-        for(int y=top;y<bottom;++y)for(int x=left;x<right;++x)runtime->active_pixels[(size_t)y*display_width(runtime)+x]=
-            ((x==left || x==right-1 || y==top || y==bottom-1)?0xbd8a32:0x20190f) | (runtime->gpu_overlay ? 0xff000000u : 0);
-        minimap_text(runtime,441,7,"\xb5\xd8\xcd\xbc Tab",8,0xf2cf76);
+        MinimapLayout layout=minimap_layout(state,1);
+        int left=display_x(runtime,layout.x),right=display_x(runtime,layout.x+layout.width);
+        int top=display_y(runtime,layout.y),bottom=display_y(runtime,layout.y+layout.height);
+        minimap_load_frame(state);
+        for(int y=top;y<bottom;++y)for(int x=left;x<right;++x) {
+            uint32_t frame=minimap_frame_pixel(state,x-left,y-top,right-left,bottom-top,display_width(runtime),display_height(runtime));
+            runtime->active_pixels[(size_t)y*display_width(runtime)+x]=minimap_blend(frame,0x20190f,frame>>24) |
+                (runtime->gpu_overlay ? 0xff000000u : 0);
+        }
         goto restore;
     }
     if(!minimap_prepare_panel(runtime,state))goto restore;
@@ -228,12 +257,6 @@ void minimap_draw(SdlGameRuntime *runtime,unsigned canvas,int player_x,int playe
         if(forward>=-size*.55 && forward<=size && side<=(size-forward)*.52)
             minimap_pixel(runtime,px+x,py+y,side>(size-forward)*.52-1.5?0x21190a:0xffdc55);
     }
-    minimap_text(runtime,366,8,"\xd0\xa1\xb5\xd8\xcd\xbc",8,0xf2cf76);
-    minimap_text(runtime,444,8,"Tab/R\xa1\xfc",8,0xd8ba72);
-    minimap_text(runtime,365,20,"N",7,0xffe7a0);
-    int a=(int)floor(player_x/64.0+player_y/32.0-.5),b=(int)floor(-player_x/64.0+player_y/32.0+.5);
-    char location[48];snprintf(location,sizeof(location),"\xce\xbb\xd6\xc3 %d,%d",a-b,2*(a+b));
-    minimap_text(runtime,366,86,location,7,0xe8d39b);
     if(runtime->trace_log && getenv("H1_TRACE_MINIMAP"))fprintf(runtime->trace_log,
         "MINIMAP_PLAYER map=%u world=%d,%d direction=%u pixel=%d,%d view=%d,%d,%d,%d builds=%u\n",
         state->map_id,player_x,player_y,direction,px,py,left,top,right,bottom,state->panel_builds);
@@ -252,12 +275,12 @@ int minimap_handle_event(SdlGameRuntime *runtime,const uint32_t event[3])
     }
     if(event[0]!=1 && event[0]!=2)return 0;
     int x=(int16_t)event[2],y=(int16_t)(event[2]>>16);
-    int inside=state->collapsed?(x>=438 && x<476 && y>=5 && y<18):
-        (x>=PANEL_X && x<PANEL_X+PANEL_WIDTH && y>=PANEL_Y && y<PANEL_Y+PANEL_HEIGHT);
+    MinimapLayout layout=minimap_layout(state,state->collapsed);
+    int inside=x>=layout.x && x<layout.x+layout.width && y>=layout.y && y<layout.y+layout.height;
     if(event[0]==1 && inside){state->pointer_captured=1;return 1;}
     if(event[0]==2 && state->pointer_captured) {
         state->pointer_captured=0;
-        if(inside && (state->collapsed || y<19))state->collapsed=!state->collapsed;
+        if(inside && (state->collapsed || y<layout.y+PANEL_PADDING))state->collapsed=!state->collapsed;
         return 1;
     }
     return inside;
