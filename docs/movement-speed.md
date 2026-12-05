@@ -20,4 +20,6 @@
 
 本轮同时修正 `verify_native.py` 的旧读档断言：与跨平台验收工具一致，在 `WORLD load` 记录处逐值核对实际解码的存档镜头，再单独记录进入地图后自动居中的显示镜头。原存档数据准确恢复；新步长暴露了两个时点原本可能相差一个像素的问题，未使用宽松误差替代存档检查。
 
+Linux、macOS Intel／Apple Silicon、Android 的构建与实际游戏检查均已通过[本次 CI](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47501637742)。Android 使用 x86_64 模拟器验证，两个 64 位架构的本机库均完成编译；日常 CI 使用原版素材，高清母版未变，沿用既有素材验收。
+
 相关指纹、结果和未通过的既有全局注释检查见[验收记录](movement-speed-verification.json)。本地截图和日志保存在 `build/movement-speed-20261205/`；全剧情、全部地图与手机帧率不属于这组检查。
