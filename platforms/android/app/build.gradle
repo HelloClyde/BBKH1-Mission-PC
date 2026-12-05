@@ -12,6 +12,21 @@ def dataRevision = providers.gradleProperty('dataRevision').getOrElse('local')
 def dataQuality = providers.gradleProperty('dataQuality').getOrElse('original')
 if (!(dataQuality in ['original', '2k'])) throw new GradleException('Unsupported game data quality')
 def dataBytes = fileTree(dataDirectory).matching { include 'data/**', 'mission-pc.ini', 'data-build.json'; exclude '**/*.lysav', '**/*.tmp' }.files.sum { it.length() } ?: 0L
+// Resource identity is independent of code-only updates: keep a prepared HD installation reusable.
+def bootstrapRevision = dataRevision
+if (dataQuality == '2k') {
+    def fingerprint = java.security.MessageDigest.getInstance('SHA-256')
+    def resources = fileTree(dataDirectory).matching { include 'data/**', 'mission-pc.ini'; exclude '**/*.lysav', '**/*.tmp' }.files.sort { it.path }
+    resources.each { resource ->
+        fingerprint.update(dataDirectory.toPath().relativize(resource.toPath()).toString().replace('\\', '/').getBytes('UTF-8'))
+        resource.withInputStream { stream ->
+            byte[] buffer = new byte[1048576]
+            int count
+            while ((count = stream.read(buffer)) != -1) fingerprint.update(buffer, 0, count)
+        }
+    }
+    bootstrapRevision = fingerprint.digest().encodeHex().toString()
+}
 def portableDirectory = rootProject.file(providers.gradleProperty('portableCore').getOrElse('../../build/portable-core')).canonicalFile
 def wabtDirectory = rootProject.file(providers.gradleProperty('wabtRoot').getOrElse('../../build/portable-core/wabt')).canonicalFile
 if (!(dataRevision ==~ /[A-Za-z0-9._-]+/)) throw new GradleException('Invalid data revision')
@@ -30,7 +45,7 @@ android {
         manifestPlaceholders.missionAppLabel = dataQuality == '2k' ? '使命 HD' : '使命（基础素材）'
         // Both are native 64-bit builds; x86_64 is also exercised on the CI emulator.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
-        buildConfigField 'String', 'DATA_REVISION', '"' + dataRevision + '"'
+        buildConfigField 'String', 'DATA_REVISION', '"' + bootstrapRevision + '"'
         buildConfigField 'String', 'DATA_QUALITY', '"' + dataQuality + '"'
         buildConfigField 'long', 'DATA_BYTES', dataBytes.toString() + 'L'
         externalNativeBuild {

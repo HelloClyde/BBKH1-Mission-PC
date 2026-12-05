@@ -8,22 +8,24 @@ from verify_android_emulator import adb,TRACE_LOCATIONS,trace_command,wait_for_c
 
 def read_trace():
     for path,as_app in TRACE_LOCATIONS:
-        try:return path.rsplit('/',1)[0],adb(*trace_command(('cat',),path,as_app))
+        try:return path.rsplit('/',1)[0],adb(*trace_command(('cat',),path,as_app)),as_app
         except Exception:continue
     raise AssertionError('No native game trace')
 
 def verify(output):
     output.mkdir(parents=True,exist_ok=True)
-    root,trace=read_trace()
-    ini=adb('shell','run-as',PACKAGE,'cat',root+'/mission-pc.ini')
+    root,trace,as_app=read_trace()
+    def game_command(*arguments):
+        return adb('shell',*(('run-as',PACKAGE) if as_app else ()),*arguments)
+    ini=game_command('cat',root+'/mission-pc.ini')
     settings=configparser.ConfigParser();settings.read_string(ini)
     assert settings.getint('display','render_width')==2560 and settings.getint('display','render_height')==1440
     assert settings.getint('assets','cache_mb')==256
-    textures=adb('shell','run-as',PACKAGE,'ls',root+'/data/textures').splitlines()
-    animations=adb('shell','run-as',PACKAGE,'ls',root+'/data/textures/animations').splitlines()
+    textures=game_command('ls',root+'/data/textures').splitlines()
+    animations=game_command('ls',root+'/data/textures/animations').splitlines()
     assert sum(name.endswith('.h1tx') for name in textures)==1232
     assert sum(name.endswith('.h1an') for name in animations)==105
-    identity=json.loads(adb('shell','run-as',PACKAGE,'cat',root+'/data-build.json'));assert identity['quality']=='2k'
+    identity=json.loads(game_command('cat',root+'/data-build.json'));assert identity['quality']=='2k'
     # Close the touch-settings dialog, then use the same legal Enter sequence as the native save check.
     adb('shell','input','keyevent','4');time.sleep(.5)
     (output/'title-hd.png').write_bytes(adb('exec-out','screencap','-p',binary=True))
@@ -32,7 +34,7 @@ def verify(output):
     adb('shell','input','keyevent','66')
     deadline=time.monotonic()+120
     while time.monotonic()<deadline:
-        root,trace=read_trace();marker=trace.rfind('IMAGE_RESOURCE 6\n')
+        root,trace,_=read_trace();marker=trace.rfind('IMAGE_RESOURCE 6\n')
         if marker>=0 and trace.rfind('API 0+854 ')>marker:break
         time.sleep(1)
     else:
