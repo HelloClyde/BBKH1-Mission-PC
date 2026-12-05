@@ -70,6 +70,7 @@ static H1PcKey map_scancode(SDL_Scancode scancode)
 static void merge_keys(H1Pc *pc)
 {
     memcpy(pc->keys, pc->keyboard_keys, sizeof(pc->keys));
+    h1_touch_merge(pc);
     for (int slot = 0; slot < H1_PC_CONTROLLERS; ++slot)
         for (int key = 1; key < H1_PC_KEY_COUNT; ++key)
             pc->keys[key] |= pc->controllers[slot].keys[key];
@@ -105,11 +106,13 @@ bool h1_pc_handle_event(H1Pc *pc, const SDL_Event *input, H1PcEvent *event)
             memset(pc->keyboard_keys, 0, sizeof(pc->keyboard_keys));
             memset(pc->reported_keys, 0, sizeof(pc->reported_keys));
             h1_controllers_clear(pc);
+            h1_touch_clear(pc);
         } else if (input->window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
             pc->input_focused = true;
         }
     }
     h1_controllers_event(pc, input);
+    h1_touch_event(pc, input);
     if ((input->type == SDL_KEYDOWN || input->type == SDL_KEYUP) && input->key.windowID == window &&
         !input->key.repeat) {
         H1PcKey key = map_scancode(input->key.keysym.scancode);

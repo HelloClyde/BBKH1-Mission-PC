@@ -60,6 +60,10 @@ H1Pc *h1_pc_open_window(const char *title, int width, int height)
 
     pc->start_ms = SDL_GetTicks64();
     pc->input_focused = true;
+    if (h1_touch_bind(pc)<0) {
+        h1_pc_close(pc);
+        return NULL;
+    }
     h1_controllers_open(pc);
     return pc;
 }
@@ -70,6 +74,7 @@ void h1_pc_close(H1Pc *pc)
     if (!pc) {
         return;
     }
+    h1_touch_unbind(pc);
     h1_controllers_close(pc);
     if (pc->audio) {
         SDL_CloseAudioDevice(pc->audio);

@@ -29,6 +29,7 @@ jobs:
             assets/fonts
             assets/mission-ui
             assets/branding
+            platforms/android/app/src/main/java/org/bbkh1/mission
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - name: Install pinned build-time ABI tools
@@ -72,6 +73,9 @@ jobs:
           python -m unittest discover -s h1-mission-pc/tests -p test_compression.py
           python -m unittest discover -s h1-mission-pc/tests -p test_release_assets.py
           python -m unittest discover -s h1-mission-pc/tests -p test_android_readiness.py
+          mkdir -p build/touch-model
+          javac -encoding UTF-8 -d build/touch-model platforms/android/app/src/main/java/org/bbkh1/mission/TouchInputState.java platforms/android/app/src/main/java/org/bbkh1/mission/TouchLayout.java h1-mission-pc/tests/android/TouchInputProbe.java
+          java -cp build/touch-model org.bbkh1.mission.TouchInputProbe
           ctest --test-dir build/linux --output-on-failure
           python h1-mission-pc/tools/verify_platform_game.py --executable build/linux/native/h1_mission --data build/ci-data-original --out build/linux-acceptance
       - uses: actions/upload-artifact@v6
@@ -234,7 +238,7 @@ jobs:
       - name: Build and lint full 64-bit native APK
         working-directory: platforms/android
         run: >-
-          gradle --no-daemon :app:assembleDebug :app:lintDebug
+          gradle --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
           -PsdlSource=${{ github.workspace }}/.platform-deps/SDL
           -PportableCore=${{ github.workspace }}/build/portable-core
           -PwabtRoot=${{ github.workspace }}/build/portable-core/wabt
@@ -262,7 +266,9 @@ jobs:
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python h1-mission-pc/tools/verify_android_emulator.py platforms/android/app/build/outputs/apk/debug/app-debug.apk --out build/android-acceptance
+          script: |
+            python h1-mission-pc/tools/verify_android_emulator.py platforms/android/app/build/outputs/apk/debug/app-debug.apk --out build/android-acceptance
+            python h1-mission-pc/tools/verify_android_touch.py platforms/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --out build/android-acceptance/touch
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' && inputs.upload_installers && inputs.release_tag == ''
         with:
@@ -279,8 +285,9 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           cp platforms/android/app/build/outputs/apk/debug/app-debug.apk build/H1-Mission-Android-ARM64-debug.apk
+          python -m zipfile -c build/Android-touch-evidence.zip build/android-acceptance/touch
           python h1-mission-pc/tools/upload_draft_assets.py --repo "$GH_REPO" \
-            --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" build/H1-Mission-Android-ARM64-debug.apk
+            --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" build/H1-Mission-Android-ARM64-debug.apk build/Android-touch-evidence.zip
       - name: Save failed Android checks in the manual draft
         if: failure() && inputs.release_tag != ''
         continue-on-error: true

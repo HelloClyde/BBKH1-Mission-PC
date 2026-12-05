@@ -79,7 +79,7 @@ gradle :app:assembleDebug :app:lintDebug \
   -PgameDataDirectory=/absolute/path/to/ci-data-original -PdataRevision=local-1
 ```
 
-首次启动在应用自己的目录异步解压并显示准备进度；按构建版本复用，更新时保留配置和存档。不申请全盘存储权限。目录通常是 `/sdcard/Android/data/org.bbkh1.mission/files/game/`，外部私有目录不可用时退回内部目录。触摸映射原鼠标操作，外接手柄沿用 [现有映射](controller.md)。
+首次启动在应用自己的目录异步解压并显示准备进度；按构建版本复用，更新时保留配置和存档。不申请全盘存储权限。目录通常是 `/sdcard/Android/data/org.bbkh1.mission/files/game/`，外部私有目录不可用时退回内部目录。画面上方的 [触控设置](android-touch.md)可选择原点击操作或虚拟摇杆＋按键，并保存按键大小及透明显示强度；外接手柄沿用 [现有映射](controller.md)。
 
 开启 NDK 的 16 KB 页支持，并检查 APK 内两个架构的 ELF 类型、加载段对齐、实际游戏与 SDL 库、必要资源和不含玩家存档。SDL 2.32.10 的旧 USB 广播注册在构建时补上 Android 13 及以上需要的 receiver flags；lint 仅对有上游权限检查的 SDL 蓝牙／音频类作范围明确的兼容处理，应用代码检查保持开启。
 

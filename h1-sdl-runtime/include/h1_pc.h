@@ -104,6 +104,17 @@ bool h1_pc_key_down(const H1Pc *pc, H1PcKey key);
 /* 按 H1 V1.41 GUI+0x9D8 使用的原生键码查询，合并共享键码。 */
 bool h1_pc_native_key_down(const H1Pc *pc, unsigned code);
 
+/* Android virtual controls have their own input source, separate from physical devices. */
+enum {
+    H1_TOUCH_UP=1u, H1_TOUCH_DOWN=2u, H1_TOUCH_LEFT=4u, H1_TOUCH_RIGHT=8u,
+    H1_TOUCH_ATTACK=16u, H1_TOUCH_SKILL=32u, H1_TOUCH_CONFIRM=64u,
+    H1_TOUCH_BACK=128u, H1_TOUCH_MAP=256u, H1_TOUCH_ALL=511u
+};
+/* Thread-safe complete touch state; consumed by the existing SDL event loop. */
+int h1_pc_queue_touch(uint32_t mask);
+/* Last consumed touch state, for input diagnostics; never reads game memory off-thread. */
+uint32_t h1_pc_touch_mask(void);
+
 /* 返回打开运行时之后经过的单调毫秒数。 */
 uint64_t h1_pc_ticks_ms(const H1Pc *pc);
 /* 将经过的毫秒换算成 H1 的 80 Hz 计数。 */

@@ -9,6 +9,7 @@ add_library(h1_sdl_runtime STATIC
     src/audio.c
     src/files.c
     src/input.c
+    src/touch.c
     src/controller.c
     src/runtime.c
     src/video.c
@@ -40,6 +41,12 @@ if(BUILD_TESTING)
     target_include_directories(h1_controller_probe PRIVATE src)
     target_link_libraries(h1_controller_probe PRIVATE h1_sdl_runtime)
     add_test(NAME h1_controller_input COMMAND h1_controller_probe)
+    add_executable(h1_touch_probe tests/touch_probe.c)
+    target_compile_definitions(h1_touch_probe PRIVATE SDL_MAIN_HANDLED)
+    target_include_directories(h1_touch_probe PRIVATE src)
+    target_link_libraries(h1_touch_probe PRIVATE h1_sdl_runtime)
+    add_test(NAME h1_touch_input COMMAND h1_touch_probe)
+    set_tests_properties(h1_touch_input PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     set_tests_properties(h1_sdl_runtime PROPERTIES
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     set_tests_properties(h1_controller_input PROPERTIES
@@ -56,6 +63,7 @@ if(WIN32)
         if(BUILD_TESTING)
             add_dependencies(h1_sdl_probe h1_sdl_demo)
             add_dependencies(h1_controller_probe h1_sdl_demo)
+            add_dependencies(h1_touch_probe h1_sdl_demo)
         endif()
     endif()
 endif()

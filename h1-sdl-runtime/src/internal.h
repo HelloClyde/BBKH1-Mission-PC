@@ -29,6 +29,7 @@ struct H1Pc {
     bool keyboard_keys[H1_PC_KEY_COUNT];
     bool reported_keys[H1_PC_KEY_COUNT];
     bool input_focused;
+    uint32_t touch_event_type, touch_mask;
     bool controllers_initialized;
     H1Controller controllers[H1_PC_CONTROLLERS];
     uint16_t pixels[H1_PC_HEIGHT * H1_PC_WIDTH];
@@ -39,5 +40,10 @@ void h1_controllers_open(H1Pc *pc);
 void h1_controllers_close(H1Pc *pc);
 void h1_controllers_event(H1Pc *pc, const SDL_Event *event);
 void h1_controllers_clear(H1Pc *pc);
+int h1_touch_bind(H1Pc *pc);
+void h1_touch_unbind(H1Pc *pc);
+void h1_touch_clear(H1Pc *pc);
+void h1_touch_event(H1Pc *pc,const SDL_Event *event);
+void h1_touch_merge(H1Pc *pc);
 
 #endif
