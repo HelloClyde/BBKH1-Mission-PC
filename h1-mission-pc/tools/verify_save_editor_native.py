@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
-from save_editor.model import FIELDS, DECODE, ACTOR_SIZE
+from save_editor.model import FIELDS, PROGRESSION_FIELDS, DECODE, ACTOR_SIZE
 
 
 def verify(compiler, output):
@@ -15,8 +15,9 @@ def verify(compiler, output):
     decoder = source[start:end]
     output.mkdir(parents=True, exist_ok=True)
     statements = ['printf("{\\\"actor_size\\\":%u,\\\"offsets\\\":{", (unsigned)sizeof(ActorRecord));']
-    for index, field in enumerate(FIELDS):
-        member = 'reserved_20' if field.key == 'constitution' else field.key
+    fields = FIELDS + PROGRESSION_FIELDS
+    for index, field in enumerate(fields):
+        member = {'constitution': 'reserved_20', 'experience_span': 'reserved_44'}.get(field.key, field.key)
         statements.append('printf("' + (',' if index else '') + '\\\"' + field.key + '\\\":%u", (unsigned)offsetof(ActorRecord,' + member + '));')
     statements += ['printf("},\\\"decode\\\":[");', 'for(unsigned i=0;i<256;++i)printf("%s%u",i?",":"",data[i]);', 'puts("]}");']
     text = '#include <stdint.h>\n#include <stdio.h>\n#include "game/character/actor_record.h"\n' + decoder
@@ -27,7 +28,7 @@ def verify(compiler, output):
     result = json.loads(subprocess.check_output([str(executable)], encoding='utf-8'))
     assert result['actor_size'] == ACTOR_SIZE
     assert result['decode'] == list(DECODE)
-    assert result['offsets'] == {field.key: field.offset for field in FIELDS}
+    assert result['offsets'] == {field.key: field.offset for field in fields}
     result['complete'] = True
     (output / 'native-layout-codec.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print('PASS: original C decoder agrees for all 256 values; all editable offsets agree with ActorRecord')

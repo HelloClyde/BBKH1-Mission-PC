@@ -8,8 +8,9 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from save_editor.model import SaveDocument, ACTOR_SIZE, ACTOR_END, ENCODE, DECODE
+from save_editor.model import SaveDocument, ACTOR_SIZE, ACTOR_END, ENCODE, DECODE, PROGRESSION_FIELDS, FIELD_BY_KEY
 from save_editor.catalog import load_catalog
+from save_editor.progression import experience_thresholds
 
 
 def sample_save():
@@ -40,6 +41,55 @@ class SaveEditorTests(unittest.TestCase):
         expected = bytearray(self.raw)
         expected[16 + ACTOR_SIZE + 4:16 + ACTOR_SIZE + 8] = struct.pack('<I', 1234567).translate(ENCODE)
         self.assertEqual(expected, self.document.to_bytes())
+
+    def test_max_level_original_rewards_xp_and_only_selected_actor_bytes(self):
+        before = self.document.to_bytes()
+        self.assertTrue(self.document.maximize_level(1))
+        values = self.document.values(1)
+        self.assertEqual(99, self.document.read_word(1, 0x38))
+        self.assertEqual((93200, 0, 1000, 94200), struct.unpack_from('<IIII', self.document.actors, ACTOR_SIZE + 0x3C))
+        self.assertEqual((99, 44, 267, 333, 233, 124), tuple(values[key] for key in
+            ('attribute_points', 'learning_points', 'hit_rating', 'max_health', 'max_spirit', 'max_skill')))
+        for resource in ('health', 'spirit', 'skill'):
+            self.assertEqual(values[resource], values['max_' + resource])
+        keys = ('attribute_points', 'learning_points', 'hit_rating', 'health', 'spirit', 'skill',
+                'max_health', 'max_spirit', 'max_skill')
+        allowed = set()
+        for field in list(PROGRESSION_FIELDS) + [FIELD_BY_KEY[key] for key in keys]:
+            allowed.update(range(16 + ACTOR_SIZE + field.offset, 16 + ACTOR_SIZE + field.offset + field.size))
+        after = self.document.to_bytes()
+        self.assertTrue(all(a == b or index in allowed for index, (a, b) in enumerate(zip(before, after))))
+        self.assertFalse(self.document.maximize_level(1))
+        self.assertEqual(after, self.document.to_bytes())
+
+    def test_max_level_near_cap_preserves_earned_xp_and_rewards_once(self):
+        struct.pack_into('<H', self.document.actors, 0x38, 98)
+        struct.pack_into('<I', self.document.actors, 0x3C, 123456)
+        self.document.update(0, {'attribute_points': 97, 'learning_points': 110, 'physique': 1})
+        self.document.maximize_level(0)
+        self.assertEqual(123456, struct.unpack_from('<I', self.document.actors, 0x3C)[0])
+        values = self.document.values(0)
+        self.assertEqual((99, 110, 202), (values['attribute_points'], values['learning_points'], values['max_health']))
+
+    def test_max_level_from_one_grants_even_level_learning_rewards(self):
+        struct.pack_into('<H', self.document.actors, 0x38, 1)
+        self.document.maximize_level(0)
+        self.assertEqual(49, self.document.values(0)['learning_points'])
+        self.assertEqual(99, self.document.values(0)['attribute_points'])
+
+    def test_max_level_overflow_and_invalid_actor_do_not_partially_apply(self):
+        self.document.update(0, {'max_health': 32767})
+        before = self.document.to_bytes()
+        with self.assertRaises(ValueError): self.document.maximize_level(0)
+        with self.assertRaises(ValueError): self.document.maximize_level(4)
+        self.assertEqual(before, self.document.to_bytes())
+
+    def test_bundled_experience_table_matches_original_script(self):
+        # The installed package needs only catalog.json; the source test checks its provenance.
+        path = Path(__file__).resolve().parents[2] / 'assets/mission/scripts/00098.script'
+        script = path.read_bytes()
+        actual = [struct.unpack_from('<I', script, 12 + index * 12)[0] for index in range(99)]
+        self.assertEqual(actual, experience_thresholds())
 
     def test_invalid_edits_are_transactional(self):
         for invalid in ({'gold': -1}, {'movement_rate': 141}, {'health': 201}, {'attack_min': 9}, {'gold': 123, 'defense': 40000}):

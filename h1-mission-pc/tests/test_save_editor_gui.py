@@ -42,6 +42,24 @@ class SaveEditorGuiTests(unittest.TestCase):
         self.assertEqual(7654321, SaveDocument.load(self.path).values(0)['gold'])
         self.assertEqual(sample_save(), next(self.path.parent.glob('*.bak')).read_bytes())
 
+    def test_visible_max_level_button_stages_rewards_and_saves_with_backup(self):
+        self.editor.variables['learning_points'].set('3')
+        self.editor.variables['gold'].set('12345')
+        self.button('一键满级（99级）').invoke()
+        self.assertIn('99', self.editor.summary.get())
+        self.assertEqual('47', self.editor.variables['learning_points'].get())
+        self.assertTrue(self.editor.dirty)
+        self.assertEqual(sample_save(), self.path.read_bytes())
+        self.button('一键满级（99级）').invoke()
+        self.assertEqual('47', self.editor.variables['learning_points'].get())
+        self.button('保存并备份').invoke()
+        restored = SaveDocument.load(self.path)
+        self.assertEqual(99, restored.read_word(0, 0x38))
+        self.assertEqual(10, restored.read_word(1, 0x38))
+        self.assertEqual(12345, restored.values(0)['gold'])
+        self.assertEqual(sample_save(), next(self.path.parent.glob('*.bak')).read_bytes())
+        self.assertFalse(self.errors)
+
     def test_item_search_add_and_quantity_widgets(self):
         self.editor.search.set('窄剑'); self.assertEqual(('6004',), self.editor.catalog_tree.get_children())
         self.editor.catalog_tree.selection_set('6004'); self.editor.add_quantity.set('2')

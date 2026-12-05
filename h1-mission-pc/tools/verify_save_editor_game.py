@@ -4,12 +4,13 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 from save_editor.model import SaveDocument
 from save_editor.catalog import load_catalog
 
 
-def verify(build, source_save, output):
+def verify(build, source_save, output, max_level=False):
     """Keep the supplied save immutable and run real game scenarios in a fresh private directory."""
     build, source_save, output = map(lambda p: Path(p).resolve(), (build, source_save, output))
     if output.exists(): raise ValueError('Use a fresh game verification directory')
@@ -27,7 +28,18 @@ def verify(build, source_save, output):
     edits = {'gold': 1234567, 'physique': 100, 'agility': 150, 'constitution': 120,
              'spirit_points': 100, 'skill_points': 100, 'health': 500, 'max_health': 5000,
              'defense': 432, 'attribute_points': 99}
+    if max_level:
+        # The original editor test deliberately overrides max HP to 5000. Use a normal
+        # base maximum for the level-up test so re-equipping does not leave overfilled HP.
+        edits['max_health'] = 500 + (5 * edits['physique'] + 3 * document.read_word(0, 0x38)) // 2
     document.update(0, edits); catalog = load_catalog()
+    if max_level:
+        old_level = document.read_word(0, 0x38)
+        old_learning_points = document.values(0)['learning_points']
+        old_experience = struct.unpack_from('<I', document.actors, 0x3C)[0]
+        document.maximize_level(0)
+        leveled = document.to_bytes()
+        assert not document.maximize_level(0) and document.to_bytes() == leveled
     document.add_item(0, 6002, 1, catalog); document.add_item(0, 6806, 5, catalog)
     backup = document.save()
     assert backup.read_bytes() == source_save.read_bytes()
@@ -52,6 +64,10 @@ def verify(build, source_save, output):
     restored = SaveDocument.load(target); values = restored.values(0)
     for key in ('gold', 'physique', 'agility', 'constitution', 'spirit_points', 'skill_points', 'attribute_points'):
         assert values[key] == edits[key], (key, values[key])
+    if max_level:
+        assert restored.read_word(0, 0x38) == 99
+        assert values['learning_points'] == old_learning_points + 49 - old_level // 2
+        assert struct.unpack_from('<IIII', restored.actors, 0x3C) == (max(old_experience, 93200), 0, 1000, 94200)
     assert restored.read_word(0, 16) == 6002
     assert not any(amount and item == 6002 for amount, item in restored.inventory(0))
     assert any(amount == 5 and item == 6806 for amount, item in restored.inventory(0))
@@ -62,6 +78,9 @@ def verify(build, source_save, output):
               'potion_quantity_preserved': 5, 'original_backup_exact': True, 'editor_tail_preserved': True,
               'game_rebuilt_derived_stats': {'max_health': values['max_health'], 'defense': values['defense'],
                                            'attack_min': values['attack_min'], 'attack_max': values['attack_max']}}
+    if max_level:
+        report['max_level'] = {'level': restored.read_word(0, 0x38), 'learning_points': values['learning_points'],
+                               'xp_bar_valid_after_game_save': True, 'duplicate_rewards': False}
     (output / 'acceptance.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report))
 
@@ -69,4 +88,5 @@ def verify(build, source_save, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('build', 'save', 'out'): parser.add_argument('--' + name, type=Path, required=True)
-    args = parser.parse_args(); verify(args.build, args.save, args.out)
+    parser.add_argument('--max-level', action='store_true', help='Validate one-click max level and original rewards')
+    args = parser.parse_args(); verify(args.build, args.save, args.out, args.max_level)

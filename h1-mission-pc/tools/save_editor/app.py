@@ -6,7 +6,7 @@ import sys
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .catalog import load_catalog, item_name, SLOT_NAMES
-from .model import SaveDocument, FIELDS
+from .model import SaveDocument, FIELDS, MAX_LEVEL
 
 BACKGROUND = '#211b16'
 PANEL = '#312820'
@@ -38,8 +38,10 @@ class Editor:
         ttk.Label(row, text='角色').pack(side='left')
         self.actor_box = ttk.Combobox(row, state='readonly', width=34)
         self.actor_box.pack(side='left', padx=12); self.actor_box.bind('<<ComboboxSelected>>', self.select_actor)
-        self.summary = tk.StringVar(value='等级、经验和剧情进度保留原样。')
+        self.summary = tk.StringVar(value='支持一键满级 99；任务和剧情进度保留。')
         ttk.Label(row, textvariable=self.summary).pack(side='left')
+        self.max_level_button = ttk.Button(row, text='一键满级（99级）', command=self.maximize_level, style='Accent.TButton', state='disabled')
+        self.max_level_button.pack(side='right')
         self.tabs = ttk.Notebook(root); self.tabs.pack(fill='both', expand=True, padx=24, pady=(0, 10))
         self.attributes = ttk.Frame(self.tabs, padding=18)
         self.items = ttk.Frame(self.tabs, padding=18)
@@ -93,7 +95,7 @@ class Editor:
         for column in (1, 3, 5): form.columnconfigure(column, weight=1)
         row = len(FIELDS) // 3 + 2
         ttk.Button(form, text='补满生命与能量', command=self.fill_resources).grid(row=row, column=0, columnspan=2, sticky='w', pady=16)
-        ttk.Label(form, text='五项基础属性会保留；攻防、生命上限等战斗数值会在换装或升级时重算。\n等级、经验与剧情进度保持原样；当前生命／能量不能超过本次设置的上限。', wraplength=840).grid(row=row + 1, column=0, columnspan=6, sticky='w')
+        ttk.Label(form, text='一键满级会同步经验、升级奖励点、命中和资源上限；不自动分配基础属性或学习技能。\n攻防等数值会在换装时重算；任务与剧情保留。当前生命／能量不能超过本次设置的上限。', wraplength=840).grid(row=row + 1, column=0, columnspan=6, sticky='w')
 
     def make_items(self):
         """Pair a searchable original-item catalog with the actor's actual inventory."""
@@ -168,6 +170,7 @@ class Editor:
         self.document = document; self.slot_numbers = document.active_slots()
         self.actor_box['values'] = [f'角色 {slot + 1} · ' + ('男主角' if document.read_word(slot, 0) == 3004 else '女主角' if document.read_word(slot, 0) == 3103 else f'同伴 #{document.read_word(slot, 0)}') for slot in self.slot_numbers]
         self.actor_box.current(0); self.slot = self.slot_numbers[0]
+        self.max_level_button.state(['!disabled'])
         self.path_text.set(str(document.path)); self.show_actor(); self.dirty = False
         self.status.set('已读取原档。修改只保存在内存，点击保存后才写入文件。')
 
@@ -204,6 +207,19 @@ class Editor:
         if not self.document: return
         for current, maximum in [('health', 'max_health'), ('spirit', 'max_spirit'), ('skill', 'max_skill')]:
             self.variables[current].set(self.variables[maximum].get())
+
+    def maximize_level(self):
+        """Apply pending edits, then stage the original level rewards without writing a file."""
+        if not self.document: return
+        try:
+            self.apply_fields()
+            changed = self.document.maximize_level(self.slot)
+        except ValueError as error:
+            messagebox.showerror('满级未完成', str(error), parent=self.root); return
+        was_dirty = self.dirty
+        self.show_actor(); self.dirty = was_dirty or changed
+        self.status.set('已设为 99 级，经验与升级奖励已同步。点击“保存并备份”后生效。' if changed
+                        else '当前角色已经是 99 级，未重复发放奖励点。')
 
     def refresh_catalog(self):
         """Search by the original Chinese name or numeric item ID."""
@@ -286,7 +302,8 @@ def main():
         root.update_idletasks()
         report = {'complete': True, 'frozen': bool(getattr(sys, 'frozen', False)),
                   'title': root.title(), 'catalog_items': len(editor.catalog), 'fields': len(FIELDS),
-                  'tabs': len(editor.tabs.tabs()), 'tcl_version': root.tk.eval('info patchlevel')}
+                  'tabs': len(editor.tabs.tabs()), 'tcl_version': root.tk.eval('info patchlevel'),
+                  'max_level': MAX_LEVEL, 'max_level_action': editor.max_level_button.cget('text') == '一键满级（99级）'}
         arguments.self_test_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         root.destroy(); return
     root.mainloop()

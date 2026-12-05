@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import struct
 import tempfile
+from .progression import MAX_LEVEL, experience_thresholds, level_stat_gains
 
 ACTOR_SIZE = 0x7D8
 ACTOR_COUNT = 5
@@ -49,7 +50,7 @@ FIELDS = (
     Field('health', '生命', 0x5A), Field('max_health', '生命上限', 0x6C),
     Field('spirit', '灵气', 0x5C), Field('max_spirit', '灵气上限', 0x6E),
     Field('skill', '技能值', 0x5E), Field('max_skill', '技能值上限', 0x70),
-    Field('attribute_points', '可分配属性点', 0x72, 99), Field('learning_points', '修炼点', 0x76, 99),
+    Field('attribute_points', '可分配属性点', 0x72, 99), Field('learning_points', '修炼点', 0x76),
     Field('attack_min', '攻击下限', 0x60), Field('attack_max', '攻击上限', 0x62),
     Field('spirit_attack_min', '灵气攻击下限', 0x64), Field('spirit_attack_max', '灵气攻击上限', 0x66),
     Field('skill_attack_min', '技能攻击下限', 0x68), Field('skill_attack_max', '技能攻击上限', 0x6A),
@@ -59,6 +60,13 @@ FIELDS = (
     Field('movement_rate', '移动属性', 0x50, 140),
 )
 FIELD_BY_KEY = {field.key: field for field in FIELDS}
+PROGRESSION_FIELDS = (
+    Field('level', '等级', 0x38, 99),
+    Field('experience', '累计经验', 0x3C, 0xFFFFFFFF, 4),
+    Field('level_experience', '本级经验', 0x40, 0xFFFFFFFF, 4),
+    Field('experience_span', '升级经验差值', 0x44, 0xFFFFFFFF, 4),
+    Field('next_level_experience', '下级经验阈值', 0x48, 0xFFFFFFFF, 4),
+)
 
 
 class SaveDocument:
@@ -131,6 +139,33 @@ class SaveDocument:
         offset, count = BAGS[bag]
         return [struct.unpack_from('<HH', self.actors, slot * ACTOR_SIZE + offset + index * 4)
                 for index in range(count)]
+
+    def maximize_level(self, slot):
+        """Advance to 99 in memory, award original points once and keep the XP bar valid."""
+        if slot not in self.active_slots():
+            raise ValueError('请选择存档中的有效角色。')
+        old_level = self.read_word(slot, 0x38)
+        if old_level == MAX_LEVEL:
+            return False
+        thresholds = experience_thresholds()
+        current = self.values(slot)
+        changes = {key: current[key] + gain for key, gain in
+                   level_stat_gains(old_level, MAX_LEVEL, current['physique']).items()}
+        changes['attribute_points'] = min(99, current['attribute_points'] + 5 * (MAX_LEVEL - old_level))
+        changes['learning_points'] = current['learning_points'] + MAX_LEVEL // 2 - old_level // 2
+        for resource in ('health', 'spirit', 'skill'):
+            changes[resource] = changes['max_' + resource]
+        # Validate on a private copy so an overflowing old/hacked stat cannot partially level up.
+        candidate = SaveDocument(self.to_bytes())
+        candidate.update(slot, changes)
+        offset = slot * ACTOR_SIZE
+        old_experience = struct.unpack_from('<I', self.actors, offset + 0x3C)[0]
+        progression = (MAX_LEVEL, max(old_experience, thresholds[MAX_LEVEL - 2]), 0,
+                       thresholds[MAX_LEVEL - 1] - thresholds[MAX_LEVEL - 2], thresholds[MAX_LEVEL - 1])
+        for field, value in zip(PROGRESSION_FIELDS, progression):
+            struct.pack_into('<I' if field.size == 4 else '<H', candidate.actors, offset + field.offset, value)
+        self.actors = candidate.actors
+        return True
 
     def set_quantity(self, slot, index, quantity, bag='backpack'):
         """Change an existing stack, compacting the bag when its quantity reaches zero."""
