@@ -6,6 +6,8 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 ## 快速开始
 
+下载 [使命 HD v0.1.0-beta.2](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.2)：Windows 64 位 2K 完整包约 1.10 GB，另有 Apple Silicon／Intel Mac 与 Android 安装包。Windows 完整包中的 `data/` 也供 Mac／Android 启用 2K 使用，详见 [本版说明](docs/release-v0.1.0-beta.2.md)与 [已发布附件校验](docs/releases/v0.1.0-beta.2.json)。
+
 已有本地原生运行目录时，双击 `启动使命.cmd` 或运行 `h1_mission.exe`。默认实际画布为 1280×720，可在运行目录 `mission-pc.ini` 中分别配置窗口和绘图分辨率。游戏沿用原布局坐标，已支持独立尺寸的替换 PNG；配置方法见 [显示与高清素材](docs/display.md)。
 
 “游戏设置 → 显示设置”新增[地图视野](docs/map-view.md)，默认 100%，最高 300%，每次调整 25%；扩大地图可见范围，HUD 和菜单保持原尺寸。支持鼠标、方向键和手柄，确认后保存并立即生效。
@@ -48,7 +50,7 @@ cd build
 ./h1_mission.exe
 ```
 
-恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。仓库保留完整素材母版，成品提供 [无损及压缩选项](docs/runtime-compression.md)，安装后仍保持压缩、按需解码。此前 2K 有损包为 993.6 MB、安装 999.8 MB；当前 V17B 地图与后续主菜单精修已增加体积，尚未重新发布成品包，不能将旧包体积视为当前版本。全部分辨率和动画帧保留，UI 与透明通道无损。
+恢复后的 C、初始化常量和解包素材均已随源码保存，正常构建无需 BDA、固件、Ghidra、Capstone、Unicorn 或 SDK。`assets/mission/` 包含 1,233 张 PNG、266 个 WAV、脚本、地图、其他记录、字库和默认配置。构建脚本会自动重新打包 DataLib；可离线打开 `assets/mission/catalog.html` 浏览图片。编辑、回包和高清母版流程见 [素材工具说明](docs/assets.md)。仓库保留完整素材母版，成品提供 [无损及压缩选项](docs/runtime-compression.md)，安装后仍保持压缩、按需解码。当前 beta.2 的 2K 完整包下载 1,100,984,360 字节、安装 1,107,440,462 字节；V17B 地表与后续精修增加了体积，本版超过此前 1 GB 目标。全部分辨率和动画帧保留，UI 与透明通道无损。
 
 界面数字 0～9 已改为 [原生 C 矢量绘制](docs/ui-digits.md)，保留白／金两套样式，按配置分辨率生成并缓存，不再使用 AI 数字贴图。
 
@@ -77,9 +79,9 @@ python h1-mission-pc/tools/prepare_assets.py --game-data "C:/path/to/LYXZ" `
 
 ## 截图
 
-以下为默认原生 C 后端实际运行时导出的 Windows/SDL2 帧缓冲截图。
+以下为 Windows/SDL2 实际运行截图；标题为本次 2K 版本，其余为既有原生构建截图。
 
-![标题菜单](docs/screenshots/title.png)
+![使命 HD 标题菜单](docs/screenshots/title-hd.jpg)
 ![光明城与地名提示](docs/screenshots/city.png)
 ![角色创建](docs/screenshots/character.png)
 
