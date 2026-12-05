@@ -1,6 +1,6 @@
 # 独立存档修改器
 
-本地桌面工具，不需要运行游戏、ComfyUI 或联网。Windows 独立 EXE 无需安装 Python；源码可在带 Tk 的桌面 Python 中运行。
+本地桌面工具，不需要运行游戏、ComfyUI 或联网。Windows 目录版无需安装 Python；源码可在带 Tk 的桌面 Python 中运行。请完整解压文件夹并保留 `_internal`，然后运行其中的 `H1-Mission-Save-Editor.exe`，不要只复制 EXE。
 
 ## 使用
 
@@ -38,11 +38,12 @@ python h1-mission-pc/tools/build_save_editor_catalog.py
 python -m unittest discover -s h1-mission-pc/tests -p "test_save_editor*.py" -v
 ```
 
-Windows 打包：
+Windows 打包建议使用官方 Python 3.12。目录版将组件放在程序旁，避免本机临时目录组件访问异常，并缩短启动准备过程：
 
 ```sh
 python -m pip install -r requirements-save-editor.txt
 python h1-mission-pc/tools/bundle_save_editor.py --out build/save-editor-dist --work build/save-editor-package
+python h1-mission-pc/tools/verify_save_editor_bundle.py --exe build/save-editor-dist/H1-Mission-Save-Editor/H1-Mission-Save-Editor.exe --out build/save-editor-startup.json
 ```
 
 也可手动运行 `Save editor checks` 工作流并勾选 `package_windows`，通过后安装包 Artifact 保留一天。普通 push 只检查，不保存二进制附件。

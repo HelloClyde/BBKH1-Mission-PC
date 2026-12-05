@@ -14,7 +14,7 @@ def main():
     root = Path(__file__).resolve().parents[2]
     if sys.platform != 'win32': raise SystemExit('Standalone EXE packaging requires Windows; source runs with Python/Tk on other desktop platforms.')
     args.out.mkdir(parents=True, exist_ok=True); args.work.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile', '--windowed',
+    subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--windowed',
         '--name', 'H1-Mission-Save-Editor', '--icon', str(root / 'assets/branding/mission-hd/mission.ico'),
         '--add-data', str(root / 'h1-mission-pc/tools/save_editor/catalog.json') + ';save_editor',
         '--distpath', str(args.out.resolve()), '--workpath', str((args.work / 'work').resolve()),

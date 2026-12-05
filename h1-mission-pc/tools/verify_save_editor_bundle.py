@@ -25,8 +25,14 @@ def verify(executable, report_path):
     assert report['frozen'] and report['catalog_items'] == 163 and report['fields'] == len(FIELDS) and report['tabs'] == 3
     report['python_environment_removed'] = True
     report['executable_sha256'] = hashlib.sha256(executable.read_bytes()).hexdigest()
+    internal = executable.parent / '_internal'
+    assert internal.is_dir(), 'Keep the complete editor directory, including _internal'
+    files = [executable] + sorted(path for path in internal.rglob('*') if path.is_file())
+    report['distribution'] = 'complete-directory'
+    report['bundle_bytes'] = sum(path.stat().st_size for path in files)
+    report['files_sha256'] = {path.relative_to(executable.parent).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps(report, ensure_ascii=True))
+    print(json.dumps({key: value for key, value in report.items() if key != 'files_sha256'}, ensure_ascii=True))
 
 
 if __name__ == '__main__':
