@@ -50,8 +50,18 @@ public final class TouchControlsTest {
         fail("Missing clickable settings text: "+text);
     }
     private void settings() {
-        instrumentation.runOnMainSync(()->activity.findViewById(R.id.touch_settings_button).performClick());
-        instrumentation.waitForIdleSync();
+        float[] center=settingsCenter();
+        pointer(MotionEvent.ACTION_DOWN,new int[]{3},new float[][]{center});
+        pointer(MotionEvent.ACTION_UP,new int[]{3},new float[][]{center});
+    }
+    private float[] settingsCenter() {
+        float[] center=new float[2];
+        instrumentation.runOnMainSync(()->{
+            android.view.View button=activity.findViewById(R.id.touch_settings_button);
+            int[] origin=new int[2];button.getLocationOnScreen(origin);
+            center[0]=origin[0]+button.getWidth()/2f;center[1]=origin[1]+button.getHeight()/2f;
+        });
+        return center;
     }
     private void pointer(int action,int[] ids,float[][] coordinates) {
         MotionEvent.PointerProperties[] properties=new MotionEvent.PointerProperties[ids.length];
@@ -99,7 +109,11 @@ public final class TouchControlsTest {
         pointer(MotionEvent.ACTION_CANCEL,new int[]{7},new float[][]{right});awaitMask(0);
         // Opening settings while a control is held must release it, even if Android cancels the gesture.
         pointer(MotionEvent.ACTION_DOWN,new int[]{7},new float[][]{stick});awaitMask(TouchInputState.UP);
-        settings();clickText("点击操作");clickText("确定");awaitMask(0);
+        float[] settings=settingsCenter();
+        pointer(MotionEvent.ACTION_POINTER_DOWN|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),new int[]{7,21},new float[][]{stick,settings});
+        pointer(MotionEvent.ACTION_POINTER_UP|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),new int[]{7,21},new float[][]{stick,settings});
+        pointer(MotionEvent.ACTION_CANCEL,new int[]{7},new float[][]{stick});
+        clickText("点击操作");clickText("确定");awaitMask(0);
         assertEquals(TouchOptions.CLICK,TouchOptions.load(context).mode);
         assertEquals(android.view.View.GONE,controls.getVisibility());
         settings();clickText("虚拟摇杆＋按键");clickText("取消");

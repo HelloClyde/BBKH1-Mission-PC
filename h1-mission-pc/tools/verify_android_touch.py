@@ -28,7 +28,14 @@ def verify(test_apk,output):
     button=next(node for node in hierarchy.iter('node') if node.get('resource-id')==PACKAGE+':id/touch_settings_button')
     import re
     x1,y1,x2,y2=map(int,re.findall(r'\d+',button.get('bounds')))
-    adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(.5)
+    adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+    deadline=time.monotonic()+20
+    while time.monotonic()<deadline:
+        dialog=window_hierarchy(output)
+        dialog_ids={node.get('resource-id') for node in dialog.iter('node')}
+        if PACKAGE+':id/touch_mode_virtual' in dialog_ids and 'android:id/button1' in dialog_ids:break
+        time.sleep(.5)
+    else:raise AssertionError('A real tap did not open the touch settings dialog')
     (output/'touch-settings.png').write_bytes(adb('exec-out','screencap','-p',binary=True))
     report={'complete':True,'checks':['settings selection and cancel','real multi-pointer move + attack',
         'independent finger release','direction change','cancel release','dialog release','click-only mode',
