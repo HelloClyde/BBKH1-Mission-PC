@@ -18,6 +18,8 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 主菜单与应用加入[使命 HD 标志](docs/branding-hd.md)，更换男女主角 [HUD 头像](docs/hud-portraits.md)。[2K 内存优化](docs/memory-optimization.md)在四组短测中减少约 256 MiB 驻留内存，保留素材分辨率与插帧数量。
 
+Android beta.3 测试构建新增[触控设置](docs/android-touch.md)：可选择点击操作或虚拟摇杆＋按键，调整大小和透明度，重启保留。已发布的 beta.2 不包含这项新设置。
+
 已修复[角色朝向计算中的零值浮点转换死循环](docs/windows-freeze-float-conversion.md)，它曾导致 Windows 窗口无响应而音乐继续播放；新增转换回归检查已在 x86 和 x64 构建通过。
 
 角色动作现已接入 [RIFE 4 倍插帧 → SAM 3.1 视频抠图与原生播放](docs/actor-animation-runtime.md)，覆盖 105 套角色的 721 个方向。接受的动作 PNG 与回包清单位于 `assets/mission-animations/`；少量坏相位使用最近的合格姿势，整段不可用时保留原关键帧。游戏运行和普通回包不需要模型或 ComfyUI。此前 [RIFE 初步试做](docs/animation-interpolation.md) 保留为对照记录。
