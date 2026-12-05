@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | `H1-Mission-macOS-arm64` | Apple Silicon 原生 `.app` ZIP，最低 macOS 11 | 手动勾选 `upload_installers` 后的 Actions Artifact，保留 1 天 |
 | `H1-Mission-macOS-x86_64` | Intel 原生 `.app` ZIP，最低 macOS 11 | 同上 |
-| `H1-Mission-Android-ARM64-debug` | ARM64 和 x86_64 的通用 APK，Android 8／API 26 起 | 同上 |
+| `H1-Mission-Android-Original-debug` | 内置原版素材的 ARM64／x86_64 通用 APK，Android 8／API 26 起 | 同上，仅日常代码回归 |
+| `H1-Mission-HD-Android-ARM64-debug.apk` | 直接内置完整 2K 素材与 RIFE 动画的 ARM64／x86_64 通用 APK | 指定 Release 的高清发布流程 |
 | 完整 2K 运行数据 | 高清纹理、连续地表和全部 RIFE 动作；`quality=2k` 无损，`2k-compact` 压缩 RGB | 手动任务生成的 Release 草稿 |
 
 普通 push、PR 和默认手动运行只编译验证，不保存安装包；成功运行的结果保留在 job 日志中。需要安装包时，在 **Actions → Platform builds → Run workflow** 勾选 `upload_installers`，随后从该运行的 **Artifacts** 下载。失败诊断只在失败时上传，保留 1 天，诊断上传失败不会掩盖原来的构建／测试结果。
@@ -21,9 +22,9 @@ python join_release_archive.py download-manifest.json --out H1-Mission-2K-runtim
 
 合并时逐片及整体核对 SHA256，已有文件和损坏下载都不会被覆盖。脚本只创建或继续当前运行的草稿，拒绝修改已经发布的 Release。生成 C 核心仍通过独立构建缓存传给 Mac／Android；该缓存不与 Artifact 共用额度。
 
-Mac 应用是临时签名，尚无 Apple Developer ID 公证；APK 使用开发签名，未发布商店。基础应用内置原版资源与字体，可以直接运行；2K 数据独立提供，避免每次平台检查重新下载高清母版。
+Mac 应用是临时签名，尚无 Apple Developer ID 公证；APK 使用开发签名，未发布商店。Mac 与日常 Android 检查内置原版资源和字体。Android 高清发布包直接内置 2K 资源，普通代码检查继续使用小型原版数据，详见 [Android 高清打包](android-hd.md)。
 
-正式提供下载时先建立指定源码提交的 Release 草稿，再手动运行 `Upload checked installers to Release` 并填写版本标签。该流程复用普通 CI 的完整 Linux、Mac 和 Android 检查，安装包通过后才直接附加到该草稿，不经过 Actions Artifact。普通检查只拿只读 token；只有手动发布入口授予写权限。脚本核对草稿绑定的源码提交，拒绝修改已发布版本。维护者收齐并检查附件后发布草稿。
+正式提供下载时先建立指定源码提交的 Release 草稿，再手动运行 `Upload checked installers to Release` 并填写版本标签。`android_quality` 默认 `2k`；可选 `original` 只生成明确命名的基础包。该流程复用普通 CI 的完整 Linux、Mac 和 Android 检查，也可只构建受影响的平台；安装包通过后才直接附加到该草稿，不经过 Actions Artifact。普通检查只拿只读 token；只有手动发布入口授予写权限。脚本核对草稿绑定的源码提交，拒绝修改已发布版本。维护者收齐并检查附件后发布草稿。
 
 ## 64 位数据 ABI
 
@@ -79,7 +80,7 @@ gradle :app:assembleDebug :app:lintDebug \
   -PgameDataDirectory=/absolute/path/to/ci-data-original -PdataRevision=local-1
 ```
 
-首次启动在应用自己的目录异步解压并显示准备进度；按构建版本复用，更新时保留配置和存档。不申请全盘存储权限。目录通常是 `/sdcard/Android/data/org.bbkh1.mission/files/game/`，外部私有目录不可用时退回内部目录。画面上方的 [触控设置](android-touch.md)可选择原点击操作或虚拟摇杆＋按键，并保存按键大小及透明显示强度；外接手柄沿用 [现有映射](controller.md)。
+以上命令准备的是原版素材测试包。内置高清版本使用完整高清数据目录，并添加 `-PdataQuality=2k`，来源与校验见 [Android 高清打包](android-hd.md)。首次启动在应用自己的目录异步解压并显示准备百分比；高清数据按资源内容指纹复用，代码更新不重复解包。升级保留配置和存档，只将旧版出厂绘图设置迁移为高清默认值。不申请全盘存储权限。目录通常是 `/sdcard/Android/data/org.bbkh1.mission/files/game/`，外部私有目录不可用时退回内部目录。画面上方的 [触控设置](android-touch.md)可选择原点击操作或虚拟摇杆＋按键，并保存按键大小及透明显示强度；外接手柄沿用 [现有映射](controller.md)。
 
 开启 NDK 的 16 KB 页支持，并检查 APK 内两个架构的 ELF 类型、加载段对齐、实际游戏与 SDL 库、必要资源和不含玩家存档。SDL 2.32.10 的旧 USB 广播注册在构建时补上 Android 13 及以上需要的 receiver flags；lint 仅对有上游权限检查的 SDL 蓝牙／音频类作范围明确的兼容处理，应用代码检查保持开启。
 
@@ -87,7 +88,7 @@ gradle :app:assembleDebug :app:lintDebug \
 
 高清母版已在主干。手动运行工作流选择 `quality=2k`，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。成品默认使用 H1CZ v2 图像预测／无损 WebP／Zstd 分块压缩；同套 2K 数据的安装占用从约 37.7 GiB 降到 3.37 GiB，比第一版 5.6 GiB 再减少约 40%，解压 ZIP 后仍保持压缩，游戏按需解码。CI 按图集压缩后逐项写入 ZIP，避免同时保留全部未压缩图集，旁边的 JSON 记录纹理、动画数量和包大小。普通目录回包也默认压缩；工具参数及兼容边界见 [运行资源压缩](runtime-compression.md)。
 
-Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime`，使用数据包内的 2560×1440 配置。Android 停止游戏后，将高清数据合并到应用 `game/data/`，按需修改现有 `mission-pc.ini`；不要覆盖玩家配置或存档。Android 2K 内存占用和设备帧率仍需真机试玩。
+Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime`，使用数据包内的 2560×1440 配置。Android 推荐安装 beta.3 起的内置高清 APK，不再需要手工合并数据。Android 会同时保留安装包与解出的压缩运行数据，所需空间高于 Windows 便携目录；2K 内存占用和设备帧率仍需真机试玩。
 
 ## 验证边界
 

@@ -5,7 +5,7 @@
 - **点击操作**：默认选项，沿用点击地图、目标和原界面的操作。
 - **虚拟摇杆＋按键**：左侧八方向摇杆，右侧攻击、技能、确认、返回和小地图按钮；空白区域仍可直接点击游戏。
 
-本功能从 Android beta.3 测试构建开始提供，已发布的 beta.2 不含这一选项。
+本功能从 Android beta.3 开始提供，随[内置高清 APK](android-hd.md)发布；beta.2 不含这一选项。
 
 ![Android 模拟器上的触控设置](screenshots/android-touch-settings.png)
 

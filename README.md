@@ -6,7 +6,9 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 ## 快速开始
 
-下载 [使命 HD v0.1.0-beta.2](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.2)：Windows 64 位 2K 完整包约 1.10 GB，另有 Apple Silicon／Intel Mac 与 Android 安装包。Windows 完整包中的 `data/` 也供 Mac／Android 启用 2K 使用，详见 [本版说明](docs/release-v0.1.0-beta.2.md)与 [已发布附件校验](docs/releases/v0.1.0-beta.2.json)。
+Android 下载 [使命 HD v0.1.0-beta.3](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.3)：APK 直接内置完整 2K 素材与插帧动画，并提供可选虚拟摇杆和按键，无需手工复制资源。首次启动显示资源准备进度，详见 [Android 高清版](docs/android-hd.md)与 [本版说明](docs/release-v0.1.0-beta.3.md)。
+
+Windows 与 Mac 下载 [v0.1.0-beta.2](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.2)：Windows 64 位 2K 完整包约 1.10 GB，另有 Apple Silicon／Intel Mac 基础安装包。Windows 完整包中的 `data/` 也供 Mac 启用 2K 使用，详见 [beta.2 说明](docs/release-v0.1.0-beta.2.md)与 [附件校验](docs/releases/v0.1.0-beta.2.json)。beta.2 的 Android APK 只含原版素材，高清试玩应选择 beta.3。
 
 已有本地原生运行目录时，双击 `启动使命.cmd` 或运行 `h1_mission.exe`。默认实际画布为 1280×720，可在运行目录 `mission-pc.ini` 中分别配置窗口和绘图分辨率。游戏沿用原布局坐标，已支持独立尺寸的替换 PNG；配置方法见 [显示与高清素材](docs/display.md)。
 
@@ -18,7 +20,7 @@ Windows 原生 32 位构建仍保留，并新增 [macOS Apple Silicon／Intel �
 
 主菜单与应用加入[使命 HD 标志](docs/branding-hd.md)，更换男女主角 [HUD 头像](docs/hud-portraits.md)。[2K 内存优化](docs/memory-optimization.md)在四组短测中减少约 256 MiB 驻留内存，保留素材分辨率与插帧数量。
 
-Android beta.3 测试构建新增[触控设置](docs/android-touch.md)：可选择点击操作或虚拟摇杆＋按键，调整大小和透明度，重启保留。已发布的 beta.2 不包含这项新设置。
+Android beta.3 新增[触控设置](docs/android-touch.md)：可选择点击操作或虚拟摇杆＋按键，调整大小和透明度，重启保留。beta.2 不包含这项新设置。
 
 已修复[角色朝向计算中的零值浮点转换死循环](docs/windows-freeze-float-conversion.md)，它曾导致 Windows 窗口无响应而音乐继续播放；新增转换回归检查已在 x86 和 x64 构建通过。
 
