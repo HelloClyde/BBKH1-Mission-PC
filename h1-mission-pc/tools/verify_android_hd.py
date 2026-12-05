@@ -2,8 +2,11 @@
 import argparse
 import configparser
 import json
+import re
+import io
 from pathlib import Path
 import time
+from PIL import Image
 from verify_android_emulator import adb,TRACE_LOCATIONS,trace_command,wait_for_character,PACKAGE
 
 def read_trace():
@@ -11,6 +14,12 @@ def read_trace():
         try:return path.rsplit('/',1)[0],adb(*trace_command(('cat',),path,as_app)),as_app
         except Exception:continue
     raise AssertionError('No native game trace')
+
+def world_cameras(trace):
+    """API calls have a log cap; actual terrain frames remain observable after the HUD loads."""
+    trace=trace.replace('\r\n','\n')
+    if not re.search(r'^IMAGE_RESOURCE (6|37)$',trace,re.MULTILINE):return []
+    return [(int(x),int(y)) for size,x,y in re.findall(r'TERRAIN_BUILD [^\n]*?bytes=(\d+) camera=(-?\d+),(-?\d+)',trace) if int(size)>0]
 
 def verify(output):
     output.mkdir(parents=True,exist_ok=True)
@@ -34,19 +43,32 @@ def verify(output):
     adb('shell','input','keyevent','66')
     deadline=time.monotonic()+120
     while time.monotonic()<deadline:
-        root,trace,_=read_trace();marker=trace.rfind('IMAGE_RESOURCE 6\n')
-        if marker>=0 and trace.rfind('API 0+854 ')>marker:break
+        root,trace,_=read_trace()
+        if world_cameras(trace):break
         time.sleep(1)
     else:
         (output/'world-failure.png').write_bytes(adb('exec-out','screencap','-p',binary=True))
         (output/'world-failure.trace').write_text(trace)
-        raise AssertionError('HD game world did not reach the real HUD/input loop')
-    time.sleep(1)
+        raise AssertionError('HD game world did not render its HUD and terrain')
+    time.sleep(2)
+    capture=adb('exec-out','screencap','-p',binary=True)
+    with Image.open(io.BytesIO(capture)) as image:width,height=image.size
+    _,trace,_=read_trace();before=world_cameras(trace)[-1]
+    # The CI Pixel 2 has no cutout. Start well inside the joystick and hold toward open ground.
+    unit=min(width/720,height/405);x=round(82*unit);y=round(height-120*unit)
+    adb('shell','input','swipe',str(x),str(y),str(round(x+32*unit)),str(y),'1500')
+    deadline=time.monotonic()+15
+    while time.monotonic()<deadline:
+        _,trace,_=read_trace();positions=world_cameras(trace)
+        if positions and positions[-1]!=before:break
+        time.sleep(.5)
+    else:raise AssertionError('Real virtual-joystick movement did not change the world camera')
     (output/'world-hd.png').write_bytes(adb('exec-out','screencap','-p',binary=True))
     (output/'world-hd.trace').write_text(trace,encoding='utf-8')
     report={'complete':True,'quality':'2k','render':[2560,1440],'textures':1232,'animation_packs':105,
         'profile_sha256':identity['profile_sha256'],'world_hud_and_input_ready':True,
-        'checks':['embedded complete compressed HD data','factory render resolution upgraded','HD character creation','real initial game world'],
+        'camera_before':before,'camera_after':positions[-1],
+        'checks':['embedded complete compressed HD data','factory render resolution upgraded','HD character creation','real initial game world','virtual joystick moves the player in the HD world'],
         'abi':adb('shell','getprop','ro.product.cpu.abi').strip()}
     (output/'acceptance.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))
 

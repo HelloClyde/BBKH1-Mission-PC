@@ -9,6 +9,7 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from verify_android_emulator import title_event_loop_ready, wait_for_character, clear_old_trace_logs, window_hierarchy
+from verify_android_hd import world_cameras
 
 
 def screenshot(character):
@@ -19,6 +20,17 @@ def screenshot(character):
 
 
 class AndroidReadinessTests(unittest.TestCase):
+    def test_world_readiness_uses_real_terrain_after_api_trace_is_capped(self):
+        trace='API 0+854 args=0\nIMAGE_RESOURCE 6\nTERRAIN_BUILD resource=741 chunks=49 bytes=59621632 camera=1744,1046 world=0\n'
+        self.assertEqual(world_cameras(trace),[(1744,1046)])
+        self.assertEqual(world_cameras(trace.replace('\n','\r\n')),[(1744,1046)])
+        self.assertEqual(world_cameras(trace+'TERRAIN_BUILD resource=741 chunks=0 bytes=59621632 camera=1750,1046 world=0\n')[-1],(1750,1046))
+
+    def test_loading_or_zero_byte_terrain_is_not_a_running_world(self):
+        self.assertFalse(world_cameras('IMAGE_RESOURCE 6\nAPI 0+854 args=0\n'))
+        self.assertFalse(world_cameras('TERRAIN_BUILD resource=741 bytes=12 camera=1,2\n'))
+        self.assertFalse(world_cameras('IMAGE_RESOURCE 37\nTERRAIN_BUILD resource=741 bytes=0 camera=1,2\n'))
+
     def test_loaded_images_do_not_mean_input_is_ready(self):
         trace='IMAGE_RESOURCE 1\nIMAGE_RESOURCE 2\n'
         self.assertFalse(title_event_loop_ready(trace))
