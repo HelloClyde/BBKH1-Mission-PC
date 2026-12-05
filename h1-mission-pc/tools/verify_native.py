@@ -82,9 +82,12 @@ def main():
             camera=re.search(r'WORLD save camera=(\d+,\d+)',trace)[1]
             report['save']={'bytes':len(saved),'sha256':hashlib.sha256(saved).hexdigest(),'camera':camera}
         if name=='load':
-            restored=re.search(r'failed=0 camera=(\d+,\d+)',result.stderr)[1]
+            # Compare decoded save state, as verify_platform_game does. Entering
+            # the map then deliberately recenters the camera on its tile grid.
+            restored=re.findall(r'WORLD load camera=(\d+,\d+)',trace)[-1]
             assert restored==camera,(restored,camera)
-            entry['camera']=restored
+            entry['camera']=re.search(r'failed=0 camera=(\d+,\d+)',result.stderr)[1]
+            entry['restored_camera']=restored
             toast=colors(stage/'load.bmp',222,42,36,12)
             assert toast[252,249,21]>30 and toast[0,0,0]>30
             report['toast_gold_pixels']=toast[252,249,21]

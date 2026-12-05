@@ -15,6 +15,7 @@
 - [源码模块与命名](source-layout.md) · [原生 C 后端](native-c.md)
 - [60 FPS 绘制](rendering-60fps.md) · [内存优化](memory-optimization.md)
 - [战斗目标选择](combat-targeting.md) · [Windows 卡死修复](windows-freeze-float-conversion.md)
+- [八方向移动速度](movement-speed.md)
 - [城门、性能与砖道](citygate-performance.md) · [UI 图集接缝](ui-atlas-seams.md)
 
 Windows、Linux、Mac 与 Android 的检查范围及证据随对应版本记录。Android ARM64 真机帧率、完整剧情和全地图尚未逐项验收，无线联机未移植。

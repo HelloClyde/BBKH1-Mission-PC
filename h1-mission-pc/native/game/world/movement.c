@@ -3,18 +3,76 @@
  */
 #include "game/world/movement.h"
 #include "compat/data_layout.h"
+#include "game/character/actor_record.h"
 #include "game/combat/player.h"
 #include "game/script/execution.h"
 #include "game/world/geometry.h"
 #include "game/world/map_loading.h"
 #include "game/world/render_order.h"
 #include "game/world/rendering.h"
+#include <math.h>
 
 static uint32_t player_update_move_target(uint32_t actor_slot, uint16_t *target_x_out,
                                           uint16_t *target_y_out);
 static uint32_t player_read_movement_keys(void);
 static uint32_t player_follow_move_target(uint8_t actor_slot, short target_column, short target_row,
                                           uint8_t direction);
+
+typedef struct PlayerStepRemainder {
+    float x, y;
+    int16_t expected_x, expected_y;
+    uint16_t actor_id, map_id;
+    int8_t sign_x, sign_y;
+    uint8_t valid;
+} PlayerStepRemainder;
+static PlayerStepRemainder player_step_remainders[5];
+
+/** Round symmetrically so opposite headings accumulate equal subpixel distances. */
+static int player_round_step(float value)
+{
+    return (int)(value < 0 ? value - 0.5f : value + 0.5f);
+}
+
+/** Limit ground speed to eight units; projected Y is half-height, and fractions never enter saves. */
+static void player_normalize_step(unsigned slot, uint16_t *delta_x, uint16_t *delta_y)
+{
+    if (slot >= 5) return;
+    ActorRecord *actor = actor_record((uint32_t)(uintptr_t)&g_actors_id + slot * sizeof(ActorRecord));
+    PlayerStepRemainder *remainder = &player_step_remainders[slot];
+    int dx = (int16_t)*delta_x, dy = (int16_t)*delta_y;
+    int sign_x = (dx > 0) - (dx < 0), sign_y = (dy > 0) - (dy < 0);
+    if (!remainder->valid || remainder->actor_id != actor->id || remainder->map_id != g_map_resource_id ||
+        remainder->expected_x != (int16_t)actor->world_x || remainder->expected_y != (int16_t)actor->world_y ||
+        remainder->sign_x != sign_x || remainder->sign_y != sign_y) {
+        remainder->x = remainder->y = 0;
+    }
+    int distance_squared = dx * dx + 4 * dy * dy;
+    if (distance_squared > 64) {
+        float scale = 8.0f / sqrtf((float)distance_squared);
+        float x = dx * scale + remainder->x, y = dy * scale + remainder->y;
+        int step_x = player_round_step(x), step_y = player_round_step(y);
+        remainder->x = x - step_x; remainder->y = y - step_y;
+        dx = step_x; dy = step_y;
+    } else {
+        remainder->x = remainder->y = 0;
+    }
+    remainder->expected_x = (int16_t)actor->world_x + dx;
+    remainder->expected_y = (int16_t)actor->world_y + dy;
+    remainder->actor_id = actor->id; remainder->map_id = g_map_resource_id;
+    remainder->sign_x = sign_x; remainder->sign_y = sign_y; remainder->valid = 1;
+    *delta_x = (uint16_t)dx; *delta_y = (uint16_t)dy;
+}
+
+/** Advance a route only after the actual, normalized step has reached its current waypoint. */
+static void player_complete_waypoint(unsigned slot)
+{
+    uint8_t *record = (uint8_t *)&g_actors_id + slot * sizeof(ActorRecord);
+    unsigned index = record[0x7ac];
+    if (!record[0x7ab] || index >= record[0x7ad]) return;
+    const uint16_t *target = (const uint16_t *)(record + 0x7b4 + index * 4);
+    ActorRecord *actor = (ActorRecord *)record;
+    if (actor->world_x == target[0] && actor->world_y == target[1]) ++record[0x7ac];
+}
 
 /**
  * 依据目标与输入推进玩家移动，处理碰撞及触发点。
@@ -166,6 +224,7 @@ uint32_t player_move_step(uint32_t actor_slot, char movement_mode)
             direction_to_pixel_step(movement_mode, &locals.column_delta, locals.row_delta,
                                     (char)movement_term_previous + -1);
         }
+        player_normalize_step(actor_slot_next, &locals.column_delta, locals.row_delta);
         movement_term_part = &g_actors_world_y + actor_slot_next * 0x3ec;
         map_world_to_tile((&g_actors_world_x)[actor_slot_next * 0x3ec], *movement_term_part,
                           &locals.tile_x, &locals.tile_y);
@@ -200,6 +259,7 @@ uint32_t player_move_step(uint32_t actor_slot, char movement_mode)
             (&g_actors_record_field_7ab)[movement_term_candidate] = 0;
             return movement_result;
         }
+        player_normalize_step(actor_slot_next, &locals.column_delta, locals.row_delta);
         movement_term_part = &g_actors_world_y + actor_slot_next * 0x3ec;
         map_world_to_tile((&g_actors_world_x)[actor_slot_next * 0x3ec], *movement_term_part,
                           &locals.tile_x, &locals.tile_y);
@@ -210,6 +270,7 @@ uint32_t player_move_step(uint32_t actor_slot, char movement_mode)
         map_world_to_tile(movement_term + locals.column_delta,
                           movement_term_next + locals.row_delta[0], &locals.tile_x_next,
                           &locals.tile_y_next);
+        player_complete_waypoint(actor_slot_next);
         if ((locals.tile_x != locals.tile_x_next) || (locals.tile_y != locals.tile_y_next)) {
             world_trigger_tile_script(locals.tile_x, locals.tile_y, locals.tile_x_next,
                                       locals.tile_y_next, 0, '\x01');
@@ -230,108 +291,28 @@ uint32_t player_move_step(uint32_t actor_slot, char movement_mode)
     return 1;
 }
 
-/**
- * 更新角色目标位置和下一步移动方向。
- */
+/** Read the next route displacement, clamp both signs at the endpoint, and preserve collision checks. */
 static uint32_t player_update_move_target(uint32_t actor_slot, uint16_t *target_x_out,
                                           uint16_t *target_y_out)
 {
-    /* 共用存储保持原输出记录的重叠字段与字节偏移。 */
-    union {
-        _Alignas(16) uint8_t storage[56];
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_x[4];
-            uint16_t tile_x;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_y[6];
-            uint16_t tile_y;
-        };
-        struct __attribute__((packed)) {
-            uint16_t tile_x_next;
-        };
-        struct __attribute__((packed)) {
-            uint8_t padding_before_tile_y_next[2];
-            uint16_t tile_y_next;
-        };
-    } locals;
-    _Static_assert(offsetof(__typeof__(locals), tile_x) == 4, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_y) == 6, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_x_next) == 0, "local record offset");
-    _Static_assert(offsetof(__typeof__(locals), tile_y_next) == 2, "local record offset");
-    short movement_term;
-    short movement_term_next;
-    uint16_t movement_term_previous;
-    int movement_term_candidate;
-    uint32_t movement_result;
-    short *movement_term_limit;
-    int movement_term_part;
-    uint32_t masked_value;
-    uint32_t movement_term_saved;
-
-    masked_value = actor_slot & 0xffff;
-    movement_term_saved = (uint32_t)(uint8_t)(&g_actors_record_field_7ac)[masked_value * 0x7d8];
-    if ((int)((uint8_t)(&g_actors_record_field_7ad)[masked_value * 0x7d8] - 1) <
-        (int)movement_term_saved) {
-        movement_result = 2;
-    } else {
-        movement_term_candidate = masked_value * 0x1f6 + movement_term_saved;
-        movement_term_part = movement_term_candidate * 4;
-        movement_result = 2;
-        if (*(short *)(&g_actors_record_field_7b0 + movement_term_part) != -1) {
-            movement_term = *(short *)(&g_actors_record_field_7b6 + movement_term_part);
-            movement_term_next = (&g_actors_world_y)[masked_value * 0x3ec];
-            movement_term_previous = (&g_actors_record_field_7b4)[movement_term_candidate * 2] -
-                                     (&g_actors_world_x)[masked_value * 0x3ec];
-            *target_x_out = (short)movement_term_previous >> 3;
-            *target_y_out = (short)(movement_term - movement_term_next) >> 2;
-            if ((*target_x_out != 0) && (movement_term_previous = 8, (short)*target_x_out < 1)) {
-                movement_term_previous = 0xfff8;
-            }
-            *target_x_out = movement_term_previous;
-            if (*target_y_out == 0) {
-                *target_y_out = movement_term - movement_term_next;
-            } else {
-                movement_term_previous = 0xfffc;
-                if (0 < (short)*target_y_out) {
-                    movement_term_previous = 4;
-                }
-                *target_y_out = movement_term_previous;
-            }
-            map_world_to_tile((&g_actors_world_x)[masked_value * 0x3ec],
-                              (&g_actors_world_y)[masked_value * 0x3ec], &locals.tile_x,
-                              &locals.tile_y);
-            map_world_to_tile((&g_actors_world_x)[masked_value * 0x3ec] + *target_x_out,
-                              (&g_actors_world_y)[masked_value * 0x3ec] + *target_y_out,
-                              &locals.tile_x_next, &locals.tile_y_next);
-            if (((int)(short)locals.tile_x != (int)(short)locals.tile_x_next) ||
-                (locals.tile_y != locals.tile_y_next)) {
-                movement_term_limit = (short *)(((int)(short)locals.tile_y_next *
-                                                     (uint32_t)FIELD2(g_map_dimensions_word, 2) +
-                                                 (int)(short)locals.tile_x_next) *
-                                                    4 +
-                                                g_map_tiles);
-                if (*movement_term_limit < 0) {
-                    return 0;
-                }
-                if ((movement_term_limit[1] < 0) || ((movement_term_limit[1] & 0x2000U) != 0)) {
-                    return 0;
-                }
-            }
-            movement_term_candidate = masked_value * 0x1f6 + movement_term_saved;
-            if (((int)(short)(&g_actors_world_x)[masked_value * 0x3ec] +
-                     (int)(short)*target_x_out ==
-                 (int)(short)(&g_actors_record_field_7b4)[movement_term_candidate * 2]) &&
-                ((int)(short)(&g_actors_world_y)[masked_value * 0x3ec] +
-                     (int)(short)*target_y_out ==
-                 (int)*(short *)(&g_actors_record_field_7b6 + movement_term_candidate * 4))) {
-                (&g_actors_record_field_7ac)[masked_value * 0x7d8] =
-                    (&g_actors_record_field_7ac)[masked_value * 0x7d8] + '\x01';
-            }
-            movement_result = 1;
-        }
+    uint8_t *record = (uint8_t *)&g_actors_id + (actor_slot & 0xffff) * sizeof(ActorRecord);
+    ActorRecord *actor = (ActorRecord *)record;
+    unsigned index = record[0x7ac];
+    if (index >= record[0x7ad] || *(int16_t *)(record + 0x7b0 + index * 4) == -1) return 2;
+    const int16_t *target = (const int16_t *)(record + 0x7b4 + index * 4);
+    int dx = target[0] - (int16_t)actor->world_x, dy = target[1] - (int16_t)actor->world_y;
+    *target_x_out = (uint16_t)(dx < -8 ? -8 : dx > 8 ? 8 : dx);
+    *target_y_out = (uint16_t)(dy < -4 ? -4 : dy > 4 ? 4 : dy);
+    uint16_t source_column, source_row, next_column, next_row;
+    map_world_to_tile(actor->world_x, actor->world_y, &source_column, &source_row);
+    map_world_to_tile(actor->world_x + (int16_t)*target_x_out,
+        actor->world_y + (int16_t)*target_y_out, &next_column, &next_row);
+    if (next_column != source_column || next_row != source_row) {
+        if (next_column >= FIELD2(g_map_dimensions_word, 2) || next_row >= g_map_rows) return 0;
+        const uint32_t *tiles = (const uint32_t *)(uintptr_t)g_map_tiles;
+        if (tiles[next_row * FIELD2(g_map_dimensions_word, 2) + next_column] & 0xa0008000u) return 0;
     }
-    return movement_result;
+    return 1;
 }
 
 /**
