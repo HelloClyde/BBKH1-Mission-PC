@@ -24,3 +24,5 @@ python h1-mission-pc/tools/repair_loot_labels.py --base assets/mission-hd-scene 
 ```
 
 重建只读取保存的SeedVR母版，确定性修正原生按钮底板和已有字体，不运行模型、不修改原始素材；成品两图按UI无损压缩。
+
+本地2K版已安装同一候选程序和两张无损贴图，旧文件已备份，玩家存档和配置保持不变。[跨平台CI](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47598835550)通过Linux x64、macOS x86_64／arm64及Android ARM64模拟器检查。
