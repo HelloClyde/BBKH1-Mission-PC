@@ -28,24 +28,29 @@ def verify(executable, data, output, bundle=False, video='dummy', expect_hd=Fals
         save_root = game_root / 'data'
     env = dict(os.environ, SDL_VIDEODRIVER=video, SDL_AUDIODRIVER='dummy',
                SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT='0xffff/0xffff')
+    if expect_hd:env['H1_SCRIPT_PACED']='1'
     report = dict(executable_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
                   bundle_paths=bundle, video_driver=video, scenarios=[])
     camera = None
     for name, duration, script in [('title', 600, None), ('character', 1000, 'new-game'),
                                    ('save', 7400, 'save'), ('load', 2800, 'load'),
                                    ('settings', 1400, 'settings')]:
+        if expect_hd and script:duration=max(10000,duration*4+4000)
         capture = output / (name + '.bmp')
         command = [str(executable), str(duration), str(capture)]
         if script:
             command.append(str(ROOT / 'tests' / (script + '.txt')))
         if not bundle:
             command += ['--data-root', str(game_root)]
-        run = subprocess.run(command, cwd=output, env=env, capture_output=True, timeout=60)
+        run = subprocess.run(command, cwd=output, env=env, capture_output=True, timeout=90 if expect_hd else 60)
         log = (run.stdout + run.stderr).decode('utf-8', errors='replace')
         (output / (name + '.log')).write_text(log, encoding='utf-8')
         trace = ((preferences if bundle else game_root) / 'native-trace.log').read_text(encoding='utf-8')
         (output / (name + '-trace.log')).write_text(trace, encoding='utf-8')
         assert run.returncode == 0 and 'failed=0' in log, log
+        if expect_hd and script:
+            times=[int(t) for t in re.findall(r'^INPUT (\d+) ',trace,re.M)]
+            assert times and all(a<b for a,b in zip(times,times[1:])), 'HD replay collapsed separate input states'
         pcm = int(re.search(r'nonzero=(\d+)', log)[1])
         assert pcm > 0, log
         with Image.open(capture) as frame:
@@ -81,6 +86,7 @@ def verify(executable, data, output, bundle=False, video='dummy', expect_hd=Fals
         assert len(list((data/'data/textures/animations').glob('*.h1an')))==105
         assert 'TEXTURE_TILE ' in (output/'save-trace.log').read_text()
         report['hd']=dict(complete=True,render=[2560,1440],textures=1232,animation_packs=105,
+            paced_test_input=True,
             profile_sha256=identity['profile_sha256'],bundle_resources_read_only=True,
             preferences=verify_hd_preferences(executable,data,output,preferences,env))
     (output / 'acceptance.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

@@ -84,7 +84,11 @@ void sdl_pump_events(SdlGameRuntime *runtime)
     uint32_t elapsed_ms = (uint32_t)h1_pc_ticks_ms(runtime->host);
     if (runtime->execution_limit_ms && elapsed_ms >= runtime->execution_limit_ms)
         runtime->quit_requested = 1;
-    while (runtime->input_script && elapsed_ms >= runtime->input_time_ms) {
+    while (runtime->input_script && elapsed_ms >= runtime->input_time_ms + runtime->input_script_lag_ms) {
+        /* Optional CLI replay retains each original gap after slow HD drawing.
+         * Interactive input and normal absolute-time replays are unchanged. */
+        if (runtime->input_script_paced)
+            runtime->input_script_lag_ms = elapsed_ms - runtime->input_time_ms;
         if (runtime->input_scancode) {
             /* Scripted tests represent input to this window even when desktop
              * focus moves to another app between cases. Normal interactive

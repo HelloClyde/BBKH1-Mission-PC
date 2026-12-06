@@ -52,6 +52,7 @@ typedef struct SdlGameRuntime {
     uint64_t mixed_pcm_samples, nonzero_pcm_samples;
     const uint32_t *service_arguments;
     jmp_buf exit_point;
+    unsigned input_script_paced, input_script_lag_ms;
 } SdlGameRuntime;
 extern SdlGameRuntime g_sdl_runtime;
 

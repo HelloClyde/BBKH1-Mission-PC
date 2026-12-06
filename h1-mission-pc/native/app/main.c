@@ -159,6 +159,9 @@ int main(int argc, char **argv)
     if (positional[0])
         runtime->execution_limit_ms = strtoull(positional[0], NULL, 10);
     if (positional[2]) {
+        /* Test-only replay can preserve key holds across slow HD menu draws. */
+        const char *paced = getenv("H1_SCRIPT_PACED");
+        runtime->input_script_paced = paced && !strcmp(paced, "1");
         runtime->input_script = fopen(positional[2], "r");
         if (!runtime->input_script) {
             perror(positional[2]);
