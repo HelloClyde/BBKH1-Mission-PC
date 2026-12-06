@@ -12,3 +12,7 @@
 macOS 11 起，应用使用临时签名、未公证。本版仍为预发布，CI 的游戏流程检查不代表全部剧情或所有 Mac 的性能验收。
 
 高清自动输入按实际处理节奏重放，避免较慢 Intel 云端绘制把按下和松开挤到同一批事件。此选项仅用于命令行自动验收，不改变正常键鼠／手柄输入。
+
+[该标签的发布检查](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47663874950) 已通过 Linux 和两种 Mac 架构的检查。两份 `.app` 中的数据、默认配置及身份清单共 1,383 项与已验证高清共享包逐项一致；版本、架构、图标、CRC 和 SHA256 均已回读核对。[最终发布验收](releases/v0.1.0-beta.5.1.json)。
+
+![Apple Silicon Mac 的实际 2K 游戏画布（CI）](screenshots/macos-hd-world.png)
