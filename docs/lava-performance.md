@@ -28,3 +28,5 @@ CPU 缓存对不超过 8 MiB 的 GPU 上传帧无损收起每行两侧的全零 
 Windows x86 的 35 项、x64 的 14 项原生检查全部通过。新增检查覆盖稀疏像素无损往返、隐藏 RGB、透明空帧上限、GPU 缓存预算、动态帧身份、同尺寸纹理复用，以及软件／Direct3D 9／Direct3D 11 下原矩形缩放和混色像素对照。既有战斗、寻路、手柄、天气、资源解码和生命周期检查按各构建适用范围执行。
 
 原始帧计时、摘要、构建日志与源码指纹见 [验收索引](lava-performance-verification.json) 和 `h1-mission-pc/evidence/lava-performance/`。本地更新只替换程序并增加 `gpu_cache_mb=1024`，旧文件备份在游戏目录 `backups/lava-performance-20261206/`。
+
+[跨平台 CI 47612438519](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47612438519) 已通过：Linux x64、macOS x86_64／arm64 完整应用及 Android ARM64 APK／模拟器检查。手动触发的完整 2K 素材打包任务本轮按工作流规则跳过；上述结果不代替 Mac／Android 真机性能测试。
