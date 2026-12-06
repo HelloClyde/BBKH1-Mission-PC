@@ -8,3 +8,5 @@
 
 ![2K 地名提示](screenshots/location-label-2k-20261206.png)
 ![720p 地名提示](screenshots/location-label-720p-20261206.png)
+
+该提交的[跨平台检查](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47589685021)已通过 Linux x64、macOS x86_64／arm64 和 Android ARM64。
