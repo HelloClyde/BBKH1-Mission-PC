@@ -8,9 +8,9 @@ H1《使命》的原生 C / SDL2 移植，支持 Windows、macOS 和 Android。�
 
 | 平台 | 版本 | 内容 |
 | --- | --- | --- |
-| Windows 64 位 | [beta.2](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.2) | 2K 完整包，约 1.10 GB；解压后运行「启动使命.cmd」 |
-| macOS Apple Silicon / Intel | [beta.2](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.2) | 基础素材 `.app`；[高清数据用法](docs/platform-builds.md#2k-数据) |
-| Android 8+ · ARM64 / x86_64 | [beta.3](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.3) | 内置完整 2K 的 APK，约 1.11 GB；[安装说明](docs/android-hd.md) |
+| Windows 64 位 | [beta.4](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.4) | 2K 完整包，约 1.10 GB；解压后运行「启动使命.cmd」 |
+| macOS Apple Silicon / Intel | [beta.4](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.4) | 基础素材 `.app`；[高清数据用法](docs/platform-builds.md#2k-数据) |
+| Android 8+ · ARM64 / x86_64 | [beta.4](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.4) | 内置完整 2K 的 APK，约 1.11 GB；[安装说明](docs/android-hd.md) |
 
 Android 高清版首次启动会准备资源，安装后约占 2.2 GB。当前为预发布，设备适配与验证范围见各版说明。
 

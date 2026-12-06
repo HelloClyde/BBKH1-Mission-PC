@@ -10,13 +10,13 @@ beta.2 的 Android 基础 APK 只内置原版素材。beta.3 新增独立的 `H1
 
 在 **Actions → Upload checked installers to Release** 选择 `platforms=android`、`android_quality=2k`，填写绑定当前源码的已有 Release 草稿标签。发布入口默认选择高清；日常 `Platform builds` 使用小型原版数据进行代码回归，明确标为「使命（基础素材）」，不能当作高清成品分发。
 
-高清构建复用 beta.2 中已验证的共享运行数据 ZIP，避免再次下载和展开全部 PNG 母版：
+高清构建复用当前发布中已验证的共享运行数据 ZIP，避免再次下载和展开全部 PNG 母版。beta.4 已同步新版 HUD、雪原城门及拾取按钮素材：
 
-- 来源：`v0.1.0-beta.2/H1-Mission-HD-Windows-2K-v0.1.0-beta.2.zip`。
-- ZIP SHA256：`26507638b9d627b548b5f7bf380ae08c766cdd1a8b9562729909bf725346b92d`。
-- 接受的 profile SHA256：`6fb883e542a1b8bc311e834b71f1e8d2beb002a25784e667520ae52c38448494`。
+- 来源：`v0.1.0-beta.4/H1-Mission-HD-Windows-2K-v0.1.0-beta.4.zip`。
+- ZIP SHA256：`19a50e7f1347588ca0509139015caa896cd56ea0a1b000f8300c3603d8eba55a`。
+- 接受的 profile SHA256：`01d64666ac0769a8c30046718a9625db53415b18594da70150c187ea3e70df04`。
 
-`prepare_android_hd.py` 校验 ZIP、内部资源与当前仓库 profile，只提取跨平台数据及默认配置，不包含 Windows 程序或 DLL。运行时没有 GitHub 凭据，也不联网下载资源。上述 beta.2 ZIP 是此构建流程固定的输入，清理旧发行附件时应保留；变更素材后需先生成并验证新共享包，再更新固定来源与摘要。也可以使用 `prepare_ci_data.py --quality 2k` 从仓库母版离线回包。
+`prepare_android_hd.py` 校验 ZIP、内部资源与当前仓库 profile，只提取跨平台数据及默认配置，不包含 Windows 程序或 DLL。运行时没有 GitHub 凭据，也不联网下载资源。上述 ZIP 是当前构建流程固定的输入，清理旧发行附件时应保留；变更素材后需先生成并验证新共享包，再更新固定来源与摘要。也可以使用 `prepare_ci_data.py --quality 2k` 从仓库母版离线回包。beta.3 的历史来源及验收仍保留在 [beta.3 记录](releases/v0.1.0-beta.3.json)。
 
 本地先准备完整数据目录，再按[平台构建说明](platform-builds.md)运行 Gradle，传入 `-PgameDataDirectory=/absolute/path/to/hd-data -PdataQuality=2k`。APK 校验工具以有边界的文件视图检查内部资源 ZIP，避免将约 1 GB 的包完整读进内存。
 
