@@ -164,6 +164,12 @@ uint32_t hud_draw_location_label(int left, int top, int width, int height, uint3
     int hud_term_next;
     int hud_term_previous;
 
+    /* 背景宽度按 GBK 每字节 6 像素计算，不能继承 NPC／菜单的较大字号。 */
+    (*h1_gui->font_select)(0, canvas);
+    int label_width = string_length((char *)text) * 6 + 16;
+    /* 按本次实际地名重算宽度，保留原提示中心，避免沿用读档中的旧尺寸。 */
+    left += (width - label_width) / 2;
+    width = label_width;
     hud_term_next = left * 0x10000 >> 0x10;
     image_draw_blended(
         (uint32_t)g_ui_dialogs_state, (short)((uint32_t)(left * 0x10000 + -0x10000) >> 0x10),
