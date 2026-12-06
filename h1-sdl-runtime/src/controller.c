@@ -55,6 +55,8 @@ static void update_controller_keys(H1Controller *controller)
     controller->keys[H1_PC_KEY_F] = controller->trigger_right;
     /* 右摇杆上推折叠小地图；右摇杆按下仍保留原来的技能快捷键。 */
     controller->keys[H1_PC_KEY_TAB] = controller->right_stick_y < 0;
+    /* 右摇杆下推对应原版 Z：打开物品整理，回中后可再次按入关闭。 */
+    controller->keys[H1_PC_KEY_Z] = controller->right_stick_y > 0;
 }
 
 /* SDL 添加事件携带设备下标，后续输入与拔出事件使用稳定的 instance ID。 */

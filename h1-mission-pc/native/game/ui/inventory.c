@@ -3732,6 +3732,11 @@ uint32_t item_selection_dialog_run(void)
                     do {
                         locals.saved_value_converted = locals.slot_index;
                         (*h1_gui->event_poll)((uint32_t)&locals.event);
+                        /* 整理列表沿用原拾取/丢弃流程；X/方块为丢弃，整理键再次关闭。 */
+                        if (locals.event == 0x10) {
+                            if (locals.event_code == g_core_session_state_7) locals.event_code = 1;
+                            else if (locals.event_code == 0x1e) locals.event_code = 0x6f;
+                        }
                         if (locals.event != 2) {
                             if (2 < locals.event) {
                                 if (locals.event == 0x10) {

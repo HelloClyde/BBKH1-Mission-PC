@@ -113,6 +113,18 @@ int main(void)
     minimap_shutdown(runtime);
     puts("PASS right-stick-up -> SDL -> native240 -> actual minimap collapse/restore pixels");
 
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,18000)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x10 && event[1]==44);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,12000)==0);SDL_JoystickUpdate();
+    CHECK(!wait_game_event(runtime,event));
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x12 && event[1]==44);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,18000)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x10 && event[1]==44);
+    CHECK(SDL_JoystickSetVirtualAxis(joystick,3,0)==0);SDL_JoystickUpdate();
+    CHECK(wait_game_event(runtime,event) && event[0]==0x12 && event[1]==44);
+    puts("PASS right-stick-down -> SDL -> native44 loot toggle,held threshold and release/repress");
+
     const char title[] = "Name";
     char name[32] = "ABCD";
     Uint32 window = SDL_GetWindowID(SDL_GetWindowFromID(1));
