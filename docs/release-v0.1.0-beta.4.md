@@ -17,3 +17,5 @@ macOS 选择对应架构的 ZIP，基础 `.app` 自带原版资源；高清数�
 拾取列表：右摇杆向下推打开，方向键选择，A 拾取、X 丢弃、B 返回，LB／RB 翻页。小地图仍以 Tab 或右摇杆上推收起。
 
 保持预发布：Mac 使用临时签名、未公证；Android 使用开发签名。具体平台构建、模拟器检查、包体积和 SHA256 以 Release 附件 `release-verification.json` 为准；模拟器结果不代替 ARM64 手机或完整剧情验收。
+
+[该 tag 的发布工作流](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47622019776) 全部通过，Windows／Mac／Android 附件已核对 SHA256、版本与架构，Android 高清数据与同版共享包逐项一致。[最终附件清单](releases/v0.1.0-beta.4.json)。
