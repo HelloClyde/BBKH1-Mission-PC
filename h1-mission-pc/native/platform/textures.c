@@ -29,7 +29,9 @@ typedef struct TextureState {
     TextureResource resources[RESOURCE_LIMIT + 1];
     ImageBinding *bindings;
     TextureTile *tiles;
-    size_t cached_bytes;
+    size_t cached_bytes, peak_cached_bytes, scratch_bytes;
+    uint32_t *scratch;
+    uint64_t gpu_prepare_ticks;
 } TextureState;
 
 /** 按需创建宿主专有的素材状态，原游戏记录不保存此指针。 */
@@ -189,6 +191,7 @@ static void texture_evict_last(SdlGameRuntime *runtime, TextureState *state)
         link = &(*link)->next;
     TextureTile *removed = *link;
     state->cached_bytes -= removed->cache_bytes;
+    texture_spans_free(removed->spans);
     free(removed->alpha_rows);
     free(removed->pixels);
     free(removed);
@@ -207,38 +210,51 @@ uint32_t sdl_texture_resource_id(SdlGameRuntime *runtime, uint32_t decoded_addre
     return 0;
 }
 
-/** 取得原图格对应的高清图格，并按字节预算维护 LRU。 */
-const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_address,
-                                    uint32_t tile_index, uint32_t logical_tile_width,
-                                    uint32_t logical_tile_height)
+/** 查询稳定帧身份和画布尺寸，GPU命中时无需读取/解码像素。 */
+int sdl_texture_frame_info(SdlGameRuntime *runtime, uint32_t decoded_address,
+    uint32_t tile_index, uint32_t logical_tile_width, uint32_t logical_tile_height,
+    TextureFrameInfo *info)
 {
-    TextureState *state = runtime->textures;
-    uint32_t resource_id = sdl_texture_resource_id(runtime, decoded_address);
-    if (!resource_id)
-        return NULL;
-    TextureResource *resource = texture_resource(runtime, resource_id);
-    if (!resource)
-        return NULL;
+    uint32_t resource_id = sdl_texture_resource_id(runtime,decoded_address);
+    if (!resource_id) return 0;
+    TextureResource *resource = texture_resource(runtime,resource_id);
+    if (!resource) return 0;
     TextureHeader *header = &resource->header;
-    if (header->logical_width != logical_tile_width ||
-        header->logical_height != logical_tile_height ||
+    if (header->logical_width != logical_tile_width || header->logical_height != logical_tile_height ||
         tile_index >= (uint64_t)header->columns * header->rows) {
-        runtime_fail(runtime, resource_id, "HD texture logical grid mismatch");
-        return NULL;
+        runtime_fail(runtime,resource_id,"HD texture logical grid mismatch"); return 0;
     }
-    unsigned animation_frame = 0;
-    int animated = 0;
+    *info = (TextureFrameInfo){resource_id,tile_index,header->width,header->height};
     if (runtime->animation_resource == resource_id && tile_index == runtime->animation_after) {
-        AnimationPack *pack = texture_animation(runtime, resource_id, resource);
-        if (animation_pack_frame(pack, runtime->animation_before, tile_index,
-                                 runtime->animation_fraction, &animation_frame)) {
-            if (animation_frame == UINT32_MAX) tile_index = runtime->animation_before;
-            else { animated = 1; tile_index = 0x80000000u | animation_frame; }
+        AnimationPack *pack = texture_animation(runtime,resource_id,resource);
+        unsigned frame;
+        if (animation_pack_frame(pack,runtime->animation_before,tile_index,runtime->animation_fraction,&frame)) {
+            if (frame == UINT32_MAX) info->tile_index = runtime->animation_before;
+            else {
+                info->tile_index = 0x80000000u | frame;
+                animation_pack_dimensions(pack,&info->width,&info->height);
+            }
         }
     }
+    return 1;
+}
+
+/** 取得原图格对应的高清图格，并按字节预算维护LRU。 */
+static const TextureTile *texture_get(SdlGameRuntime *runtime, uint32_t decoded_address,
+    uint32_t tile_index, uint32_t logical_tile_width, uint32_t logical_tile_height, int for_gpu)
+{
+    TextureFrameInfo info;
+    if (!sdl_texture_frame_info(runtime,decoded_address,tile_index,logical_tile_width,logical_tile_height,&info)) return NULL;
+    TextureState *state = runtime->textures;
+    uint32_t resource_id = info.resource_id;
+    TextureResource *resource = &state->resources[resource_id];
+    TextureHeader *header = &resource->header;
+    tile_index = info.tile_index;
+    int animated = (tile_index & 0x80000000u) != 0;
+    unsigned animation_frame = tile_index & 0x7fffffffu;
     for (TextureTile **link = &state->tiles; *link; link = &(*link)->next) {
         TextureTile *tile = *link;
-        if (tile->resource_id == resource_id && tile->tile_index == tile_index) {
+        if (tile->resource_id == resource_id && tile->tile_index == tile_index && (for_gpu || !tile->spans)) {
             if (runtime->profile.output) runtime->profile.texture_hits++;
             *link = tile->next;
             tile->next = state->tiles;
@@ -246,8 +262,7 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
             return tile;
         }
     }
-    unsigned physical_width = header->width, physical_height = header->height;
-    if (animated) animation_pack_dimensions(resource->animation, &physical_width, &physical_height);
+    unsigned physical_width = info.width, physical_height = info.height;
     size_t bytes = (size_t)physical_width * physical_height * 4;
     if (runtime->profile.output) runtime->profile.texture_misses++;
     size_t budget = runtime->display.texture_cache_bytes ? runtime->display.texture_cache_bytes
@@ -256,9 +271,10 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
         runtime_fail(runtime, resource_id, "HD tile exceeds configured cache_mb");
         return NULL;
     }
-    size_t row_bytes = (size_t)physical_height * sizeof(TextureAlphaRow);
+    int compact = for_gpu && bytes <= 8u*1024u*1024u;
+    size_t row_bytes = for_gpu ? 0 : (size_t)physical_height * sizeof(TextureAlphaRow);
     if (row_bytes > budget - bytes) row_bytes = 0;
-    while (state->tiles && state->cached_bytes + bytes + row_bytes > budget)
+    while (!compact && state->tiles && state->cached_bytes + bytes + row_bytes > budget)
         texture_evict_last(runtime, state);
     TextureTile *tile = calloc(1, sizeof(*tile));
     if (!tile) {
@@ -300,6 +316,8 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
     tile->tile_index = tile_index;
     tile->width = physical_width;
     tile->height = physical_height;
+    if (compact) tile->spans=texture_spans_pack(tile->pixels,physical_width,physical_height);
+    if (tile->spans) { free(tile->pixels);tile->pixels=NULL; }
     /* 只缓存新图中实际 alpha 非零的行区间；不透明绘制仍读取整格 RGB。 */
     if (row_bytes) tile->alpha_rows = malloc(row_bytes);
     if (tile->alpha_rows) {
@@ -311,13 +329,47 @@ const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t decoded_ad
             tile->alpha_rows[y] = (TextureAlphaRow){(uint16_t)first,(uint16_t)past_last};
         }
     } else row_bytes = 0;
-    tile->cache_bytes = bytes + row_bytes;
+    tile->cache_bytes = tile->spans ? tile->spans->bytes : bytes + row_bytes;
+    while (state->tiles && state->cached_bytes + tile->cache_bytes > budget)
+        texture_evict_last(runtime,state);
     tile->next = state->tiles;
     state->tiles = tile;
     state->cached_bytes += tile->cache_bytes;
+    if (state->cached_bytes>state->peak_cached_bytes) state->peak_cached_bytes=state->cached_bytes;
     if (runtime->trace_log)
         fprintf(runtime->trace_log, "TEXTURE_TILE %u %u\n", resource_id, tile_index);
     return tile;
+}
+
+/** CPU调用者仍取得稳定完整像素，保留原图命中测试和软件绘制接口。 */
+const TextureTile *sdl_texture_tile(SdlGameRuntime *runtime, uint32_t address,
+    uint32_t frame, uint32_t width, uint32_t height)
+{
+    return texture_get(runtime,address,frame,width,height,0);
+}
+
+/** GPU上传立即消费视图；共享展开缓冲最多8MiB，不随帧数增长。 */
+int sdl_texture_gpu_tile(SdlGameRuntime *runtime, uint32_t address,
+    uint32_t frame, uint32_t width, uint32_t height, TextureTile *view)
+{
+    uint64_t start=sdl_profile_clock(runtime);
+    const TextureTile *tile=texture_get(runtime,address,frame,width,height,1);
+    if (!tile) return 0;
+    *view=*tile;
+    if (tile->spans) {
+        TextureState *state=runtime->textures;
+        size_t bytes=(size_t)tile->width*tile->height*4;
+        if (state->scratch_bytes<bytes) {
+            uint32_t *pixels=realloc(state->scratch,bytes);
+            if (!pixels) { runtime_fail(runtime,tile->resource_id,"GPU upload scratch allocation");return 0; }
+            state->scratch=pixels;state->scratch_bytes=bytes;
+        }
+        texture_spans_expand(tile->spans,state->scratch);
+        view->pixels=state->scratch;view->spans=NULL;
+    }
+    if (start) ((TextureState *)runtime->textures)->gpu_prepare_ticks+=sdl_profile_clock(runtime)-start;
+    view->next=NULL;
+    return 1;
 }
 
 /** 集中释放素材文件、图格缓存和地址绑定。 */
@@ -327,6 +379,10 @@ void sdl_textures_shutdown(SdlGameRuntime *runtime)
     TextureState *state = runtime->textures;
     if (!state)
         return;
+    if (runtime->profile.frequency && runtime->trace_log) {
+        fprintf(runtime->trace_log,"CPU_TILE_CACHE,%zu,%zu\n",state->peak_cached_bytes,state->scratch_bytes);
+        fprintf(runtime->trace_log,"CPU_GPU_PREP_MS,%.6f\n",state->gpu_prepare_ticks*1000.0/runtime->profile.frequency);
+    }
     while (state->tiles)
         texture_evict_last(runtime, state);
     while (state->bindings) {
@@ -336,6 +392,7 @@ void sdl_textures_shutdown(SdlGameRuntime *runtime)
     }
     for (unsigned id = 0; id <= RESOURCE_LIMIT; ++id)
         animation_pack_close(state->resources[id].animation);
+    free(state->scratch);
     free(state);
     runtime->textures = NULL;
 }

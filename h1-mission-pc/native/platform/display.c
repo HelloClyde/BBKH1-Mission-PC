@@ -33,7 +33,7 @@ static int setting_integer(const char *text, int minimum, int maximum, int *resu
 /** 读取明确分组的窗口、画布、滤镜和纹理缓存配置。 */
 int display_settings_load(DisplaySettings *settings, const char *path, int required)
 {
-    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100, 60, WEATHER_AUTO, 70};
+    *settings = (DisplaySettings){960, 544, 960, 544, 0, 64u * 1024u * 1024u, "data/textures", 100, 60, WEATHER_AUTO, 70, DISPLAY_DEFAULT_GPU_CACHE_BYTES};
     FILE *file = fopen(path, "r");
     if (!file) {
         if (!required && errno == ENOENT)
@@ -90,6 +90,10 @@ int display_settings_load(DisplaySettings *settings, const char *path, int requi
             if (!*value || strlen(value) >= sizeof(settings->texture_directory))
                 goto invalid;
             strcpy(settings->texture_directory, value);
+        } else if (!strcmp(section, "assets") && !strcmp(key, "gpu_cache_mb")) {
+            int cache_mb;
+            if (!setting_integer(value, 1, 1024, &cache_mb)) goto invalid;
+            settings->gpu_cache_bytes = (size_t)cache_mb * 1024u * 1024u;
         } else if (!strcmp(section, "assets") && !strcmp(key, "cache_mb")) {
             int cache_mb;
             if (!setting_integer(value, 1, 512, &cache_mb))

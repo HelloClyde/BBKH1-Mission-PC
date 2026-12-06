@@ -2,6 +2,25 @@
 
 #include <limits.h>
 #include <stdlib.h>
+#include <string.h>
+
+/* Windows优先较新的上传路径；显式SDL驱动提示优先，失败则保留原驱动回退。 */
+static SDL_Renderer *create_renderer(SDL_Window *window)
+{
+#ifdef _WIN32
+    const char *video=SDL_GetCurrentVideoDriver();
+    if (video && !strcmp(video,"windows") && !SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
+        for (int index=0;index<SDL_GetNumRenderDrivers();++index) {
+            SDL_RendererInfo info={0};
+            if (SDL_GetRenderDriverInfo(index,&info)==0 && !strcmp(info.name,"direct3d11")) {
+                SDL_Renderer *renderer=SDL_CreateRenderer(window,index,SDL_RENDERER_ACCELERATED|SDL_RENDERER_TARGETTEXTURE);
+                if (renderer) return renderer;
+            }
+        }
+    }
+#endif
+    return SDL_CreateRenderer(window,-1,0);
+}
 
 /* 初始化主机子系统，建立已清屏的 RGB565 窗口。 */
 H1Pc *h1_pc_open(const char *title, int scale)
@@ -42,7 +61,7 @@ H1Pc *h1_pc_open_window(const char *title, int width, int height)
     pc->window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width,
                                   height, window_flags);
     if (pc->window) {
-        pc->renderer = SDL_CreateRenderer(pc->window, -1, 0);
+        pc->renderer = create_renderer(pc->window);
     }
     if (pc->renderer) {
         pc->texture = SDL_CreateTexture(pc->renderer, SDL_PIXELFORMAT_RGB565,

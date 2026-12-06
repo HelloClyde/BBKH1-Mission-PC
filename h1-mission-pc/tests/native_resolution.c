@@ -50,6 +50,17 @@ int main(void)
     fclose(config);
     DisplaySettings frame_rate;
     CHECK(display_settings_load(&frame_rate, config_path, 1) && frame_rate.render_fps == 30);
+    CHECK(frame_rate.gpu_cache_bytes == DISPLAY_DEFAULT_GPU_CACHE_BYTES);
+    config = fopen(config_path, "w");
+    fputs("[assets]\ngpu_cache_mb=96\n", config); fclose(config);
+    CHECK(display_settings_load(&frame_rate, config_path, 1) && frame_rate.gpu_cache_bytes == 96u*1024u*1024u);
+    CHECK(frame_rate.texture_cache_bytes == 64u*1024u*1024u);
+    config = fopen(config_path, "w");
+    fputs("[assets]\ngpu_cache_mb=0\n", config); fclose(config);
+    CHECK(!display_settings_load(&frame_rate, config_path, 1));
+    config = fopen(config_path, "w");
+    fputs("[assets]\ngpu_cache_mb=1025\n", config); fclose(config);
+    CHECK(!display_settings_load(&frame_rate, config_path, 1));
     config = fopen(config_path, "w");
     fputs("[display]\nrender_fps=61\n", config);
     fclose(config);

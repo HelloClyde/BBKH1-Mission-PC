@@ -3,6 +3,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __ANDROID__
+#define DISPLAY_DEFAULT_GPU_CACHE_BYTES (256u * 1024u * 1024u)
+#else
+#define DISPLAY_DEFAULT_GPU_CACHE_BYTES (512u * 1024u * 1024u)
+#endif
+
 typedef struct DisplaySettings {
     int window_width, window_height;
     int render_width, render_height;
@@ -12,6 +18,7 @@ typedef struct DisplaySettings {
     int map_view_percent;
     int render_fps;
     int weather_mode, weather_intensity;
+    size_t gpu_cache_bytes;
 } DisplaySettings;
 struct SdlGameRuntime;
 

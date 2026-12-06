@@ -43,6 +43,8 @@ target_sources(mission_platform PRIVATE platform/asset_file.c platform/image_pac
 target_include_directories(mission_platform PRIVATE ../../third_party/zstd)
 set_source_files_properties(../../third_party/zstd/zstddeclib.c PROPERTIES COMPILE_DEFINITIONS "ZSTD_DISABLE_ASM=1")
 target_sources(mission_platform PRIVATE platform/gpu_scene.c)
+target_sources(mission_platform PRIVATE platform/gpu_texture_cache.c)
+target_sources(mission_platform PRIVATE platform/texture_spans.c)
 target_sources(mission_platform PRIVATE platform/weather.c)
 target_sources(mission_platform PRIVATE platform/weather_ambient.c)
 target_sources(mission_platform PRIVATE platform/animation_pack.c platform/actor_animation.c)
@@ -312,6 +314,23 @@ if(BUILD_TESTING AND H1_PORTABLE_NATIVE)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(h1_texture_spans_probe ../tests/native_texture_spans.c)
+    target_link_libraries(h1_texture_spans_probe PRIVATE mission_platform)
+    add_test(NAME mission_texture_spans COMMAND h1_texture_spans_probe)
+    add_executable(h1_gpu_texture_cache_probe ../tests/native_gpu_texture_cache.c)
+    target_link_libraries(h1_gpu_texture_cache_probe PRIVATE mission_platform)
+    add_test(NAME mission_gpu_texture_cache COMMAND h1_gpu_texture_cache_probe)
+    set_tests_properties(mission_gpu_texture_cache PROPERTIES
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy" TIMEOUT 20)
+    if(WIN32)
+        add_test(NAME mission_gpu_texture_cache_hardware COMMAND h1_gpu_texture_cache_probe --hardware)
+        set_tests_properties(mission_gpu_texture_cache_hardware PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=windows;SDL_AUDIODRIVER=dummy" SKIP_RETURN_CODE 77 TIMEOUT 20)
+        add_test(NAME mission_gpu_texture_cache_direct3d11 COMMAND h1_gpu_texture_cache_probe --hardware)
+        set_tests_properties(mission_gpu_texture_cache_direct3d11 PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=windows;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=direct3d11"
+            SKIP_RETURN_CODE 77 TIMEOUT 20)
+    endif()
     add_executable(h1_weather_probe ../tests/native_weather.c)
     target_link_libraries(h1_weather_probe PRIVATE mission_platform)
     target_compile_definitions(h1_weather_probe PRIVATE SDL_MAIN_HANDLED)

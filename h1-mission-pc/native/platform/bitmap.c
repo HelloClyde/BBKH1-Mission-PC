@@ -204,6 +204,27 @@ static void bitmap_raster_tile(SdlGameRuntime *runtime, const uint32_t *pixels, 
     }
 }
 
+/** GPU缓存命中时保持相同裁剪/锚点映射，跳过CPU图格加载。 */
+static int bitmap_gpu_tile(SdlGameRuntime *runtime, int x, int y, int width, int height,
+    int source_x, int source_y, int column, int row, int tile_width, int tile_height,
+    unsigned resource, unsigned frame, int replacement, const uint32_t *pixels,
+    int actual_width, int actual_height, int transparent, unsigned opacity)
+{
+    int left = source_x > column * tile_width ? source_x : column * tile_width;
+    int top = source_y > row * tile_height ? source_y : row * tile_height;
+    int right = source_x + width < (column + 1) * tile_width ? source_x + width : (column + 1) * tile_width;
+    int bottom = source_y + height < (row + 1) * tile_height ? source_y + height : (row + 1) * tile_height;
+    SDL_Rect source = {(left-column*tile_width)*actual_width/tile_width,
+        (top-row*tile_height)*actual_height/tile_height,
+        (right-left)*actual_width/tile_width,(bottom-top)*actual_height/tile_height};
+    int dx=display_x(runtime,x+left-source_x),dy=display_y(runtime,y+top-source_y);
+    SDL_FRect destination={(float)dx,(float)dy,
+        (float)(display_x(runtime,x+right-source_x)-dx),
+        (float)(display_y(runtime,y+bottom-source_y)-dy)};
+    return sdl_gpu_scene_image(runtime,2,resource,frame,!replacement,pixels,actual_width,actual_height,
+        !replacement,&source,&destination,transparent,opacity);
+}
+
 /** 按图格遍历源区域，在原坐标不变的情况下绘制任意实际尺寸纹理。 */
 void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int height, int source_x,
                      int source_y, uint32_t image_address, int transparent,
@@ -235,8 +256,18 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
         for (int column = start_x; column < columns && column * tile_width < source_x + width;
              ++column) {
             unsigned tile_index = row * columns + column;
-            const TextureTile *replacement =
-                sdl_texture_tile(runtime, image_address, tile_index, tile_width, tile_height);
+            if (runtime->gpu_building && runtime->world_projection) {
+                TextureFrameInfo info;
+                int hd=sdl_texture_frame_info(runtime,image_address,tile_index,tile_width,tile_height,&info);
+                if (!hd) info=(TextureFrameInfo){sdl_texture_resource_id(runtime,image_address),tile_index,tile_width,tile_height};
+                if (bitmap_gpu_tile(runtime,x,y,width,height,source_x,source_y,column,row,tile_width,tile_height,
+                    info.resource_id,info.tile_index,hd,NULL,info.width,info.height,transparent,opacity_percent)) continue;
+            }
+            TextureTile upload_view;
+            const TextureTile *replacement;
+            if (runtime->gpu_building && runtime->world_projection)
+                replacement=sdl_texture_gpu_tile(runtime,image_address,tile_index,tile_width,tile_height,&upload_view) ? &upload_view : NULL;
+            else replacement=sdl_texture_tile(runtime,image_address,tile_index,tile_width,tile_height);
             uint32_t *decoded = NULL;
             const uint32_t *pixels;
             int actual_width = tile_width, actual_height = tile_height;
@@ -253,22 +284,9 @@ void sdl_draw_bitmap(SdlGameRuntime *runtime, int x, int y, int width, int heigh
                 pixels = decoded;
             }
             if (runtime->gpu_building && runtime->world_projection) {
-                int left = source_x > column * tile_width ? source_x : column * tile_width;
-                int top = source_y > row * tile_height ? source_y : row * tile_height;
-                int right = source_x + width < (column + 1) * tile_width ? source_x + width : (column + 1) * tile_width;
-                int bottom = source_y + height < (row + 1) * tile_height ? source_y + height : (row + 1) * tile_height;
-                SDL_Rect source = {(left - column * tile_width) * actual_width / tile_width,
-                                   (top - row * tile_height) * actual_height / tile_height,
-                                   (right - left) * actual_width / tile_width,
-                                   (bottom - top) * actual_height / tile_height};
-                int dx = display_x(runtime, x + left - source_x), dy = display_y(runtime, y + top - source_y);
-                SDL_FRect destination = {(float)dx, (float)dy,
-                    (float)(display_x(runtime, x + right - source_x) - dx),
-                    (float)(display_y(runtime, y + bottom - source_y) - dy)};
-                uint32_t resource = sdl_texture_resource_id(runtime, image_address);
-                sdl_gpu_scene_image(runtime, 2, resource, replacement ? replacement->tile_index : tile_index, replacement == NULL,
-                    pixels, actual_width, actual_height, replacement == NULL, &source, &destination,
-                    transparent, opacity_percent);
+                bitmap_gpu_tile(runtime,x,y,width,height,source_x,source_y,column,row,tile_width,tile_height,
+                    sdl_texture_resource_id(runtime,image_address),replacement ? replacement->tile_index : tile_index,
+                    replacement != NULL,pixels,actual_width,actual_height,transparent,opacity_percent);
                 free(decoded);
                 continue;
             }

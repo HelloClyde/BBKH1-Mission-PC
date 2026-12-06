@@ -5,7 +5,7 @@
 struct SdlGameRuntime;
 /** 打开当前场景的 GPU 绘制；缺少硬件/目标纹理能力时保留软件路径。 */
 int sdl_gpu_scene_begin(struct SdlGameRuntime *runtime, unsigned map_canvas, unsigned scene_canvas);
-/** 按稳定素材身份缓存不可变图格，用原透明度和输出像素坐标合成。 */
+/** 按稳定素材身份缓存图格；pixels=NULL仅查询已有纹理，未命中返回0。 */
 int sdl_gpu_scene_image(struct SdlGameRuntime *runtime, unsigned kind, uint32_t resource,
                         uint32_t frame, uint32_t revision, const uint32_t *pixels,
                         int width, int height, int color_key, const SDL_Rect *source,
