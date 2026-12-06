@@ -88,7 +88,9 @@ gradle :app:assembleDebug :app:lintDebug \
 
 高清母版已在主干。手动运行工作流选择 `quality=2k`，沿用已确认的 SeedVR、树木 Tile 和 RIFE／视频抠图结果，不重新调用 AI 模型。成品默认使用 H1CZ v2 图像预测／无损 WebP／Zstd 分块压缩；同套 2K 数据的安装占用从约 37.7 GiB 降到 3.37 GiB，比第一版 5.6 GiB 再减少约 40%，解压 ZIP 后仍保持压缩，游戏按需解码。CI 按图集压缩后逐项写入 ZIP，避免同时保留全部未压缩图集，旁边的 JSON 记录纹理、动画数量和包大小。普通目录回包也默认压缩；工具参数及兼容边界见 [运行资源压缩](runtime-compression.md)。
 
-Mac 可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime`，使用数据包内的 2560×1440 配置。Android 推荐安装 beta.3 起的内置高清 APK，不再需要手工合并数据。Android 会同时保留安装包与解出的压缩运行数据，所需空间高于 Windows 便携目录；2K 内存占用和设备帧率仍需真机试玩。
+Mac 从 beta.5 起直接安装 `H1-Mission-HD-macOS-arm64.zip`（Apple Silicon）或 `H1-Mission-HD-macOS-x86_64.zip`（Intel），解压后启动 `.app`，已经内置完整 2K 纹理和 105 套 RIFE 动画，无需 Windows 数据包。旧版出厂画布和缓存会迁移到高清默认值，保留窗口尺寸、地图视野、天气及自定义画布设置；迁移前配置备份为 `mission-pc.ini.before-hd`，存档仍在 `~/Library/Application Support/BBKH1/Mission/data/`。
+
+Mac beta.4 及更早的基础 `.app` 仍可用 `h1_mission.app/Contents/MacOS/h1_mission --data-root /path/to/2k-runtime` 导入数据。发布工作流的 `macos_quality` 默认是 `2k`，日常代码 CI 继续使用基础数据以减少下载；两类产物按文件名区分。Android 推荐安装 beta.3 起的内置高清 APK，不再需要手工合并数据。Android 会同时保留安装包与解出的压缩运行数据，所需空间高于 Windows 便携目录；2K 内存占用和设备帧率仍需真机试玩。
 
 ## 验证边界
 

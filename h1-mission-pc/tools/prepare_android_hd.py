@@ -7,9 +7,10 @@ import shutil
 import zipfile
 from verify_runtime_package import verify
 
-def prepare(archive,profile,destination,expected):
+def prepare(archive,profile,destination,expected,platform='android'):
+    if platform not in ('android','macos'):raise ValueError('Unsupported HD platform')
     archive,profile,destination=map(Path,(archive,profile,destination))
-    if destination.exists():raise ValueError('Use a fresh Android HD staging directory')
+    if destination.exists():raise ValueError('Use a fresh HD staging directory')
     with archive.open('rb') as stream:actual=hashlib.file_digest(stream,'sha256').hexdigest()
     if actual!=expected:raise ValueError('Shared HD package SHA256 mismatch')
     result=verify(archive)
@@ -29,11 +30,12 @@ def prepare(archive,profile,destination,expected):
             if member.is_dir():target.mkdir(parents=True,exist_ok=True);continue
             target.parent.mkdir(parents=True,exist_ok=True)
             with source.open(member) as incoming,target.open('wb') as output:shutil.copyfileobj(incoming,output,1048576)
-    proof={'complete':True,'archive_sha256':actual,'profile_sha256':identity['profile_sha256'],'runtime':result}
-    (destination/'android-hd-source.json').write_text(json.dumps(proof,indent=2)+'\n')
+    proof={'complete':True,'platform':platform,'archive_sha256':actual,'profile_sha256':identity['profile_sha256'],'runtime':result}
+    (destination/(platform+'-hd-source.json')).write_text(json.dumps(proof,indent=2)+'\n')
     print(json.dumps(proof))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['archive','profile','out']:p.add_argument('--'+name,type=Path,required=True)
-    p.add_argument('--sha256',required=True);a=p.parse_args();prepare(a.archive,a.profile,a.out,a.sha256)
+    p.add_argument('--sha256',required=True);p.add_argument('--platform',choices=('android','macos'),default='android')
+    a=p.parse_args();prepare(a.archive,a.profile,a.out,a.sha256,a.platform)
