@@ -19,3 +19,5 @@ python h1-mission-pc/tools/restore_hud_lora.py --out build/hud-v17b-new
 ```
 
 验收使用与上轮修复相同的Windows x86_64程序，在独立雪原小镇存档中检查旧男主HUD、新男主HUD和新女主HUD。两张新头像的三个人脸内部采样点与母版RGB误差均为0。两张成品贴图经原生解码检查，RGB和Alpha均无损；玩家存档与配置未改。女主场景仅验证合法性别字段选择HUD，不代表女主剧情全流程验收。详细版本和证据见[验收记录](hud-v17b-verification.json)。
+
+已安装到本地2K版，旧纹理已备份。此提交的[跨平台检查](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/47602233766)已通过Linux x64、macOS x86_64／arm64及Android ARM64模拟器。
