@@ -2,6 +2,7 @@
 #include "platform/runtime.h"
 #include "compat/data_layout.h"
 #include "game/character/actor_record.h"
+#include "game/core/control_bindings.h"
 #include "game/world/movement.h"
 #include "game/world/rendering.h"
 #include "game/world/render_order.h"
@@ -10,6 +11,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
 
 SdlGameRuntime g_sdl_runtime;
 extern const uint8_t game_initial_data[];
@@ -179,6 +182,65 @@ static int check_city_gate(const char *map_path)
     return 0;
 }
 
+/** Consume real SDL keyboard events before querying production held-key movement. */
+static void pump_keyboard(void)
+{
+    H1PcEvent event;
+    for(unsigned cycle=0;cycle<4;++cycle)
+        while(h1_pc_poll_event(g_sdl_runtime.host,&event)) {}
+}
+
+/** Exercise level-one WASD/arrows, diagonal motion, opposites and custom-binding safety. */
+static int check_keyboard_movement(void)
+{
+    SDL_setenv("SDL_VIDEODRIVER","dummy",1);SDL_setenv("SDL_AUDIODRIVER","dummy",1);
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,"0xffff/0xffff");
+    g_sdl_runtime.host=h1_pc_open("WASD movement",1);CHECK(g_sdl_runtime.host);pump_keyboard();
+    uint16_t *bindings=(uint16_t *)&g_core_session_state_saved;
+    const uint16_t legacy[]={21,23,25,30,31,35,36,32,33,44,45,16,17,18,19,20,46};
+    memcpy(bindings,legacy,sizeof(legacy));CHECK(controls_upgrade_defaults(bindings));
+    const struct {SDL_Scancode first,second;int x,y;} cases[]={
+        {SDL_SCANCODE_W,0,0,-1},{SDL_SCANCODE_A,0,-1,0},
+        {SDL_SCANCODE_S,0,0,1},{SDL_SCANCODE_D,0,1,0},
+        {SDL_SCANCODE_UP,0,0,-1},{SDL_SCANCODE_LEFT,0,-1,0},
+        {SDL_SCANCODE_DOWN,0,0,1},{SDL_SCANCODE_RIGHT,0,1,0},
+        {SDL_SCANCODE_W,SDL_SCANCODE_D,1,-1},
+        {SDL_SCANCODE_W,SDL_SCANCODE_UP,0,-1},
+        {SDL_SCANCODE_W,SDL_SCANCODE_S,0,0},
+        {SDL_SCANCODE_A,SDL_SCANCODE_D,0,0}
+    };
+    for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+        CHECK(!reset_player(100));g_actors_level=1;
+        SDL_Event focus;SDL_zero(focus);focus.type=SDL_WINDOWEVENT;focus.window.windowID=h1_pc_window_id(g_sdl_runtime.host);
+        focus.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;CHECK(SDL_PushEvent(&focus)==1);
+        for(unsigned down=1;;--down) {
+            for(unsigned key=0;key<2;++key) {
+                SDL_Scancode code=key?cases[i].second:cases[i].first;if(!code)continue;
+                SDL_Event event;SDL_zero(event);event.type=down?SDL_KEYDOWN:SDL_KEYUP;
+                event.key.windowID=h1_pc_window_id(g_sdl_runtime.host);event.key.keysym.scancode=code;
+                CHECK(SDL_PushEvent(&event)==1);
+            }
+            pump_keyboard();
+            if(!down)break;
+            for(unsigned tick=0;tick<TICKS;++tick)player_update_movement();
+        }
+        int dx=(int16_t)g_actors_world_x-4096,dy=(int16_t)g_actors_world_y-2048;
+        CHECK((dx>0)-(dx<0)==cases[i].x && (dy>0)-(dy<0)==cases[i].y);
+        CHECK(g_actors_level==1 && !g_actors_record_field_82 && !g_actors_selected_skill);
+    }
+    /* A customized legacy layout must not also move when an action key is held. */
+    memcpy(bindings,legacy,sizeof(legacy));bindings[0]=50;CHECK(!controls_upgrade_defaults(bindings));
+    CHECK(!reset_player(100));SDL_Event event;SDL_zero(event);event.type=SDL_KEYDOWN;
+    event.key.windowID=h1_pc_window_id(g_sdl_runtime.host);event.key.keysym.scancode=SDL_SCANCODE_D;
+    CHECK(SDL_PushEvent(&event)==1);pump_keyboard();
+    for(unsigned tick=0;tick<TICKS;++tick)player_update_movement();
+    CHECK(g_actors_world_x==4096 && g_actors_world_y==2048);
+    event.type=SDL_KEYUP;CHECK(SDL_PushEvent(&event)==1);pump_keyboard();
+    h1_pc_close(g_sdl_runtime.host);g_sdl_runtime.host=NULL;
+    puts("PASS actual level-one WASD/arrows, diagonals, shared direction, opposite cancellation, custom shortcut safety");
+    return 0;
+}
+
 /** Map the same data ABI as the Windows game and call its linked movement implementation. */
 int main(int argc, char **argv)
 {
@@ -191,6 +253,7 @@ int main(int argc, char **argv)
     CHECK(!check_speed(measure_only));
     if (!measure_only) { CHECK(!check_waypoints()); CHECK(!check_turns_and_route()); CHECK(!check_blocked()); }
     if (!measure_only && argc == 2) CHECK(!check_city_gate(argv[1]));
+    if (!measure_only) CHECK(!check_keyboard_movement());
     render_order_shutdown(); VirtualFree(region, 0, MEM_RELEASE);
     puts(measure_only ? "Baseline movement measured" : "PASS movement: 8 headings, 3 agility rates, exact/reverse waypoints, turns, multi-corner route, sealed walls, actual city-gate round trip");
     return 0;

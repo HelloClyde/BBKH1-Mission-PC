@@ -37,7 +37,7 @@ int h1_pc_queue_touch(uint32_t mask)
 {
     Uint32 window=(Uint32)SDL_AtomicGet(&active_window);
     if(!window)return 0;
-    SDL_Event event={0};event.type=(Uint32)SDL_AtomicGet(&active_event);
+    SDL_Event event;SDL_zero(event);event.type=(Uint32)SDL_AtomicGet(&active_event);
     event.user.windowID=window;event.user.code=(Sint32)(mask&H1_TOUCH_ALL);
     return SDL_PushEvent(&event)==1;
 }
@@ -59,8 +59,11 @@ void h1_touch_event(H1Pc *pc,const SDL_Event *event)
 /** Merge virtual keys with the other sources before emitting normal H1 events. */
 void h1_touch_merge(H1Pc *pc)
 {
-    for(unsigned bit=0;bit<sizeof(touch_keys)/sizeof(touch_keys[0]);++bit)
-        pc->keys[touch_keys[bit]]|=(pc->touch_mask&(1u<<bit))!=0;
+    for(unsigned bit=0;bit<sizeof(touch_keys)/sizeof(touch_keys[0]);++bit) {
+        H1PcKey key = bit == 4 ? h1_action_key(pc, 0) :
+                      bit == 5 ? h1_action_key(pc, 1) : touch_keys[bit];
+        pc->keys[key]|=(pc->touch_mask&(1u<<bit))!=0;
+    }
 }
 
 #ifdef __ANDROID__

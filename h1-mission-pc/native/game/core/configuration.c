@@ -2,6 +2,7 @@
  * core/configuration：按职责组织的原生 C 实现。
  */
 #include "game/core/configuration.h"
+#include "game/core/control_bindings.h"
 #include "compat/data_layout.h"
 #include "game/audio/playback.h"
 
@@ -109,5 +110,6 @@ static uint32_t settings_read_controls(uint32_t file_handle)
 {
     (*h1_gui->file_seek)(file_handle, 0xb, 0);
     (*h1_gui->file_read)(0x83cc1030, 2, 0x11, file_handle);
+    controls_upgrade_defaults((uint16_t *)&g_core_session_state_saved);
     return 1;
 }

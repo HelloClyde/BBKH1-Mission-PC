@@ -53,6 +53,7 @@ typedef struct SdlGameRuntime {
     const uint32_t *service_arguments;
     jmp_buf exit_point;
     unsigned input_script_paced, input_script_lag_ms;
+    unsigned controls_loaded;
 } SdlGameRuntime;
 extern SdlGameRuntime g_sdl_runtime;
 

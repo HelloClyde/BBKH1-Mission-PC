@@ -103,6 +103,8 @@ bool h1_pc_handle_event(H1Pc *pc, const union SDL_Event *input, H1PcEvent *event
 bool h1_pc_key_down(const H1Pc *pc, H1PcKey key);
 /* 按 H1 V1.41 GUI+0x9D8 使用的原生键码查询，合并共享键码。 */
 bool h1_pc_native_key_down(const H1Pc *pc, unsigned code);
+/* Follow the game's current attack/skill/potion bindings on controllers and touch. */
+void h1_pc_set_action_keys(H1Pc *pc, const unsigned native_codes[4]);
 
 /* Android virtual controls have their own input source, separate from physical devices. */
 enum {

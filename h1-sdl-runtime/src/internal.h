@@ -32,6 +32,7 @@ struct H1Pc {
     uint32_t touch_event_type, touch_mask;
     bool controllers_initialized;
     H1Controller controllers[H1_PC_CONTROLLERS];
+    H1PcKey action_keys[4];
     uint16_t pixels[H1_PC_HEIGHT * H1_PC_WIDTH];
 };
 
@@ -40,6 +41,14 @@ void h1_controllers_open(H1Pc *pc);
 void h1_controllers_close(H1Pc *pc);
 void h1_controllers_event(H1Pc *pc, const SDL_Event *event);
 void h1_controllers_clear(H1Pc *pc);
+H1PcKey h1_key_for_native_code(unsigned code);
+void h1_input_merge_keys(H1Pc *pc);
+/* Hosts that do not opt in retain the original A/S/D/F action layout. */
+static inline H1PcKey h1_action_key(const H1Pc *pc, unsigned action)
+{
+    static const H1PcKey original[] = {H1_PC_KEY_A, H1_PC_KEY_S, H1_PC_KEY_D, H1_PC_KEY_F};
+    return pc->action_keys[action] ? pc->action_keys[action] : original[action];
+}
 int h1_touch_bind(H1Pc *pc);
 void h1_touch_unbind(H1Pc *pc);
 void h1_touch_clear(H1Pc *pc);

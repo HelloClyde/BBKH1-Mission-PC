@@ -5,6 +5,7 @@
 #include "compat/data_layout.h"
 #include "game/character/actor_record.h"
 #include "game/combat/player.h"
+#include "game/core/control_bindings.h"
 #include "game/script/execution.h"
 #include "game/world/geometry.h"
 #include "game/world/map_loading.h"
@@ -323,18 +324,23 @@ static uint32_t player_read_movement_keys(void)
     uint32_t movement_term;
     uint32_t movement_term_next;
     uint8_t movement_flag;
+    int wasd = controls_wasd_available((const uint16_t *)&g_core_session_state_saved);
 
     movement_term = (*h1_gui->key_is_down)(0x67);
+    if (wasd) movement_term |= (*h1_gui->key_is_down)(17); /* W: up */
     movement_term_next = (*h1_gui->key_is_down)(0x69);
+    if (wasd) movement_term_next |= (*h1_gui->key_is_down)(30); /* A: left */
     movement_flag = movement_term != 0;
     if (movement_term_next != 0) {
         movement_flag = movement_term != 0 | 2;
     }
     movement_term = (*h1_gui->key_is_down)(0x6c);
+    if (wasd) movement_term |= (*h1_gui->key_is_down)(31); /* S: down */
     if (movement_term != 0) {
         movement_flag = movement_flag | 4;
     }
     movement_term = (*h1_gui->key_is_down)(0x6a);
+    if (wasd) movement_term |= (*h1_gui->key_is_down)(32); /* D: right */
     if (movement_term != 0) {
         movement_flag = movement_flag | 8;
     }

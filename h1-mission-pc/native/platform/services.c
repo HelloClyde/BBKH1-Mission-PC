@@ -318,6 +318,9 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
             return_value = (uint32_t)game_file_read(
                 native_pointer(runtime, first_argument, second_argument * third_argument),
                 second_argument, third_argument, runtime->open_files[fourth_argument]);
+        if (first_argument == 0x83cc1030u && second_argument == 2 &&
+            third_argument == 17 && return_value == 17)
+            runtime->controls_loaded = 1;
     } else if (table == 0 && offset == 0x944) {
         if (first_argument < 64 && runtime->open_files[first_argument]) {
             int seek_result = game_file_seek(runtime->open_files[first_argument], (int32_t)second_argument,
@@ -346,6 +349,13 @@ uint32_t sdl_api_dispatch(SdlGameRuntime *runtime, unsigned table, unsigned offs
                 native_pointer(runtime, first_argument, second_argument * third_argument),
                 second_argument, third_argument, runtime->open_files[fourth_argument]);
     } else if (table == 0 && offset == 0x854) {
+        if (runtime->controls_loaded) {
+            const unsigned actions[] = {
+                native_read_u16(runtime, 0x83cc1036u), native_read_u16(runtime, 0x83cc1038u),
+                native_read_u16(runtime, 0x83cc103eu), native_read_u16(runtime, 0x83cc1040u)
+            };
+            h1_pc_set_action_keys(runtime->host, actions);
+        }
         sdl_pump_events(runtime);
         native_write_u32(runtime, first_argument, 0);
         native_write_u32(runtime, first_argument + 4, 0);

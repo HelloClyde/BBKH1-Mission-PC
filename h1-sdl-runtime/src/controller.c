@@ -35,11 +35,13 @@ static int stick_direction(int previous, int value)
 }
 
 /* 将同一手柄的十字键、摇杆和按钮合并，释放其中一种来源不影响另一种。 */
-static void update_controller_keys(H1Controller *controller)
+static void update_controller_keys(H1Pc *pc, H1Controller *controller)
 {
     memset(controller->keys, 0, sizeof(controller->keys));
     for (int button = 0; button < SDL_CONTROLLER_BUTTON_MAX; ++button) {
         H1PcKey key = button_keys[button];
+        if (button == SDL_CONTROLLER_BUTTON_X) key = h1_action_key(pc, 0);
+        if (button == SDL_CONTROLLER_BUTTON_Y) key = h1_action_key(pc, 1);
         if (key != H1_PC_KEY_NONE && controller->buttons[button])
             controller->keys[key] = true;
     }
@@ -51,12 +53,28 @@ static void update_controller_keys(H1Controller *controller)
         controller->keys[H1_PC_KEY_UP] = true;
     if (controller->stick_y > 0)
         controller->keys[H1_PC_KEY_DOWN] = true;
-    controller->keys[H1_PC_KEY_D] = controller->trigger_left;
-    controller->keys[H1_PC_KEY_F] = controller->trigger_right;
+    controller->keys[h1_action_key(pc, 2)] |= controller->trigger_left;
+    controller->keys[h1_action_key(pc, 3)] |= controller->trigger_right;
     /* 右摇杆上推折叠小地图；右摇杆按下仍保留原来的技能快捷键。 */
     controller->keys[H1_PC_KEY_TAB] = controller->right_stick_y < 0;
     /* 右摇杆下推对应原版 Z：打开物品整理，回中后可再次按入关闭。 */
     controller->keys[H1_PC_KEY_Z] = controller->right_stick_y > 0;
+}
+
+/* Rebuild held sources too, so changing a binding cannot leave its old key stuck. */
+void h1_pc_set_action_keys(H1Pc *pc, const unsigned native_codes[4])
+{
+    int changed = 0;
+    for (unsigned action = 0; action < 4; ++action) {
+        H1PcKey key = h1_key_for_native_code(native_codes[action]);
+        changed |= pc->action_keys[action] != key;
+        pc->action_keys[action] = key;
+    }
+    if (changed) {
+        for (unsigned slot = 0; slot < H1_PC_CONTROLLERS; ++slot)
+            update_controller_keys(pc, &pc->controllers[slot]);
+        h1_input_merge_keys(pc);
+    }
 }
 
 /* SDL 添加事件携带设备下标，后续输入与拔出事件使用稳定的 instance ID。 */
@@ -169,7 +187,7 @@ void h1_controllers_event(H1Pc *pc, const SDL_Event *event)
         } else if (event->cbutton.button < SDL_CONTROLLER_BUTTON_MAX) {
             controller->buttons[event->cbutton.button] = event->type == SDL_CONTROLLERBUTTONDOWN;
         }
-        update_controller_keys(controller);
+        update_controller_keys(pc, controller);
         return;
     }
 }

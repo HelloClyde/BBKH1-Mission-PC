@@ -55,6 +55,14 @@ static const uint8_t native_code[H1_PC_KEY_COUNT] = {
     109, 57, 1,  28, 105, 108, 106, 23, 24, 25, 37, 38, 86, 106, 50, 103, 111, 28, 105, 1,  42,
     [H1_PC_KEY_TAB] = 240};
 
+/* Convert configurable game shortcuts without depending on SDL physical scancodes. */
+H1PcKey h1_key_for_native_code(unsigned code)
+{
+    for (unsigned key = 1; key < H1_PC_KEY_COUNT; ++key)
+        if (native_code[key] == code) return (H1PcKey)key;
+    return H1_PC_KEY_NONE;
+}
+
 /* 从 SDL 的物理键位查到 H1 事件矩阵编号。 */
 static H1PcKey map_scancode(SDL_Scancode scancode)
 {
@@ -67,7 +75,7 @@ static H1PcKey map_scancode(SDL_Scancode scancode)
 }
 
 /* 按来源合并按住状态；手柄松开时不覆盖键盘，同一设备的别名也保持独立。 */
-static void merge_keys(H1Pc *pc)
+void h1_input_merge_keys(H1Pc *pc)
 {
     memcpy(pc->keys, pc->keyboard_keys, sizeof(pc->keys));
     h1_touch_merge(pc);
@@ -119,7 +127,7 @@ bool h1_pc_handle_event(H1Pc *pc, const SDL_Event *input, H1PcEvent *event)
         if (key != H1_PC_KEY_NONE && (pc->input_focused || input->type == SDL_KEYUP))
             pc->keyboard_keys[key] = input->type == SDL_KEYDOWN;
     }
-    merge_keys(pc);
+    h1_input_merge_keys(pc);
     return next_key_event(pc, event);
 }
 

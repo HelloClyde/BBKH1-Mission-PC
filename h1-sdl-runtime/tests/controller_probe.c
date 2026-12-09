@@ -56,7 +56,7 @@ static int drain_events(H1Pc *pc, H1PcEvent *events)
 /* 使用本窗口的键盘事件验证键盘与手柄对同一游戏键的独立持有。 */
 static bool keyboard(H1Pc *pc, bool down, SDL_Scancode scancode)
 {
-    SDL_Event event = {0};
+    SDL_Event event; SDL_zero(event);
     event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
     event.key.windowID = SDL_GetWindowID(pc->window);
     event.key.keysym.scancode = scancode;
@@ -199,7 +199,7 @@ static bool verify_focus_and_modal(H1Pc *pc, SDL_Joystick *joystick)
 {
     CHECK(SDL_JoystickSetVirtualButton(joystick, 0, 1) == 0);
     CHECK(drain_events(pc, NULL) == 1);
-    SDL_Event focus = {0};
+    SDL_Event focus; SDL_zero(focus);
     focus.type = SDL_WINDOWEVENT;
     focus.window.windowID = SDL_GetWindowID(pc->window);
     focus.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
@@ -230,10 +230,36 @@ static bool verify_focus_and_modal(H1Pc *pc, SDL_Joystick *joystick)
     return true;
 }
 
+/* Gameplay rebinding follows held sources, without moving via old A/S/D/F keys. */
+static bool verify_action_bindings(H1Pc *pc, SDL_Joystick *joystick)
+{
+    const unsigned modern[]={36,37,16,18}, custom[]={34,35,46,47}, legacy[]={30,31,32,33};
+    h1_pc_set_action_keys(pc,modern);
+    CHECK(!SDL_JoystickSetVirtualButton(joystick,2,1));drain_events(pc,NULL);
+    CHECK(h1_pc_key_down(pc,H1_PC_KEY_J) && !h1_pc_key_down(pc,H1_PC_KEY_A));
+    h1_pc_set_action_keys(pc,custom);drain_events(pc,NULL);
+    CHECK(!h1_pc_key_down(pc,H1_PC_KEY_J) && h1_pc_key_down(pc,H1_PC_KEY_G));
+    CHECK(!SDL_JoystickSetVirtualButton(joystick,2,0));drain_events(pc,NULL);
+    CHECK(!h1_pc_key_down(pc,H1_PC_KEY_G));h1_pc_set_action_keys(pc,modern);
+    CHECK(!SDL_JoystickSetVirtualButton(joystick,3,1));
+    CHECK(!SDL_JoystickSetVirtualAxis(joystick,4,32767));
+    CHECK(!SDL_JoystickSetVirtualAxis(joystick,5,32767));drain_events(pc,NULL);
+    CHECK(h1_pc_key_down(pc,H1_PC_KEY_K) && h1_pc_key_down(pc,H1_PC_KEY_Q) && h1_pc_key_down(pc,H1_PC_KEY_E));
+    CHECK(!h1_pc_key_down(pc,H1_PC_KEY_S) && !h1_pc_key_down(pc,H1_PC_KEY_D) && !h1_pc_key_down(pc,H1_PC_KEY_F));
+    CHECK(!SDL_JoystickSetVirtualButton(joystick,3,0));
+    CHECK(!SDL_JoystickSetVirtualAxis(joystick,4,-32768));
+    CHECK(!SDL_JoystickSetVirtualAxis(joystick,5,-32768));drain_events(pc,NULL);
+    CHECK(!h1_pc_key_down(pc,H1_PC_KEY_K) && !h1_pc_key_down(pc,H1_PC_KEY_Q) && !h1_pc_key_down(pc,H1_PC_KEY_E));
+    h1_pc_set_action_keys(pc,legacy);drain_events(pc,NULL);
+    puts("PASS controller modern/custom action bindings, held rebinding and trigger releases");return true;
+}
+
 /* 分别验证启动前已插入和运行后热插入的 SDL 标准手柄。 */
 int main(void)
 {
     SDL_SetMainReady();
+    /* Only the zero-vendor/product virtual devices belong to this test. */
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,"0x0000/0x0000");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (SDL_Init(SDL_INIT_GAMECONTROLLER) < 0)
         return 1;
@@ -247,7 +273,7 @@ int main(void)
     }
     bool result = pc->controllers[0].handle && drain_events(pc, NULL) == 0 &&
                   verify_buttons(pc, joystick) && verify_axes(pc, joystick) && verify_minimap_stick(pc,joystick) &&
-                  verify_hotplug(pc, joystick) && verify_focus_and_modal(pc, joystick);
+                  verify_action_bindings(pc, joystick) && verify_hotplug(pc, joystick) && verify_focus_and_modal(pc, joystick);
     h1_pc_close(pc);
     SDL_JoystickClose(joystick);
     SDL_Quit();
