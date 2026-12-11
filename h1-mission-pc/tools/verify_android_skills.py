@@ -111,8 +111,10 @@ def exercise(output, mode, fixture):
     adb('shell', 'am', 'force-stop', PACKAGE)
     save_path = root + '/data/lyxz1.lysav'
     # -T prevents terminal byte conversion. tee returns the exact written bytes as a transport check.
-    written = subprocess.run(['adb', 'shell', '-T', 'run-as', PACKAGE, 'tee', save_path],
-                             input=fixture, capture_output=True, check=True, timeout=30)
+    access = ['run-as', PACKAGE] if as_app else []
+    written = subprocess.run(['adb', 'shell', '-T', *access, 'tee', save_path],
+                             input=fixture, capture_output=True, timeout=30)
+    assert written.returncode == 0, written.stderr.decode('utf-8', errors='replace')
     assert written.stdout == fixture, 'Save fixture transport changed bytes'
     clear_old_trace_logs()
     adb('shell', 'am', 'start', '-W', '-n', PACKAGE + '/.BootstrapActivity')
@@ -136,7 +138,7 @@ def exercise(output, mode, fixture):
     tap_game(viewport, 340, 65)
     capture(output, 'learn-confirmation')
     tap_game(viewport, 286, 152)
-    time.sleep(4)
+    time.sleep(8)
     capture(output, 'learned')
     tap_game(viewport, 377, 27)
     adb('shell', 'input', 'keyevent', '111')
@@ -182,5 +184,6 @@ if __name__ == '__main__':
         verify(arguments.out)
     except BaseException:
         arguments.out.mkdir(parents=True, exist_ok=True)
+        capture(arguments.out, 'failure')
         (arguments.out/'failure-logcat.txt').write_text(adb('logcat', '-d'), encoding='utf-8')
         raise
