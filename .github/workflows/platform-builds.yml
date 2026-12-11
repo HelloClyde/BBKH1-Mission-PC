@@ -7,6 +7,16 @@ on:
     paths: ['h1-mission-pc/**', 'h1-sdl-runtime/**', 'platforms/**', 'assets/**', 'third_party/**', '.github/workflows/platform-builds.yml', '.github/workflows/platform-common.yml']
   workflow_dispatch:
     inputs:
+      platforms:
+        description: 'Select affected native platforms'
+        type: choice
+        options: [all, android, macos, macos-arm64]
+        default: all
+      android_quality:
+        description: 'Android emulator data quality'
+        type: choice
+        options: [original, 2k]
+        default: original
       quality:
         description: 'Optional draft Release data: 2k is lossless; 2k-compact keeps 2K/frames with lossy RGB and exact UI/alpha'
         type: choice
@@ -28,6 +38,8 @@ jobs:
     uses: ./.github/workflows/platform-common.yml
     with:
       upload_installers: ${{ inputs.upload_installers || false }}
+      platforms: ${{ inputs.platforms || 'all' }}
+      android_quality: ${{ inputs.android_quality || 'original' }}
   full-2k-data:
     name: Portable full 2K runtime data
     if: github.event_name == 'workflow_dispatch' && (inputs.quality == '2k' || inputs.quality == '2k-compact')

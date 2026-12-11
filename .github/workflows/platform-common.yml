@@ -307,6 +307,15 @@ jobs:
             python h1-mission-pc/tools/verify_android_emulator.py platforms/android/app/build/outputs/apk/debug/app-debug.apk --out build/android-acceptance
             python h1-mission-pc/tools/verify_android_touch.py platforms/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --out build/android-acceptance/touch
             if [ '${{ inputs.android_quality }}' = '2k' ]; then python h1-mission-pc/tools/verify_android_hd.py --out build/android-acceptance/hd; fi
+            python h1-mission-pc/tools/verify_android_skills.py --out build/android-acceptance/skills
+      - name: Save Android skill-learning evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-skill-learning-evidence
+          path: build/android-acceptance/skills/
+          retention-days: 1
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' && inputs.upload_installers && inputs.release_tag == ''
         with:
