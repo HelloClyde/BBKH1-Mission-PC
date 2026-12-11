@@ -104,6 +104,30 @@ def tap_game(viewport, x, y):
     time.sleep(1)
 
 
+def skill_button_visible(frame, viewport):
+    """Observe the learn-button gold text/frame and the skill-window border on device pixels."""
+    left, top, width, height = viewport
+    def fraction(rectangle):
+        x1, y1, x2, y2 = rectangle
+        crop = frame.convert('RGB').crop((round(left+x1*width/480), round(top+y1*height/272),
+                                          round(left+x2*width/480), round(top+y2*height/272)))
+        gold = sum(r > 120 and g > 80 and r > g*1.05 and b < g*.7 for r, g, b in crop.getdata())
+        return gold / (crop.width * crop.height)
+    return fraction((304,55,384,80)) > .05 and fraction((58,25,62,230)) > .08
+
+
+def wait_skill_button(output, viewport):
+    """Non-image skill definitions need not appear in image-resource logs; inspect the real UI."""
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        capture(output, 'skill-list')
+        with Image.open(output/'skill-list.png') as frame:
+            if skill_button_visible(frame, viewport):
+                return
+        time.sleep(.5)
+    raise AssertionError('The actual skill window/learn button is not visible')
+
+
 def exercise(output, mode, fixture):
     """Choose the dart, activate its visible learn button, confirm, and verify the saved skill."""
     output.mkdir(parents=True, exist_ok=True)
@@ -131,8 +155,7 @@ def exercise(output, mode, fixture):
     time.sleep(1)
     # The bottom HUD skill icon is how a phone player opens the skill list.
     tap_game(viewport, 71, 263)
-    wait_trace(output, 'IMAGE_RESOURCE 5701\n')
-    capture(output, 'skill-list')
+    wait_skill_button(output, viewport)
     tap_game(viewport, 90, 77)
     capture(output, 'dart-selected')
     tap_game(viewport, 340, 65)
@@ -161,7 +184,7 @@ def exercise(output, mode, fixture):
     (output / 'learned.lysav').write_bytes(raw)
     _, trace, _ = read_trace()
     (output / 'native.trace').write_text(trace, encoding='utf-8')
-    return dict(mode=mode, viewport=viewport, skill=5701, points_before=5, points_after=4,
+    return dict(mode=mode, viewport=viewport, learn_button_visible=True, skill=5701, points_before=5, points_after=4,
                 learned_count=saved.actors[0x82], saved=True)
 
 
