@@ -130,7 +130,7 @@ def exercise(output, mode, fixture):
     wait_trace(output, 'IMAGE_RESOURCE 6\n')
     time.sleep(1)
     # The bottom HUD skill icon is how a phone player opens the skill list.
-    tap_game(viewport, 103, 261)
+    tap_game(viewport, 71, 263)
     wait_trace(output, 'IMAGE_RESOURCE 5701\n')
     capture(output, 'skill-list')
     tap_game(viewport, 90, 77)
