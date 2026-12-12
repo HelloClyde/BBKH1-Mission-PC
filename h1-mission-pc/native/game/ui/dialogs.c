@@ -752,62 +752,31 @@ uint32_t dialog_text_panel_run(uint32_t text)
     return dialog_index;
 }
 
-/**
- * 替换脚本或对话文本中的格式占位内容。
- */
+/** 解析脚本的数值列表。每个字段单独终止，首项也不能读到上次调用残留的数字。 */
 uint32_t text_replace_tokens(char *text, int substitutions)
 {
-    /* 共用存储保持原输出记录的重叠字段与字节偏移。 */
-    union {
-        _Alignas(16) uint8_t storage[64];
-        struct __attribute__((packed)) {
-            uint8_t record_buffer[16];
-        };
-    } locals;
-    _Static_assert(offsetof(__typeof__(locals), record_buffer) == 0, "local record offset");
-    uint8_t dialog_term;
-    bool condition_met;
-    int dialog_term_next;
-    uint8_t *dialog_term_previous;
-    uint32_t dialog_term_candidate;
-    uint32_t dialog_index;
-    uint32_t masked_value;
-    uint32_t dialog_index_next;
-
-    dialog_index = 0;
-    dialog_index_next = 0;
-    condition_met = false;
-    dialog_term = *text;
-    dialog_term_candidate = 0;
-    dialog_term_previous = (uint8_t *)text;
-    while (dialog_term != '\0') {
-        dialog_term = *dialog_term_previous;
-        dialog_term_next = dialog_index_next * 4;
-        if ((((dialog_term == ' ') || (dialog_term == '\t')) || (dialog_term == ',')) ||
-            (masked_value = dialog_term_candidate + 1 & 0xffff, dialog_term == ';')) {
-            masked_value = 0;
-            if (condition_met) {
-                dialog_term_candidate = string_to_decimal((uint32_t)locals.record_buffer);
-                dialog_index_next = dialog_index_next + 1 & 0xff;
-                *(uint32_t *)(dialog_term_next + substitutions) = dialog_term_candidate;
-            }
-            condition_met = false;
-            bytes_fill(locals.record_buffer, '\0', 10);
-        } else {
-            condition_met = true;
-            locals.record_buffer[dialog_term_candidate] = dialog_term;
+    char token[16];
+    size_t length = 0;
+    uint32_t *output = (uint32_t *)substitutions;
+    for (;; ++text) {
+        char ch = *text;
+        if (ch && ch != ' ' && ch != '\t' && ch != ',' && ch != ';') {
+            if (length < sizeof(token) - 1)
+                token[length++] = ch;
+            continue;
         }
-        dialog_index = dialog_index + 1 & 0xffff;
-        dialog_term_previous = (uint8_t *)(text + dialog_index);
-        dialog_term_candidate = masked_value;
-        dialog_term = *dialog_term_previous;
+
+        uint32_t value = 1;
+        if (length) {
+            token[length] = '\0';
+            value = string_to_decimal((uint32_t)token);
+            *output++ = value;
+            length = 0;
+        }
+        /* 保留原脚本约定，空串或末尾为分隔符时返回 1。 */
+        if (!ch)
+            return value;
     }
-    dialog_index = 1;
-    if (condition_met) {
-        dialog_index = string_to_decimal((uint32_t)locals.record_buffer);
-        *(uint32_t *)(dialog_index_next * 4 + substitutions) = dialog_index;
-    }
-    return dialog_index;
 }
 
 /**

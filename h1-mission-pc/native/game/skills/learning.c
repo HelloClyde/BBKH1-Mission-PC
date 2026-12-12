@@ -16,6 +16,14 @@
 static int skill_learn_from_selection(int actor_address, short previous_skill_id,
                                       short new_skill_id, char show_message);
 
+/** 旧版脚本解析可能丢失首项。只认原版飞镖的后三级和未学习状态，不重建整张技能表。 */
+void skills_restore_missing_dart(void)
+{
+    uint16_t *dart = &g_skills_learning_state;
+    if (dart[0] == 0 && dart[1] == 5702 && dart[2] == 5703 && dart[3] == 5704 && dart[4] == 0)
+        dart[0] = 5701;
+}
+
 /**
  * 显示技能列表、学习条件及当前等级，处理学习与选择。
  * @param actor_address 角色记录的 32 位原生地址。

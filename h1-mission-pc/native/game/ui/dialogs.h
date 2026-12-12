@@ -32,7 +32,7 @@ uint32_t text_draw_wrapped(short left, short top, short right, short bottom, int
 uint32_t dialog_text_panel_run(uint32_t text);
 
 /**
- * 替换脚本或对话文本中的格式占位内容。
+ * 把空格、制表符、逗号或分号分隔的脚本数字依次写入 32 位字段。
  */
 uint32_t text_replace_tokens(char *text, int substitutions);
 

@@ -10,6 +10,7 @@
 #include "game/resources/records.h"
 #include "runtime/strings.h"
 #include "game/script/execution.h"
+#include "game/skills/learning.h"
 #include "game/ui/dialogs.h"
 #include "game/world/map_loading.h"
 #include "game/world/movement.h"
@@ -503,8 +504,10 @@ static uint32_t savegame_read_sections(uint32_t file_handle, uint32_t load_flags
         savegame_decode_bytes(-0x7c3864e0, 0x4b0);
         (*h1_gui->file_read)(0x83cdc5f0, 0x14, 0x28, file_handle);
         savegame_decode_bytes(-0x7c323a10, 800);
-        (*h1_gui->file_read)(0x83caa7f0, 2, 0x3c, file_handle);
+        uint32_t skill_fields = (*h1_gui->file_read)(0x83caa7f0, 2, 0x3c, file_handle);
         savegame_decode_bytes(-0x7c355810, 0x78);
+        if (skill_fields == 0x3c)
+            skills_restore_missing_dart();
         (*h1_gui->file_read)(g_story_flag_bits, 400, 1, file_handle);
         savegame_decode_bytes(g_story_flag_bits, 400);
         (*h1_gui->file_read)(0x83c795a0, 4, 0x32, file_handle);

@@ -1,7 +1,10 @@
-/** 空脚本入口不能重跑地图；传送热区只向覆盖它的有效传送 NPC 回退。 */
+/** 覆盖剧情入口、传送热区、技能表初始化和旧档兼容。 */
 #include "platform/runtime.h"
 #include "compat/data_layout.h"
 #include "game/script/execution.h"
+#include "game/script/opcodes_world.h"
+#include "game/skills/learning.h"
+#include "game/ui/dialogs.h"
 #include "game/world/movement.h"
 #include "game/world/rendering.h"
 #include <windows.h>
@@ -88,6 +91,49 @@ static int check_portal_fallback(void)
     return 0;
 }
 
+/** 同一层先解析五位数，再读取实际技能指令的开头，不能把 5701 当作 57015。 */
+static int check_skill_script(void)
+{
+    char previous[] = "=12345";
+    char script[] = "=5701 5702 5703 5704,\t5705 5706 5707 5708";
+    int cursor = 0;
+    script_op_format_text_state((int)(uintptr_t)previous, &cursor);
+    cursor = 0;
+    script_op_format_text_state((int)(uintptr_t)script, &cursor);
+    CHECK(cursor == sizeof(script));
+    uint16_t expected[60] = {5701, 5702, 5703, 5704, 0, 5705, 5706, 5707, 5708, 0};
+    CHECK(!memcmp(&g_skills_learning_state, expected, sizeof(expected)));
+
+    uint32_t values[4] = {0};
+    CHECK(text_replace_tokens(" ;\t-12,  0x10;7", (int)(uintptr_t)values) == 7);
+    CHECK((int32_t)values[0] == -12 && values[1] == 16 && values[2] == 7 && !values[3]);
+    CHECK(text_replace_tokens("5, ", (int)(uintptr_t)values) == 1 && values[0] == 5);
+    return 0;
+}
+
+/** 只修补未学习、后三级完整的空首项，保留其他技能的进度及自定义条目。 */
+static int check_dart_recovery(void)
+{
+    uint16_t *skills = &g_skills_learning_state;
+    uint16_t expected[60] = {5701, 5702, 5703, 5704, 0, 5705, 5706, 5707, 5708, 3};
+    memcpy(skills, expected, sizeof(expected));
+    skills[0] = 0;
+    skills_restore_missing_dart();
+    CHECK(!memcmp(skills, expected, sizeof(expected)));
+    skills_restore_missing_dart();
+    CHECK(!memcmp(skills, expected, sizeof(expected)));
+    for (unsigned i = 0; i < 5; ++i) {
+        uint16_t custom[60];
+        memcpy(custom, expected, sizeof(custom));
+        custom[0] = 0;
+        custom[i] = i == 4 ? 1 : 5801;
+        memcpy(skills, custom, sizeof(custom));
+        skills_restore_missing_dart();
+        CHECK(!memcmp(skills, custom, sizeof(custom)));
+    }
+    return 0;
+}
+
 int main(void)
 {
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
@@ -95,7 +141,8 @@ int main(void)
     CHECK(region==(void *)0x83c00000u);
     memcpy((void *)0x83c6a2d0u,game_initial_data,game_initial_data_size);h1_gui=&native_gui;
     CHECK(!check_script_entries());CHECK(!check_portal_fallback());
+    CHECK(!check_skill_script());CHECK(!check_dart_recovery());
     VirtualFree(region,0,MEM_RELEASE);
-    puts("PASS scenario entries: empty/valid/invalid/null tables; both portals; existing events, ordinary NPCs, absent scripts and distant portals preserved");
+    puts("PASS scenario entries, portal fallback, script numbers and scoped dart recovery");
     return 0;
 }

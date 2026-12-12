@@ -307,6 +307,7 @@ jobs:
             python h1-mission-pc/tools/verify_android_emulator.py platforms/android/app/build/outputs/apk/debug/app-debug.apk --out build/android-acceptance
             python h1-mission-pc/tools/verify_android_touch.py platforms/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --out build/android-acceptance/touch
             if [ '${{ inputs.android_quality }}' = '2k' ]; then python h1-mission-pc/tools/verify_android_hd.py --out build/android-acceptance/hd; fi
+            python h1-mission-pc/tools/verify_android_skills.py --out build/android-acceptance/skills
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' && inputs.upload_installers && inputs.release_tag == ''
         with:
@@ -324,7 +325,12 @@ jobs:
         run: |
           if [ '${{ inputs.android_quality }}' = '2k' ]; then apk=build/H1-Mission-HD-Android-ARM64-debug.apk; else apk=build/H1-Mission-Android-Original-ARM64-debug.apk; fi
           cp platforms/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
-          evidence=(build/android-acceptance/touch)
+          mkdir -p build/skills/{click,virtual}
+          cp build/android-acceptance/skills/acceptance.json build/skills/
+          for mode in click virtual; do
+            cp build/android-acceptance/skills/"$mode"/{skill-list,dart-selected,learned}.png build/skills/"$mode"/
+          done
+          evidence=(build/android-acceptance/touch build/skills)
           if [ -d build/android-acceptance/hd ]; then evidence+=(build/android-acceptance/hd); fi
           python -m zipfile -c build/Android-touch-evidence.zip "${evidence[@]}"
           python h1-mission-pc/tools/upload_draft_assets.py --repo "$GH_REPO" \
