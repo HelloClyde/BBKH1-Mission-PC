@@ -1,5 +1,7 @@
 # 使命 HD v0.1.0-beta.6
 
+> **Android 从 beta.4 升级，请先备份存档。** 两版 APK 的签名证书不同，无法直接覆盖安装。请先在游戏里保存退出，把 `lyxz*.lysav` 复制到游戏目录以外并确认备份可用。常用目录为 `/sdcard/Android/data/org.bbkh1.mission/files/game/data/`。如果找不到存档或无法访问，请先保留旧版，卸载会清除应用数据。
+
 本版修复飞镖技能第一格变黑、无法选中的一条已复现路径，并更新默认键位。Windows、macOS 和 Android 均内置完整 2K 素材和 105 套插帧动画。
 
 ## 飞镖与旧存档
@@ -16,6 +18,12 @@
 
 - Windows 64 位下载 Windows 2K ZIP，完整解压到可写目录后运行「启动使命.cmd」。升级前备份并保留旧目录的 `data/*.lysav`、`data/LyxzConfigInf.txt` 和 `mission-pc.ini`。
 - macOS 11 及以上，Apple Silicon 选 arm64，Intel 选 x86_64。解压后运行应用，保留原存档目录。应用为临时签名，未经公证。
-- Android 8 及以上，支持 ARM64 和 x86_64。安装高清 APK 前请先导出存档。开发签名可能与旧版不同，若系统拒绝覆盖安装，先确认备份可用再卸载旧版。卸载会清除应用数据。
+- Android 8 及以上，支持 ARM64 和 x86_64。安装新版后先启动一次，等待资源准备完成，退出后把备份的存档放回同一目录，再启动游戏载入存档。
 
 本版为预发布。安卓验收使用模拟器和构造的旧档，未在反馈玩家的手机和存档上验证。
+
+## 本版验收
+
+Android 高清 APK 已在 x86_64 模拟器中用点击和虚拟按键两种模式打开含缺失条目的测试存档。两次都能选中飞镖，学习后存档显示 1 级，可用点数从 2 减为 1，其余 11 组技能不变。Windows 高清包、macOS 两种架构均检查了新建、保存及重新读档。
+
+[发布构建](https://github.com/HelloClyde/BBKH1-Mission-PC/actions/runs/48987619217) · [固定源码](https://github.com/HelloClyde/BBKH1-Mission-PC/tree/9f8bffc472d59e22b1cabd11784f347562b6c005) · [安装包校验与测试记录](releases/v0.1.0-beta.6.json)

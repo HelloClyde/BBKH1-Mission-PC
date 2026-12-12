@@ -6,13 +6,15 @@ H1《使命》的原生 C / SDL2 移植，支持 Windows、macOS 和 Android。�
 
 ## 下载
 
-| 平台 | 版本 | 内容 |
-| --- | --- | --- |
-| Windows 64 位 | [beta.4](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.4) | 2K 完整包，约 1.10 GB；解压后运行「启动使命.cmd」 |
-| macOS Apple Silicon / Intel | [beta.5.1](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.5.1) | 内置完整 2K 的 `.app`，解压后直接启动，无需导入素材 |
-| Android 8+ · ARM64 / x86_64 | [beta.4](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.4) | 内置完整 2K 的 APK，约 1.11 GB；[安装说明](docs/android-hd.md) |
+[beta.6 预发布版](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/tag/v0.1.0-beta.6) · [更新说明与存档升级](docs/release-v0.1.0-beta.6.md)
 
-Android 高清版首次启动会准备资源，安装后约占 2.2 GB。当前为预发布，设备适配与验证范围见各版说明。
+| 平台 | 下载 | 安装 |
+| --- | --- | --- |
+| Windows 64 位 | [2K 完整包](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/download/v0.1.0-beta.6/H1-Mission-HD-Windows-2K-v0.1.0-beta.6.zip) | 完整解压后运行「启动使命.cmd」 |
+| macOS 11+ | [Apple Silicon](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/download/v0.1.0-beta.6/H1-Mission-HD-macOS-arm64.zip) / [Intel](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/download/v0.1.0-beta.6/H1-Mission-HD-macOS-x86_64.zip) | 解压后启动内置 2K 素材的应用 |
+| Android 8+ | [高清 APK](https://github.com/HelloClyde/BBKH1-Mission-PC/releases/download/v0.1.0-beta.6/H1-Mission-HD-Android-ARM64-debug.apk) | ARM64 / x86_64，首次启动准备资源，安装后约占 2.2 GB |
+
+**Android 从 beta.4 升级前请先备份存档。** 两版签名不同，无法直接覆盖安装。[存档位置与升级步骤](docs/release-v0.1.0-beta.6.md)
 
 ## 特性
 
